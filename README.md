@@ -14,7 +14,7 @@
 </div>
 
 <!-- BEGIN GENERATED:status -->
-> **X Wallet 1.6.0+18** · 73 test files · 415 test declarations
+> **X Wallet 1.6.0+18** · 74 test files · 424 test declarations
 >
 > [Download the latest release](https://github.com/jackh0006/X-Wallet/releases/latest) · [Full test evidence](docs/TEST_EVIDENCE.md) · [Release status](docs/GENERATED_STATUS.md)
 <!-- END GENERATED:status -->
@@ -345,7 +345,7 @@ control the security boundary.
 | [Rename compatibility](docs/RENAME_COMPATIBILITY.md) | Preserved identifiers and package migration |
 | [Risk controls](docs/RISK_CONTROLS.md) | Spending controls and safe operation for larger balances |
 | [Data control and AI boundary](docs/DATA_CONTROL.md) | What stays local and what leaves the device |
-| [Builder and AI no-access guarantee](docs/NO_RUNTIME_ACCESS.md) | Signed proof that no builder or AI runtime channel exists |
+| [Historical runtime-access assessment](docs/NO_RUNTIME_ACCESS.md) | Internal checks and limits on claims about AI and builder access |
 | [High-value custody](docs/HIGH_VALUE_CUSTODY.md) | Custody tiers and operating guidance |
 | [Release evidence](docs/RELEASE_EVIDENCE.md) | How releases are built and verified |
 | [Update playbook](docs/UPDATE_PLAYBOOK.md) | Change-scoped verification and the fast release path |

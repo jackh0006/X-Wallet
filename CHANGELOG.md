@@ -3,6 +3,20 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## Unreleased
+
+- Correct the network and native currency shown for cold transaction review,
+  and record cold broadcasts under their actual network.
+- Preserve exact BIP-39 passphrases during import, cold pairing and signing;
+  make long signing reviews scroll on smaller screens.
+- Refuse a missing transaction sender when a sender was reviewed, and show the
+  active native asset in spending-limit errors.
+- Reject token requests that also transfer native currency, and show the token
+  owner for cold `transferFrom` reviews.
+- Show unknown token amounts as base units instead of assuming 18 decimals.
+- Refuse token requests with missing or mismatched contracts and reject
+  non-canonical address padding in cold transaction calldata.
+
 ## 1.6.0 — 2026-11-13
 
 - Add Ethereum mainnet (1) and Sepolia (11155111) alongside BNB Smart Chain.

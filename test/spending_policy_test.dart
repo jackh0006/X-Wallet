@@ -68,4 +68,20 @@ void main() {
       isNull,
     );
   });
+
+  test('limit rejection names the active native asset', () {
+    final policy = SpendingPolicy(
+      frozen: false,
+      maxPerTxWei: BigInt.from(100),
+      allowlist: {},
+    );
+    expect(
+      policy.rejection(
+        nativeAmountWei: BigInt.from(101),
+        recipient: recipient,
+        nativeSymbol: 'ETH',
+      ),
+      contains('ETH'),
+    );
+  });
 }

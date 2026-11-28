@@ -1,5 +1,5 @@
 {
-  "fileCount": 73,
+  "fileCount": 74,
   "files": [
     {
       "lines": 101,
@@ -9,11 +9,11 @@
       "tests": 3
     },
     {
-      "lines": 222,
+      "lines": 312,
       "path": "test/audit_regressions_test.dart",
-      "sha256": "f3e38f4afb2a7af39f63d695b804714565a1af5b890c5e244902bbd9306d4fbc",
+      "sha256": "f4c250bc386504bff8e70f030cb3e4914d622295323efe72edf200a6a356ebdf",
       "tags": [],
-      "tests": 12
+      "tests": 17
     },
     {
       "lines": 70,
@@ -49,6 +49,13 @@
       "lines": 82,
       "path": "test/cold_private_key_test.dart",
       "sha256": "5428d67777f3d654f5b3a7c1fef32d155b86e95cbe06bb7b32720024312bb32c",
+      "tags": [],
+      "tests": 3
+    },
+    {
+      "lines": 176,
+      "path": "test/cold_review_regression_test.dart",
+      "sha256": "2c8724303fb6b576e117aa6555404abb52c7c9b0dab1a968dc9efd7f20132d16",
       "tags": [],
       "tests": 3
     },
@@ -404,11 +411,11 @@
       "tests": 1
     },
     {
-      "lines": 71,
+      "lines": 87,
       "path": "test/spending_policy_test.dart",
-      "sha256": "7e0060331d8c743d3b762043ab588d8d53f640129b9e8eb74555de4d093016ba",
+      "sha256": "87e10ed1dccb9230c3a04022b686c7bf982da0d992234be270e393537d821460",
       "tags": [],
-      "tests": 5
+      "tests": 6
     },
     {
       "lines": 130,
@@ -533,5 +540,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 415
+  "testCount": 424
 }

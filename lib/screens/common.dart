@@ -141,6 +141,7 @@ Future<String?> promptText(
   String? Function(String)? validator,
   int? maxLines,
   String? hintText,
+  bool trim = true,
 }) {
   final controller = TextEditingController(text: initialValue);
   String? error;
@@ -173,7 +174,7 @@ Future<String?> promptText(
           ),
           FilledButton(
             onPressed: () {
-              final value = controller.text.trim();
+              final value = trim ? controller.text.trim() : controller.text;
               if (validator != null) {
                 final result = validator(value);
                 if (result != null) {

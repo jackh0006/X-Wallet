@@ -171,19 +171,21 @@ Future<bool> showHoldToConfirm(
       title: Text(title),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(message, style: const TextStyle(fontSize: 13, height: 1.4)),
-            const SizedBox(height: 16),
-            HoldToConfirm(
-              label: label,
-              onConfirmed: () {
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              },
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message, style: const TextStyle(fontSize: 13, height: 1.4)),
+              const SizedBox(height: 16),
+              HoldToConfirm(
+                label: label,
+                onConfirmed: () {
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                },
+              ),
+            ],
+          ),
         ),
       ),
       actions: [

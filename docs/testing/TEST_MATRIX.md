@@ -45,7 +45,7 @@ paying for repeated 64 MiB derivations.
 | `portable_backup_test.dart` | 5 | (light) | ✅ PASS | Round-trip, wrong password, tamper, truncation, fresh-device restore |
 | `privacy_startup_test.dart` | 2 | (light) | ✅ PASS | Tor transport rebuilt after init, USD prices off by default |
 | `node_secret_storage_test.dart` | 3 | (light) | ✅ PASS | Node credentials absent from plain prefs, export strips them, PIN fails closed |
-| `audit_regressions_test.dart` | 12 | (light) | ✅ PASS | Official BIP-39 vector, EIP-55 input validation, PIN backoff overflow, cold ERC-20 contract binding |
+| `audit_regressions_test.dart` | 17 | (light) | Local PASS | BIP-39, EIP-55, PIN backoff, sender binding and cold token validation |
 | `erase_all_appstate_test.dart` | 1 | (light) | ✅ PASS | AppState.eraseAll completes without the process-lock deadlock and removes vault/log/drawer |
 
 ### Real EVM Integration (tag: `integration`)
@@ -64,6 +64,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `cold_tx_codec_test.dart` | 6 | (light) | ✅ PASS | Canonical payload, digest, signed tx parsing, field validation |
 | `cold_wallet_protocol_test.dart` | 15 | (light) | ✅ PASS | Pairing/request/signature envelopes, checksums, expiry, substitutions |
 | `cold_wallet_service_test.dart` | 15 | (light) | ✅ PASS | Persistence, replay, signing, verification, broadcast, burn list |
+| `cold_review_regression_test.dart` | 6 cases | (light) | Local PASS | Cold pairing passphrase, transfer-from owner, and chain-specific signing review |
 | `cold_wallet_test.dart` | 8 | (light) | ✅ PASS | Existing cold wallet tests |
 
 ### Network & Privacy
@@ -113,7 +114,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `navigation_flow_test.dart` | 3 | (light) | ✅ PASS | Unlock→send, unlock→wallet, no save dialogs |
 | `settings_state_test.dart` | 1 | (light) | ✅ PASS | Settings rebuilds when network and toggles change |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
-| `spending_policy_test.dart` | 5 | (light) | ✅ PASS | Frozen signing, allowlist, and native per-transaction limit |
+| `spending_policy_test.dart` | 6 | (light) | ✅ PASS | Frozen signing, allowlist, and native per-transaction limit |
 | `data_boundary_test.dart` | 5 | (light) | ✅ PASS | No telemetry/ads/AI SDK, no network in key modules, single HTTP choke point |
 | `password_strength_test.dart` | 5 | (light) | ✅ PASS | Very weak → Very strong scoring; any length is accepted |
 | `security_policy_test.dart` | 2 | (light) | ✅ PASS | 6-digit PIN policy, trivial PIN rejection, strong PIN acceptance |

@@ -23,8 +23,8 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 
 ## Test inventory
 
-- Test files: **73**
-- Test/testWidgets declarations: **415**
+- Test files: **74**
+- Test/testWidgets declarations: **424**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 

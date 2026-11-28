@@ -1,5 +1,8 @@
 # Security scorecard — X Wallet 1.6.0
 
+Unreleased cold transaction chain presentation and pending-record corrections
+are in progress. No new security score or release approval has been assigned.
+
 **Date:** 2026-11-12
 **Release:** X Wallet `1.6.0+18`
 **Status:** internal self-assessment. **This is not an independent audit.**

@@ -356,6 +356,7 @@ class ColdTxDecodeResult {
     required this.nonce,
     required this.data,
     this.functionName,
+    this.decodedFrom,
     this.decodedTo,
     this.decodedValue,
     required this.assetInfo,
@@ -374,6 +375,7 @@ class ColdTxDecodeResult {
   final int nonce;
   final String data;
   final String? functionName;
+  final String? decodedFrom;
   final String? decodedTo;
   final BigInt? decodedValue;
   final ColdTxAssetInfo assetInfo;

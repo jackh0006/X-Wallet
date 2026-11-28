@@ -1,0 +1,85 @@
+# Internal self-audit in progress — 2026-11-28
+
+Base: `338797b62b87a6386eb63df890d6bf863e901526`, plus uncommitted changes.
+This is a partial internal review, not an independent audit or approval for
+large-value funds. A completed test does not prove the absence of defects.
+
+## Findings
+
+- **High — untrusted token metadata and address padding (fix in progress).**
+  Token requests could omit the contract metadata and the cold decoder
+  accepted nonzero high bytes in ABI address words. The validator now requires
+  the contract to match the destination and the decoder requires canonical
+  address padding. Focused regression tests pass on the working tree.
+- **High — unknown token amount scaling (fix in progress).** Unknown token
+  decimals were assumed to be 18, potentially misrepresenting an amount. The
+  review now shows raw base units, and pending records use zero decimals for
+  unknown tokens. Direct pending-record regression coverage remains open.
+- **High — hidden native currency in token requests (fix in progress).**
+  Approval and other token calls could carry native value while the cold
+  review displayed the token amount. The validator and decoder now reject
+  token requests with nonzero native value; a regression covers approval,
+  allowance increase and transfer-from. Legitimate combined-value token calls
+  are intentionally unsupported by this flow.
+- **High — incomplete transfer-from review (fix in progress).** The review
+  omitted the token owner in `transferFrom`. The decoder now extracts the
+  owner and both cold review and broadcast confirmation display it. A widget
+  regression covers the signing review; broadcast confirmation remains untested.
+- **High — misleading cold review and pending records (fix in progress).**
+  Cold signing and broadcast dialogs used BSC/BNB for every chain; a broadcast
+  on Ethereum was also recorded with the BSC network key. The working tree
+  uses the registry entry for the transaction chain. UI review is exercised
+  for all four chains; a direct broadcast/pending-record regression is still
+  needed.
+- **High — BIP-39 passphrase handling (fix in progress).** Cold pairing and
+  signing derived addresses without the entered passphrase, and import and
+  signing trimmed whitespace. The working tree uses the exact input for
+  derivation. Pairing and cold review have widget regression coverage;
+  full import and physical-device workflows remain to be checked.
+- **Medium — signing review overflow (fix in progress).** A long review
+  overflowed a standard test viewport. The dialog now scrolls, and its
+  hold-to-confirm behavior still has an automated test. Small-screen and
+  accessibility testing remains necessary.
+- **Medium — sender check could skip a missing field (fix in progress).**
+  When a reviewed sender was supplied, `SendIntent.verify` compared it only if
+  the transaction sender was non-null. Normal callers currently populate the
+  field, but omission now fails closed; a regression test covers that case.
+- **Privacy gap — local metadata.** `ColdWalletService` stores public pairing
+  addresses, requests and signed responses in shared preferences. These are
+  local, but are not encrypted by the receipt or activity-log stores; they
+  reveal relationships and transaction activity to someone with file access.
+  Migrating them safely requires a design for watch-only/locked access and
+  replay state; it has not been implemented here. Pending transactions are
+  also stored in shared preferences (`pending_txs`).
+- **History retention gap.** Local receipt storage retains up to 200 entries;
+  activity logs and cold-wallet records are also bounded. Complete indefinite
+  history requires a storage and migration design and is not implemented.
+- **Replay protection gap.** Signed responses and request IDs are bounded to
+  20 entries. Once a response is evicted, the signing path does not consult
+  the signed-ID list before signing; after enough requests, IDs are evicted
+  too, even if an older request remains valid. Durable expiry-aware replay
+  records, migration and crash-recovery tests are needed.
+- **Offline transition gap.** New RPC and price requests are blocked in cold
+  mode, but independent in-flight price or probe clients are not demonstrably
+  cancelled on switching modes. An OS-enforced air gap is needed for stronger
+  isolation until this transition is redesigned and tested.
+- **Privacy gap — external browser.** Explorer links can open outside the
+  wallet, where its proxy and offline controls do not govern the browser.
+  Receipt opening has an explicit warning; the post-send explorer action
+  does not provide the same warning. This remains open.
+- **Assurance gap.** No independent audit, independent machine rebuild,
+  physical Android run, or two-device air-gapped signing test has been
+  performed as part of this review. The operating system can inspect a running
+  wallet; runtime offline mode does not remove Android's Internet permission.
+
+## Verification status
+
+On the working tree, Flutter analysis passed, as did the complete default
+suite (73 files, 904 seconds; `/tmp/x-wallet-audit-suite-v4.log`, exit 0),
+the three local Anvil integration tests, and the ethers.js signature vector
+and eight substitution checks. The security mutation script killed all five
+of its selected mutations (exit 0); that is not a general security score.
+Earlier full-suite attempts were interrupted
+to correct additional findings. These results are not release evidence: they
+are not bound to a final commit or artifact, and direct pending-record and
+physical-device coverage remain outstanding.

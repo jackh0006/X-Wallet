@@ -1107,6 +1107,7 @@ class _SendPageState extends State<SendPage>
     final policyRejection = appState.spendingPolicy.rejection(
       nativeAmountWei: _asset.native ? amount : BigInt.zero,
       recipient: checksummed,
+      nativeSymbol: rpc.chain.nativeSymbol,
     );
     if (policyRejection != null) {
       showError(context, policyRejection);
@@ -2341,6 +2342,7 @@ class _SendPageState extends State<SendPage>
       final policyRejection = appState.spendingPolicy.rejection(
         nativeAmountWei: (cancel || tx.native) ? amountRaw : BigInt.zero,
         recipient: cancel ? self : tx.to,
+        nativeSymbol: rpc.chain.nativeSymbol,
       );
       if (policyRejection != null) {
         showError(context, policyRejection);

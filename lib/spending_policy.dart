@@ -22,6 +22,7 @@ class SpendingPolicy {
   String? rejection({
     required BigInt nativeAmountWei,
     required String recipient,
+    String nativeSymbol = 'BNB',
   }) {
     if (frozen) {
       return 'Signing is frozen in Settings → Spending safety. Unfreeze it '
@@ -38,7 +39,7 @@ class SpendingPolicy {
     }
     if (hasMaxPerTx && nativeAmountWei > maxPerTxWei) {
       return 'This native transfer is above your per-transaction safety limit '
-          '${WalletCore.formatEther(maxPerTxWei)} BNB. Raise the limit in '
+          '${WalletCore.formatEther(maxPerTxWei)} $nativeSymbol. Raise the limit in '
           'Settings → Spending safety if this is intentional.';
     }
     return null;

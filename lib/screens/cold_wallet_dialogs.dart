@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../app_state.dart';
+import '../chains.dart';
 import '../cold_wallet.dart';
 import '../cold_wallet_protocol.dart';
 import '../cold_wallet_service.dart';
@@ -250,8 +251,25 @@ Future<void> coldExportPairing(BuildContext context) async {
     return;
   }
   try {
+    var passphrase = '';
+    if (phrase != null) {
+      final entered = await promptText(
+        context,
+        title: 'BIP-39 passphrase',
+        label: 'Optional passphrase (hidden)',
+        obscure: true,
+        trim: false,
+        hintText: tr(context, 'Leave empty if the wallet has no passphrase'),
+      );
+      if (entered == null || !context.mounted) return;
+      passphrase = entered;
+    }
     final addresses = phrase != null
-        ? WalletCore.deriveAddressList(phrase: phrase, count: 20)
+        ? WalletCore.deriveAddressList(
+            phrase: phrase,
+            passphrase: passphrase,
+            count: 20,
+          )
         : <String>[currentAddress!];
     final pairing = ColdWalletProtocol.exportPairing(
       walletName: 'X Wallet cold signer',
@@ -330,13 +348,18 @@ Map<String, ColdTxAssetInfo> _knownTokens() => {
 
 String _amountLine(ColdTxDecodeResult decoded) {
   if (decoded.assetInfo.isNative) {
-    return '${WalletCore.formatEther(decoded.value)} BNB';
+    return '${WalletCore.formatEther(decoded.value)} ${_coldChain(decoded.chainId).nativeSymbol}';
   }
-  final decimals = decoded.assetInfo.decimals ?? 18;
   final raw = decoded.decodedValue ?? BigInt.zero;
+  final decimals = decoded.assetInfo.decimals;
+  if (decimals == null) return '$raw token base units (decimals unknown)';
   return '${WalletCore.formatUnits(raw, decimals)} '
       '${decoded.assetInfo.symbol ?? 'tokens'}';
 }
+
+ChainSpec _coldChain(int chainId) =>
+    Chains.byChainId(chainId) ??
+    (throw StateError('Unsupported chain ID: $chainId'));
 
 Future<void> coldShowPendingRequest(
   BuildContext context, {
@@ -397,8 +420,25 @@ Future<void> coldSignPendingRequest(
         'chain ${appState.rpc.chainId}.',
       );
     }
+    var passphrase = '';
+    if (phrase != null) {
+      final entered = await promptText(
+        context,
+        title: 'BIP-39 passphrase',
+        label: 'Optional passphrase (hidden)',
+        obscure: true,
+        trim: false,
+        hintText: tr(context, 'Leave empty if the wallet has no passphrase'),
+      );
+      if (entered == null || !context.mounted) return;
+      passphrase = entered;
+    }
     final addresses = phrase != null
-        ? WalletCore.deriveAddressList(phrase: phrase, count: 20)
+        ? WalletCore.deriveAddressList(
+            phrase: phrase,
+            passphrase: passphrase,
+            count: 20,
+          )
         : <String>[privateKey!.address.eip55With0x];
     if (!addresses.any((a) => a.toLowerCase() == incoming.from.toLowerCase())) {
       throw StateError(
@@ -414,29 +454,18 @@ Future<void> coldSignPendingRequest(
       knownTokens: _knownTokens(),
     );
     if (!context.mounted) return;
-    var passphrase = '';
-    if (phrase != null) {
-      final entered = await promptText(
-        context,
-        title: 'BIP-39 passphrase',
-        label: 'Optional passphrase (hidden)',
-        obscure: true,
-        hintText: tr(context, 'Leave empty if the wallet has no passphrase'),
-      );
-      if (entered == null || !context.mounted) return;
-      passphrase = entered;
-    }
     final summary = [
-      'Network: BSC chain ${decoded.chainId}',
+      'Network: ${_coldChain(decoded.chainId).name} (${decoded.chainId})',
       'From: ${decoded.from}',
       'To: ${decoded.decodedTo ?? decoded.to}',
       if (!decoded.assetInfo.isNative)
         'Token contract: ${decoded.assetInfo.contractAddress ?? decoded.to}',
       if (decoded.functionName != null) 'Function: ${decoded.functionName}',
+      if (decoded.decodedFrom != null) 'Token owner: ${decoded.decodedFrom}',
       'Amount: ${_amountLine(decoded)}',
       'Nonce: ${decoded.nonce}',
       'Gas limit: ${decoded.gasLimit}',
-      'Max fee: ${WalletCore.formatEther(decoded.totalPossibleFee)} BNB',
+      'Max fee: ${WalletCore.formatEther(decoded.totalPossibleFee)} ${_coldChain(decoded.chainId).nativeSymbol}',
       'Request expires: ${decoded.expiresAt.toIso8601String()}',
       'Request hash: ${ColdWalletProtocol.requestHash(incoming)}',
       if (decoded.assetInfo.isUnknown)
@@ -446,6 +475,7 @@ Future<void> coldSignPendingRequest(
     final policyRejection = appState.spendingPolicy.rejection(
       nativeAmountWei: decoded.assetInfo.isNative ? decoded.value : BigInt.zero,
       recipient: decoded.decodedTo ?? decoded.to,
+      nativeSymbol: _coldChain(decoded.chainId).nativeSymbol,
     );
     if (policyRejection != null) {
       if (context.mounted) showError(context, policyRejection);
@@ -456,8 +486,8 @@ Future<void> coldSignPendingRequest(
       title: 'Review offline signing',
       message:
           '$summary\n\nThis device is offline. Signing creates a signed '
-          'transaction, not a broadcast. Verify the recipient and amount on '
-          'the next screen before you carry the response back.',
+          'transaction, not a broadcast. Verify the recipient and amount '
+          'above before signing and carrying the response back.',
       label: 'Hold to sign offline',
     );
     if (!held || !context.mounted) return;
@@ -583,6 +613,7 @@ Future<void> coldImportAndBroadcastSignature(BuildContext context) async {
     final policyRejection = appState.spendingPolicy.rejection(
       nativeAmountWei: decoded.assetInfo.isNative ? decoded.value : BigInt.zero,
       recipient: decoded.decodedTo ?? decoded.to,
+      nativeSymbol: _coldChain(decoded.chainId).nativeSymbol,
     );
     if (policyRejection != null) {
       throw StateError(policyRejection);
@@ -593,8 +624,9 @@ Future<void> coldImportAndBroadcastSignature(BuildContext context) async {
       title: 'Broadcast this signed transfer?',
       message:
           'Verified signer: ${verified.from}\n'
-          'Network: BSC chain ${request.chainId}\n'
+          'Network: ${_coldChain(request.chainId).name} (${request.chainId})\n'
           'To: ${decoded.decodedTo ?? decoded.to}\n'
+          '${decoded.decodedFrom == null ? '' : 'Token owner: ${decoded.decodedFrom}\n'}'
           '${decoded.assetInfo.isNative ? '' : 'Token contract: ${decoded.assetInfo.contractAddress ?? decoded.to}\n'}'
           'Amount: ${_amountLine(decoded)}\n'
           'Nonce: ${decoded.nonce}\n'
@@ -613,19 +645,21 @@ Future<void> coldImportAndBroadcastSignature(BuildContext context) async {
     final rawAmount = decoded.assetInfo.isNative
         ? decoded.value
         : (decoded.decodedValue ?? BigInt.zero);
-    final decimals = decoded.assetInfo.decimals ?? 18;
+    final decimals = decoded.assetInfo.isNative
+        ? 18
+        : (decoded.assetInfo.decimals ?? 0);
     await appState.addPendingTx(
       PendingTx(
         hash: hash,
-        network: request.chainId == 97 ? 'testnet' : 'mainnet',
+        network: _coldChain(request.chainId).key,
         from: request.from,
         to: decoded.assetInfo.isNative
             ? request.to
             : (decoded.decodedTo ?? request.to),
         native: decoded.assetInfo.isNative,
         assetSymbol: decoded.assetInfo.isNative
-            ? 'BNB'
-            : (decoded.assetInfo.symbol ?? 'TOKEN'),
+            ? _coldChain(request.chainId).nativeSymbol
+            : (decoded.assetInfo.symbol ?? 'TOKEN (base units)'),
         assetAddress: decoded.assetInfo.contractAddress ?? '',
         amountRaw: rawAmount.toString(),
         amountHuman: WalletCore.formatUnits(rawAmount, decimals),

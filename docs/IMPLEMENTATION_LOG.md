@@ -1,5 +1,21 @@
 # Implementation Log
 
+## 2026-11-28 — unreleased cold-chain correction (in progress)
+
+Base commit: `338797b`. Cold signing review and broadcast records used BSC
+labels for Ethereum. The working tree uses the registered chain's name, symbol
+and storage key. Passphrase whitespace is preserved, cold pairing and signing
+derive addresses with the entered passphrase, and long reviews can scroll.
+The new UI regression tests passed locally for pairing and signing review on
+all four chains. Further checks reject concealed native value, absent or
+mismatched token contracts and non-canonical ABI address padding; transfer-from
+reviews show the owner and unknown token amounts use base units. The full
+default suite passed 73 files (`/tmp/x-wallet-audit-suite-v4.log`, exit 0,
+904 s), and local Anvil passed three cases. This is not release evidence:
+results are not bound to a final commit or artifact. Pending-record regression
+coverage and physical-device testing remain. See
+`docs/security/SELF_AUDIT_2026-11-28.md` for open privacy and replay risks.
+
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
 

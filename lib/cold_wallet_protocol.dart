@@ -397,6 +397,18 @@ class ColdWalletProtocol {
           'Native asset request carries calldata',
         );
       }
+    } else {
+      if (fields.value != BigInt.zero) {
+        throw const ColdProtocolException(
+          'Token request must not carry native currency',
+        );
+      }
+      if (request.assetInfo.contractAddress?.toLowerCase() !=
+          request.to.toLowerCase()) {
+        throw const ColdProtocolException(
+          'Token contract does not match the transaction recipient',
+        );
+      }
     }
   }
 
