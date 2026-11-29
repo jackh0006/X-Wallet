@@ -25,6 +25,13 @@ engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
   saved safely.
 - Recheck the active wallet session and spending settings immediately before
   cold and hot signing; use zero native value for cancellation policy checks.
+- Block the privacy-route test in cold mode and reject new requests through
+  wallet HTTP clients while persisted cold mode is active; close registered
+  wallet HTTP clients when entering cold mode.
+- Block external network links in cold mode and stop wallet-managed Tor when
+  switching into cold mode.
+- Disclose node-specific routing overrides, warn before choosing direct routing,
+  and describe unavailable proxy settings and unencrypted HTTP accurately.
 
 ## 1.6.0 — 2026-11-13
 

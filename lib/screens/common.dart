@@ -230,6 +230,15 @@ Future<bool> confirmExternalExplorer(BuildContext context) => confirmDialog(
   confirmLabel: 'Open',
 );
 
+/// Prevent the wallet from launching network URLs while acting as a cold signer.
+bool allowExternalNetwork(BuildContext context) {
+  if (appState.coldMode || appState.rpc.offline) {
+    showInfo(context, 'Cold-signer mode blocks opening network links.');
+    return false;
+  }
+  return true;
+}
+
 Future<void> showMessage(BuildContext context, String title, String message) {
   return showDialog<void>(
     context: context,

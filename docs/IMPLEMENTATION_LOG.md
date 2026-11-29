@@ -46,6 +46,20 @@ lock/unlock during review and a revoked RPC signing callback. A cancellation
 uses zero native value when evaluated against the spending limit. Direct hot
 send and replacement UI tests for lock races remain outstanding.
 
+### Cold-mode network follow-up
+
+The privacy-route test is refused in cold mode. Global and per-node HTTP
+clients check an in-process transition flag and persisted mode before new
+requests and are closed on entry. Loopback tests observed cancellation of
+global and per-node in-flight HTTP requests. External network-link buttons are
+blocked, and entering cold mode requests that wallet-managed Tor stop. Data
+already sent, other processes, and a Tor process starting concurrently are
+not proven isolated; use an OS-level air gap. The route report also discloses
+node-specific overrides, warns before a direct override, and no longer
+describes HTTP or unavailable configuration as secure. On 2026-11-29, static
+analysis and 52 focused privacy, network and settings tests passed locally on
+the working tree; these are not independent evidence.
+
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
 

@@ -13,6 +13,7 @@ import 'cold_wallet_service.dart';
 import 'default_tokens.dart';
 import 'encrypted_log_store.dart';
 import 'models.dart';
+import 'net/network_gate.dart';
 import 'portable_backup.dart';
 import 'price_service.dart';
 import 'receipt_store.dart';
@@ -21,6 +22,7 @@ import 'spending_policy.dart';
 import 'rpc_story.dart';
 import 'security.dart';
 import 'storage.dart';
+import 'tor_manager.dart';
 import 'vault.dart';
 import 'wallet_core.dart';
 import 'workers.dart';
@@ -224,20 +226,41 @@ class AppState extends ChangeNotifier {
 
   /// §10f Wallet mode: 0=hot, 1=cold, 2=online.
   ///
-  /// Switching into the cold signer hard-disconnects every network client and
-  /// keeps it that way until another mode is chosen. Switching into the online
+  /// Switching into the cold signer blocks new wallet HTTP requests, closes
+  /// the active RPC client and requests that managed Tor stop. This does not
+  /// guarantee cancellation of in-flight traffic or isolate other processes.
+  /// Switching into the online
   /// companion wipes keys from memory and opens the paired watch-only address,
   /// so no signing path can ever see a private key there.
-  Future<void> setWalletMode(int value) async {
+  final Lock _walletModeLock = Lock();
+  int _walletModeRequest = 0;
+
+  Future<void> setWalletMode(int value) {
     _signingSessionGeneration++;
     final next = value.clamp(0, 2);
+    final request = ++_walletModeRequest;
+    if (next == 1) {
+      // Close clients immediately, even if an earlier mode change is queued.
+      NetworkGate.enterCold();
+      rpc.setOffline(true);
+    }
+    return _walletModeLock.synchronized(() => _applyWalletMode(next, request));
+  }
+
+  Future<void> _applyWalletMode(int next, int request) async {
+    if (request != _walletModeRequest) return;
     final previous = _walletModeIndex;
 
     if (next == 1) {
+      NetworkGate.enterCold();
       rpc.setOffline(true);
       await rpc.disconnect();
+      if (request != _walletModeRequest) return;
+      await TorManager.instance.stop();
+      if (request != _walletModeRequest) return;
       _watchAddress = null;
       await AppStorage.setWatchAddress(null);
+      if (request != _walletModeRequest) return;
       // A cold signer may keep its unlocked seed for offline signing. If no
       // seed/key is in memory the user must unlock the vault again.
       _unlocked = _key != null || _mnemonic != null;
@@ -257,6 +280,7 @@ class AppState extends ChangeNotifier {
           _unlocked = false;
           await AppStorage.setWatchAddress(null);
         }
+        if (request != _walletModeRequest) return;
       } else if (previous == 1) {
         // Leaving the cold signer locks it: a hot wallet must be explicitly
         // unlocked again before it can sign or broadcast.
@@ -269,11 +293,15 @@ class AppState extends ChangeNotifier {
         _watchAddress = null;
         _unlocked = false;
         await AppStorage.setWatchAddress(null);
+        if (request != _walletModeRequest) return;
       }
     }
 
     _walletModeIndex = next;
     await AppStorage.setWalletMode(_walletModeIndex);
+    if (request != _walletModeRequest) return;
+    NetworkGate.coldOrTransitioning = next == 1;
+    if (next != 1) rpc.rebuildTransport();
     rpc.note(
       'Wallet mode switched to ${walletMode.label}.',
       kind: RpcStoryKind.info,
@@ -362,6 +390,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     await AppStorage.init();
+    _walletModeIndex = AppStorage.walletModeIndex;
+    if (_walletModeIndex == 1) {
+      NetworkGate.enterCold();
+    } else {
+      NetworkGate.coldOrTransitioning = false;
+    }
     // The global AppState (and its RpcService) is constructed before this
     // method runs, so the transport was built while preferences were still
     // unavailable. Rebuild it now so a configured Tor/proxy route applies to
@@ -384,7 +418,6 @@ class AppState extends ChangeNotifier {
     _liteMode = AppStorage.liteMode;
     _themeModeIndex = AppStorage.themeModeIndex;
     _locale = AppStorage.locale;
-    _walletModeIndex = AppStorage.walletModeIndex;
     _coldPairing = await ColdWalletService.instance.loadPairing();
     if (_walletModeIndex == 1) {
       rpc.setOffline(true);

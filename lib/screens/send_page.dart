@@ -222,8 +222,8 @@ class _SendPageState extends State<SendPage>
     );
   }
 
-  /// Cold signer: this device has no network and never prepares a request.
-  /// It only signs envelopes carried over from the companion.
+  /// Cold signer: the wallet blocks new network requests and signs envelopes
+  /// carried over from the companion. Device-level isolation is separate.
   Widget _coldSignerNotice() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
@@ -235,13 +235,14 @@ class _SendPageState extends State<SendPage>
               const Icon(Icons.smartphone, color: Color(0xFFF0B90B), size: 40),
               const SizedBox(height: 12),
               const Text(
-                'Cold signer — offline',
+                'Cold signer — network blocked',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               const Text(
-                'This device holds the key but no network connection. Prepare '
+                'This wallet blocks new network requests. Disconnect this '
+                'device from networks for an air gap. Prepare '
                 'the transfer on the online companion, carry its request here, '
                 'review it, and carry the signed response back.',
                 textAlign: TextAlign.center,
@@ -2111,8 +2112,10 @@ class _SendPageState extends State<SendPage>
                 onPressed: () async {
                   Navigator.pop(dialogContext);
                   if (!context.mounted) return;
+                  if (!allowExternalNetwork(context)) return;
                   final proceed = await confirmExternalExplorer(context);
-                  if (!proceed || !context.mounted) return;
+                  if (!proceed || !mounted) return;
+                  if (!allowExternalNetwork(context)) return;
                   await launchUrl(Uri.parse(explorerUrl));
                 },
                 icon: const Icon(Icons.open_in_new, size: 16),

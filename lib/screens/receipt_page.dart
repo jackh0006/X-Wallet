@@ -621,8 +621,10 @@ class ReceiptPage extends StatelessWidget {
   }
 
   Future<void> _openExplorer(BuildContext context, String url) async {
+    if (!allowExternalNetwork(context)) return;
     final proceed = await confirmExternalExplorer(context);
     if (!proceed || !context.mounted) return;
+    if (!allowExternalNetwork(context)) return;
     if (Platform.isLinux) {
       try {
         await Process.run('xdg-open', [url]);

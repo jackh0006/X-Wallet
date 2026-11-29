@@ -503,7 +503,7 @@ Future<void> coldSignPendingRequest(
       context,
       title: 'Review offline signing',
       message:
-          '$summary\n\nThis device is offline. Signing creates a signed '
+          '$summary\n\nCold mode blocks new wallet network requests. Signing creates a signed '
           'transaction, not a broadcast. Verify the recipient and amount '
           'above before signing and carrying the response back.',
       label: 'Hold to sign offline',

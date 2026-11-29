@@ -73,10 +73,10 @@ These tests are excluded from the default 47-file suite and run in the
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
 | `tls_pinning_test.dart` | 7 | (light) | ✅ PASS | Standard validation + pin, pin cannot bypass CA/hostname, CONNECT refused |
-| `privacy_dialogs_test.dart` | 3 | (light) | Local PASS | Proxy/Tor options, URL parsing and external explorer warning |
+| `privacy_dialogs_test.dart` | 4 | (light) | Local PASS | Proxy/Tor options and external link warnings and cold-mode guard |
 | `nodes_test.dart` | 6 | (light) | ✅ PASS | Node book CRUD, enable/disable, reset, test checklist |
 | `node_manager_test.dart` | 17 | (light) | ✅ PASS | Pool selection, strict mode, import/export |
-| `ua_scrub_test.dart` | 1 | (light) | ✅ PASS | User-Agent scrubbing on all transports |
+| `ua_scrub_test.dart` | 5 | (light) | Local PASS | User-Agent scrub, cold-mode HTTP guard and in-flight cancellation |
 | `rpc_adversarial_test.dart` | 7 | (light) | Local PASS | Signing authorization, wrong chain, malformed RPC and URL policy |
 | `price_service_test.dart` | 5 | (light) | ✅ PASS | USD conversion, missing price, labels, CoinMarketCap and CoinGecko parsing |
 
@@ -113,7 +113,7 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `widget_test.dart` | 3 | (light) | ✅ PASS | App launch, home tab, app lock |
 | `navigation_flow_test.dart` | 3 | (light) | ✅ PASS | Unlock→send, unlock→wallet, no save dialogs |
-| `settings_state_test.dart` | 1 | (light) | ✅ PASS | Settings rebuilds when network and toggles change |
+| `settings_state_test.dart` | 5 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
 | `spending_policy_test.dart` | 7 | (light) | Local PASS | Frozen signing, allowlist, native limit and cancellation value |
 | `data_boundary_test.dart` | 5 | (light) | ✅ PASS | No telemetry/ads/AI SDK, no network in key modules, single HTTP choke point |
@@ -146,8 +146,8 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `log_presenter_test.dart` | 3 | (light) | ✅ PASS | Simple/Expert modes, category/level mapping |
 | `log_canary_test.dart` | 4 | sequential | Local PASS | Log canary integrity and unreadable-archive preservation |
-| `story_test.dart` | 7 | (light) | ✅ PASS | Narration, debounce, budget, cascade cut |
-| `privacy_config_test.dart` | 12 | (light) | ✅ PASS | Proxy/Tor config persistence |
+| `story_test.dart` | 10 | (light) | Local PASS | Narration and accurate route descriptions including invalid proxy and HTTP nodes |
+| `privacy_config_test.dart` | 13 | (light) | Local PASS | Proxy/Tor config and cold-transition startup guard |
 | `receipt_image_test.dart` | 1 | (light) | ✅ PASS | PNG rendering |
 
 ---

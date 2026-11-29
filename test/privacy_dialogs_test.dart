@@ -1,4 +1,5 @@
 import 'package:bnb_wallet_gui/models.dart';
+import 'package:bnb_wallet_gui/app_state.dart';
 import 'package:bnb_wallet_gui/screens/privacy_dialogs.dart';
 import 'package:bnb_wallet_gui/screens/common.dart';
 import 'package:bnb_wallet_gui/storage.dart';
@@ -8,6 +9,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('cold mode refuses external network links', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppStorage.init();
+    await appState.setWalletMode(1);
+    addTearDown(() async => appState.setWalletMode(0));
+    bool? allowed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => allowed = allowExternalNetwork(context),
+              child: const Text('Try link'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Try link'));
+    await tester.pumpAndSettle();
+    expect(allowed, isFalse);
+    expect(find.textContaining('blocks opening network links'), findsOneWidget);
+  });
 
   testWidgets('external explorer warning can be cancelled or accepted', (
     tester,

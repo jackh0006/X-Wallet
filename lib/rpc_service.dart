@@ -469,9 +469,7 @@ class RpcService extends ChangeNotifier {
   /// `connect()`.
   void _ensureOnline() {
     if (_offline) {
-      throw StateError(
-        'This device is in cold-signer mode: all network access is disabled.',
-      );
+      throw StateError('Cold-signer mode blocks new wallet network requests.');
     }
   }
 
@@ -487,9 +485,7 @@ class RpcService extends ChangeNotifier {
 
   Future<void> connect({bool allowFallback = true}) async {
     if (_offline) {
-      throw StateError(
-        'This device is in cold-signer mode: all network access is disabled.',
-      );
+      throw StateError('Cold-signer mode blocks new wallet network requests.');
     }
     if (_client != null) return;
     final fallbacks = _publicFallbacks;
@@ -1445,38 +1441,49 @@ class RpcService extends ChangeNotifier {
     return answer['result'];
   }
 
-  /// Human-readable description of the active transport route. The Home card
-  /// shows this verbatim, so it always says plainly that traffic is encrypted.
+  /// Human-readable description of the selected route and URL scheme.
   String get routeDescription {
     try {
-      final node = _poolNode(_activeRpc);
+      final selectedUrl = _activeRpc ?? _configuredRpc;
+      final scheme = Uri.tryParse(selectedUrl)?.scheme.toLowerCase();
+      final security = scheme == 'https'
+          ? 'HTTPS — encrypted in transit'
+          : scheme == 'http'
+          ? 'HTTP — not encrypted in transit'
+          : 'transport security unknown';
+      final node = _poolNode(_activeRpc) ?? _poolNode(_configuredRpc);
       if (node != null && node.transport != NodeTransport.inherit) {
         switch (node.transport) {
           case NodeTransport.direct:
-            return 'Direct HTTPS — end-to-end encrypted';
+            return 'Direct $security';
           case NodeTransport.tor:
-            return 'Tor (SOCKS5) — end-to-end encrypted';
+            return 'Tor (SOCKS5) — $security';
           case NodeTransport.customProxy:
-            return 'Custom SOCKS5 proxy — end-to-end encrypted';
+            return 'Custom SOCKS5 proxy — $security';
           case NodeTransport.httpConnect:
-            return 'HTTP CONNECT proxy — end-to-end encrypted';
+            return 'HTTP CONNECT proxy — $security';
           case NodeTransport.inherit:
             break;
         }
       }
       final proxy = AppStorage.globalProxy;
-      if (proxy.type != ProxyType.none && proxy.enabled) {
-        return '${proxy.type.label} ${proxy.host}:${proxy.port} — '
-            'end-to-end encrypted';
+      if (proxy.type != ProxyType.none) {
+        if (!proxy.enabled) {
+          return '${proxy.type.label} — incomplete; requests blocked';
+        }
+        return '${proxy.type.label} ${proxy.host}:${proxy.port} — $security';
       }
       if (AppStorage.torEnabled) {
-        return 'Tor (SOCKS5 ${AppStorage.torHost}:${AppStorage.torPort}) — '
-            'end-to-end encrypted';
+        return 'Tor (SOCKS5 ${AppStorage.torHost}:${AppStorage.torPort}) — $security';
       }
     } catch (_) {
-      // Storage not initialized (pure tests): fall through to the default.
+      return 'Network configuration unavailable';
     }
-    return 'Direct HTTPS — end-to-end encrypted';
+    final scheme = Uri.tryParse(_activeRpc ?? _configuredRpc)?.scheme
+        .toLowerCase();
+    if (scheme == 'https') return 'Direct HTTPS — encrypted in transit';
+    if (scheme == 'http') return 'Direct HTTP — not encrypted in transit';
+    return 'Direct connection — transport security unknown';
   }
 
   // ---- sign / send ---------------------------------------------------------

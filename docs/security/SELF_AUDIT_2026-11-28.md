@@ -82,10 +82,21 @@ large-value funds. A completed test does not prove the absence of defects.
   attacker, serialization is within one process, and power-loss durability and
   multi-process behavior have not been verified. The reservation can prevent
   retry after a crash; use a new request ID rather than clearing the registry.
-- **Offline transition gap.** New RPC and price requests are blocked in cold
-  mode, but independent in-flight price or probe clients are not demonstrably
-  cancelled on switching modes. An OS-enforced air gap is needed for stronger
-  isolation until this transition is redesigned and tested.
+- **High — cold-mode privacy test bypass (mitigation in progress).** The
+  privacy-route screen could contact an IP lookup service in cold mode. The
+  screen now refuses that test, and the main global and per-node HTTP clients
+  reject new requests during the in-process cold transition or when persisted
+  cold mode is active. The transition closes registered wallet HTTP clients;
+  loopback tests exercise cancellation of global and per-node requests.
+  External network links are blocked in cold mode; managed Tor is stopped on
+  entry and its startup is checked before and after process creation. Data
+  already sent, other processes and a process already starting are not proven
+  isolated; an OS-enforced air gap is still needed.
+- **Privacy gap — route visibility.** A node-specific direct route can bypass
+  the global proxy or Tor setting. The route screen now discloses overrides and
+  direct selection requires confirmation; the global IP test does not prove a
+  node's actual path. HTTP endpoints are identified as unencrypted. Packet
+  capture and device-level leak testing remain necessary.
 - **Privacy gap — external browser.** Explorer links can open outside the
   wallet, where its proxy and offline controls do not govern the browser.
   Receipt and post-send explorer actions now warn before opening. Other

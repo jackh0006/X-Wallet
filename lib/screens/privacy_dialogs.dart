@@ -633,6 +633,10 @@ class _TorSettingsDialogState extends State<_TorSettingsDialog> {
   }
 
   Future<void> _startManaged() async {
+    if (appState.coldMode || appState.rpc.offline) {
+      setState(() => _error = 'Cold-signer mode blocks starting managed Tor.');
+      return;
+    }
     final port = _parsePort(_managedPort);
     if (port == null) return;
     final lines = _bridges.text

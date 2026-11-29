@@ -341,18 +341,18 @@
       "tests": 5
     },
     {
-      "lines": 211,
+      "lines": 224,
       "path": "test/privacy_config_test.dart",
-      "sha256": "57a9dcd81f7cde706a54084c037699c3cd6d0fe06df021101fdb5cdef4f51ccc",
+      "sha256": "41fbe1c943c090bc2ce6931d7902a11431d8a38dc0aa01ff3442826e6ae586d7",
       "tags": [],
-      "tests": 12
+      "tests": 13
     },
     {
-      "lines": 132,
+      "lines": 157,
       "path": "test/privacy_dialogs_test.dart",
-      "sha256": "58a742183ce9978e191b999ded3333a92022c5654fed5b6852ebb9988724e60f",
+      "sha256": "0d155067b1328e8329cf562b6d376f46dd84f84733a7dece95f9291f9c7ea43d",
       "tags": [],
-      "tests": 3
+      "tests": 4
     },
     {
       "lines": 81,
@@ -413,11 +413,11 @@
       "tests": 19
     },
     {
-      "lines": 42,
+      "lines": 134,
       "path": "test/settings_state_test.dart",
-      "sha256": "3fdfd4d7776370129c62dec9653fb89ae624eeda16d7713c8530636949c4c8b1",
+      "sha256": "6868f93bceaafb379533f0ad84c57d0badef096c6271b0913b4c587de426020e",
       "tags": [],
-      "tests": 1
+      "tests": 5
     },
     {
       "lines": 115,
@@ -427,11 +427,11 @@
       "tests": 7
     },
     {
-      "lines": 130,
+      "lines": 176,
       "path": "test/story_test.dart",
-      "sha256": "49603ae8f8deb11fed2ea400ffeeec04d871883f0d21d7e6df620ef2987a97b5",
+      "sha256": "95616e4c2d3dda78161d32a09592788a9b5d2ed1c05f2d4d7fe0c4c770287355",
       "tags": [],
-      "tests": 7
+      "tests": 10
     },
     {
       "lines": 258,
@@ -462,11 +462,11 @@
       "tests": 20
     },
     {
-      "lines": 70,
+      "lines": 198,
       "path": "test/ua_scrub_test.dart",
-      "sha256": "6e51e09d41023ab7a09cb3d9f5f3a495068b45bfd26b96571d4171ac298ed7f9",
+      "sha256": "e3e6c63725c7d43068bb44942daee27b80b2f4dcc4d0a06f46c01379bc4dff54",
       "tags": [],
-      "tests": 1
+      "tests": 5
     },
     {
       "lines": 55,
@@ -549,5 +549,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 440
+  "testCount": 453
 }

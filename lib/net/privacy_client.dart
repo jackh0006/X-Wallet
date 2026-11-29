@@ -12,6 +12,7 @@ import 'package:socks5_proxy/socks_client.dart' as socks;
 
 import '../models.dart';
 import '../storage.dart';
+import 'network_gate.dart';
 
 /// Chooses the HTTP transport for RPC and BscScan traffic.
 ///
@@ -30,14 +31,50 @@ import '../storage.dart';
 http.Client createRpcClient() {
   // Fingerprint reduction (round 6): dart:io otherwise announces
   // "Dart/<version> (dart:io)" on every request — a software/runtime
-  // fingerprint that DPI and RPC operators can read and correlate. A null
-  // user agent sends no User-Agent header at all, revealing nothing about
-  // the device, OS or runtime.
+  // fingerprint that endpoints can read and correlate. A null user agent
+  // removes that header; TLS, timing and other metadata can still fingerprint
+  // the client or its network path.
   final inner = HttpClient()
     ..userAgent = null
     ..idleTimeout = const Duration(seconds: 30);
   _applyGlobalRoute(inner);
-  return http_io.IOClient(inner);
+  return _ColdGuardClient(http_io.IOClient(inner));
+}
+
+/// Rejects new requests in cold mode and closes its client on transition.
+class _ColdGuardClient extends http.BaseClient {
+  _ColdGuardClient(this.inner) {
+    NetworkGate.register(_closeHandler);
+  }
+  final http.Client inner;
+  late final void Function() _closeHandler = close;
+  bool _closed = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (_closed) throw StateError('Network client is closed.');
+    if (NetworkGate.coldOrTransitioning) {
+      throw StateError('Cold-signer mode blocks network requests.');
+    }
+    final int mode;
+    try {
+      mode = AppStorage.walletModeIndex;
+    } on StateError {
+      throw StateError('Network settings are unavailable; request refused.');
+    }
+    if (mode == 1) {
+      throw StateError('Cold-signer mode blocks network requests.');
+    }
+    return inner.send(request);
+  }
+
+  @override
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    NetworkGate.unregister(_closeHandler);
+    inner.close();
+  }
 }
 
 /// Applies the configured global privacy route to [inner]: custom proxy first,
@@ -309,7 +346,9 @@ http.Client createClientForNode(RpcNode node) {
       break;
   }
 
-  return _AuthenticatingHttpClient(inner: http_io.IOClient(inner), node: node);
+  return _ColdGuardClient(
+    _AuthenticatingHttpClient(inner: http_io.IOClient(inner), node: node),
+  );
 }
 
 /// Install a connection factory that performs the normal TLS handshake and
@@ -432,6 +471,9 @@ class _AuthenticatingHttpClient extends http.BaseClient {
   final RpcNode node;
 
   @override
+  void close() => inner.close();
+
+  @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     // R4: Add authentication headers
     _addAuthHeaders(request);
@@ -509,16 +551,14 @@ Future<String> probePublicIp(
   GlobalProxyConfig config, {
   Duration timeout = const Duration(seconds: 12),
 }) async {
-  if (AppStorage.walletModeIndex == 1) {
-    throw StateError(
-      'This device is in cold-signer mode: all network access is disabled.',
-    );
+  if (NetworkGate.coldOrTransitioning || AppStorage.walletModeIndex == 1) {
+    throw StateError('Cold-signer mode blocks new wallet network requests.');
   }
   final inner = HttpClient()
     ..userAgent = null
     ..idleTimeout = const Duration(seconds: 10);
   _applyGlobalProxy(inner, config);
-  final client = http_io.IOClient(inner);
+  final client = _ColdGuardClient(http_io.IOClient(inner));
   try {
     final response = await client
         .get(Uri.parse('https://api.ipify.org?format=json'))
@@ -541,10 +581,8 @@ Future<String> probeProxyRoute(
   String rpcUrl, {
   Duration timeout = const Duration(seconds: 20),
 }) async {
-  if (AppStorage.walletModeIndex == 1) {
-    throw StateError(
-      'This device is in cold-signer mode: all network access is disabled.',
-    );
+  if (NetworkGate.coldOrTransitioning || AppStorage.walletModeIndex == 1) {
+    throw StateError('Cold-signer mode blocks new wallet network requests.');
   }
   if (!config.enabled) {
     throw StateError('Enter a proxy host and port first.');
@@ -553,7 +591,7 @@ Future<String> probeProxyRoute(
     ..userAgent = null
     ..idleTimeout = const Duration(seconds: 10);
   _applyGlobalProxy(inner, config);
-  final client = http_io.IOClient(inner);
+  final client = _ColdGuardClient(http_io.IOClient(inner));
   try {
     final response = await client
         .post(
