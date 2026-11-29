@@ -161,7 +161,8 @@ Single AEAD box: nonce || ciphertext || MAC, keyed by Argon2id(password, salt)
 
 - **Envelope**: `BNBRCPT1` magic + version + AEAD
 - **Key**: Derived from wallet key + device drawer secret
-- **Cap**: 200 entries (oldest evicted)
+- **Limit**: Encoded file limited to 5 MiB; oversized writes are refused
+  without replacing the existing archive. No receipt-count eviction.
 - **Receipt fields**: Hash, status, from/to, asset/amount, nonce, gas, fee, confirmations, finality, node/transport, block hash/index, tx type, balances, decoded calldata, decoded Transfer logs
 - **Double-check**: Independent node verification badge ("2 nodes ✓" / "1 node only")
 

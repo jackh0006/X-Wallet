@@ -71,9 +71,11 @@ large-value funds. A completed test does not prove the absence of defects.
   Migrating them safely requires a design for watch-only/locked access and
   replay state; it has not been implemented here. Pending transactions are
   also stored in shared preferences (`pending_txs`).
-- **History retention gap.** Local receipt storage retains up to 200 entries;
-  activity logs and cold-wallet records are also bounded. Complete indefinite
-  history requires a storage and migration design and is not implemented.
+- **History retention gap.** Receipts are no longer silently evicted after
+  200 entries. A write that exceeds the 5 MiB encoded-file limit is refused
+  before replacing the archive; the pending record is retained. Old receipts
+  previously evicted cannot be recovered. Activity logs and cold-wallet
+  records remain bounded. Complete indefinite history is not implemented.
 - **Replay protection (mitigation in progress).** Signed responses remain
   bounded to 20, but new request IDs are reserved before signing in a separate
   registry that does not evict entries; signing stops at 10,000 IDs. Retained

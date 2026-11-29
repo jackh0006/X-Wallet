@@ -60,8 +60,8 @@ shows a **one-time warning per node** before you add one, and offers
 - **Vault (encrypted):** `bnb-wallet-vault.bin` — seed/keys sealed with
   XChaCha20-Poly1305 under an Argon2id-derived key (64 MiB, t=3, p=4).
 - **Receipt archive (encrypted):** `bnb-wallet-receipts.bin`, key derived
-  from wallet secret + a device drawer secret, envelope `BNBRCPT1`, capped
-  at 200 entries.
+  from wallet secret + a device drawer secret, envelope `BNBRCPT1`. Writes
+  exceeding 5 MiB are refused rather than discarding older receipts.
 - **Plain preferences:** network choice, chosen RPC, phone book (public
   node addresses + labels), custom token contracts, hidden-token keys, a
   watch-only public address, Lite-mode flag, the pending-tx status list and

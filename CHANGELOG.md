@@ -32,6 +32,8 @@ engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
   switching into cold mode.
 - Disclose node-specific routing overrides, warn before choosing direct routing,
   and describe unavailable proxy settings and unencrypted HTTP accurately.
+- Preserve receipts beyond 200 entries; reject oversized archive writes without
+  replacing existing history.
 
 ## 1.6.0 — 2026-11-13
 

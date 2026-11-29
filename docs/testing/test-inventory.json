@@ -9,13 +9,13 @@
       "tests": 3
     },
     {
-      "lines": 97,
+      "lines": 108,
       "path": "test/archive_preservation_test.dart",
-      "sha256": "9f8a56dccfc361afcd7dd1a3cda2346f3e5dfc420b76a6faa996ad634f4161b9",
+      "sha256": "4dc76ee171e770cef1abd23d4e66fa17ee347ac5f08b853a3eac35122502a07b",
       "tags": [
         "sequential"
       ],
-      "tests": 4
+      "tests": 5
     },
     {
       "lines": 312,
@@ -376,9 +376,9 @@
       "tests": 1
     },
     {
-      "lines": 179,
+      "lines": 177,
       "path": "test/receipt_store_test.dart",
-      "sha256": "b05967cd911a3796fe562dcc85cc62b7d2abd7a341de500c8fc85cb3b1877af0",
+      "sha256": "7ace4308adafeecce9c45e75fb18701b80e01b2c7e458b45df32145ea6ff9295",
       "tags": [],
       "tests": 8
     },
@@ -549,5 +549,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 453
+  "testCount": 454
 }

@@ -47,7 +47,7 @@ paying for repeated 64 MiB derivations.
 | `node_secret_storage_test.dart` | 3 | (light) | ✅ PASS | Node credentials absent from plain prefs, export strips them, PIN fails closed |
 | `audit_regressions_test.dart` | 17 | (light) | Local PASS | BIP-39, EIP-55, PIN backoff, sender binding and cold token validation |
 | `erase_all_appstate_test.dart` | 1 | (light) | ✅ PASS | AppState.eraseAll completes without the process-lock deadlock and removes vault/log/drawer |
-| `archive_preservation_test.dart` | 4 | sequential | Local PASS | Corrupt and cross-wallet archive preservation, concurrent receipt writes |
+| `archive_preservation_test.dart` | 5 | sequential | Local PASS | Corrupt and cross-wallet archive preservation, concurrent receipt writes |
 
 ### Real EVM Integration (tag: `integration`)
 

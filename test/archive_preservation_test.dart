@@ -69,6 +69,17 @@ void main() {
     expect(await AppStorage.readReceipts(strict: true), 'unreadable-archive');
   });
 
+  test('oversized receipt write preserves the existing archive', () async {
+    expect(await appState.addLocalReceipt(receipt), isTrue);
+    final original = await AppStorage.readReceipts(strict: true);
+    await expectLater(
+      AppStorage.writeReceiptsAtomic('a' * (5 * 1024 * 1024 + 1)),
+      throwsStateError,
+    );
+    expect(await AppStorage.readReceipts(strict: true), original);
+    expect((await appState.loadLocalReceipts()).single.hash, receipt.hash);
+  });
+
   test('concurrent receipt writes retain both records', () async {
     final second = LocalReceipt.fromJson({'hash': '0xreceipt-b'});
     final results = await Future.wait([

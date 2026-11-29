@@ -22,7 +22,8 @@ plain-language list of what is and is not protected, see docs/THREAT_MODEL.md.
   (`bnb-wallet-receipts.bin`, envelope `BNBRCPT1`) and the activity log
   (`bnb-wallet-log.bin`, envelope `BNBLOG01`) are encrypted at rest with
   keys derived from the wallet key plus the device drawer secret, and are
-  capped (200 entries / 5 MB). The pending-tx status list is plain public
+  bounded (5 MiB per file; log entries may be evicted). Oversized receipt
+  writes are refused rather than evicting older entries. The pending-tx status list is plain public
   data in preferences.
 - Preferences hold only public configuration, no secrets.
 

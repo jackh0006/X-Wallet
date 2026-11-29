@@ -28,7 +28,6 @@ class ReceiptStore {
   ];
   static const int _nonceLength = 24;
   static const int _macLength = 16;
-  static const int maxReceipts = 200;
   static const List<int> _info = [
     0x62,
     0x6e,
@@ -79,9 +78,7 @@ class ReceiptStore {
     final payload = utf8.encode(
       jsonEncode({
         'v': 1,
-        'receipts': [
-          for (final receipt in receipts.take(maxReceipts)) receipt.toJson(),
-        ],
+        'receipts': [for (final receipt in receipts) receipt.toJson()],
       }),
     );
     final nonce = _random(_nonceLength);

@@ -67,6 +67,15 @@ The full suite for 0a32dea executed 74 files: 73 passed and the Home widget
 test failed because it still expected the superseded route wording. Its
 expectation now checks the accurate HTTPS-in-transit description.
 
+### Receipt retention follow-up
+
+Receipt encoding no longer evicts entries beyond 200. Storage refuses an
+encoded archive larger than its 5 MiB read limit before the atomic write;
+the existing archive remains intact. Local receipt and archive-preservation
+tests passed, including 225 receipts and an oversized-write regression. A
+bounded archive is not indefinite history, and previously evicted entries
+cannot be restored.
+
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
 

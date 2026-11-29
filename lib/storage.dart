@@ -1944,6 +1944,11 @@ class AppStorage {
   /// Atomic save, same pattern as the vault: temp file, rename, owner-only.
   /// Uses secure temporary file with restrictive permissions from creation.
   static Future<void> writeReceiptsAtomic(String base64) async {
+    // Never replace a readable archive with one that our bounded reader
+    // cannot reopen. The caller retains the pending transaction on failure.
+    if (utf8.encode(base64).length > _kMaxVaultBytes) {
+      throw StateError('Receipt archive exceeds the supported size.');
+    }
     final file = await _receiptsFile();
     final result = await atomicWrite(file, base64);
     result.getOrThrow();
