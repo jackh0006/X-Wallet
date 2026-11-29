@@ -225,6 +225,38 @@ enum BroadcastVerdict {
   failed,
 }
 
+/// Outcome of a replacement whose signed bytes are saved before transmission.
+enum ReplacementBroadcastOutcome { accepted, unauthorized, unknown }
+
+/// Saves the signed replacement before attempting transmission. A failed or
+/// mismatched response is conservatively unknown because the node may have
+/// received the transaction even when its reply cannot be trusted.
+Future<ReplacementBroadcastOutcome> broadcastTrackedReplacement({
+  required String signedHash,
+  required Future<void> Function() saveSigned,
+  required bool Function() isAuthorized,
+  required Future<String> Function() broadcast,
+  required Future<void> Function(String status) setStatus,
+}) async {
+  await saveSigned();
+  if (!isAuthorized()) return ReplacementBroadcastOutcome.unauthorized;
+  var accepted = false;
+  try {
+    final returned = await broadcast();
+    accepted = returned.toLowerCase() == signedHash.toLowerCase();
+  } catch (error) {
+    accepted =
+        readBroadcastError(error.toString()).verdict ==
+        BroadcastVerdict.acceptedKnown;
+  }
+  if (!accepted) {
+    await setStatus('unknown');
+    return ReplacementBroadcastOutcome.unknown;
+  }
+  await setStatus('broadcast');
+  return ReplacementBroadcastOutcome.accepted;
+}
+
 @immutable
 class BroadcastReading {
   const BroadcastReading(this.verdict, this.plainWords);

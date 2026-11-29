@@ -455,11 +455,11 @@
       "tests": 4
     },
     {
-      "lines": 241,
+      "lines": 329,
       "path": "test/tx_lifecycle_test.dart",
-      "sha256": "175fdce80acdcda4c2a549deee690433df034f1827ac43d4c8d882d366d0768e",
+      "sha256": "2c8b27fe605ff02ee1b7b3296b31fbeba6216156ec342cfa9c939492e9ce8fcb",
       "tags": [],
-      "tests": 20
+      "tests": 25
     },
     {
       "lines": 198,
@@ -549,5 +549,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 454
+  "testCount": 459
 }

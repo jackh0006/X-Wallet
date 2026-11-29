@@ -1808,38 +1808,31 @@ class _SendPageState extends State<SendPage>
             (t) => t.copyWith(status: 'broadcast'),
           );
         } else {
-          final unknown = reading.verdict == BroadcastVerdict.unknownOutcome;
-          if (unknown) {
-            await appState.updatePendingTx(
-              signed.hash,
-              (t) => t.copyWith(status: 'unknown'),
-            );
-          } else {
-            // A definite refusal means the bytes were not accepted; remove the
-            // row so the user can correct the transaction.
-            await appState.removePendingTx(signed.hash);
-          }
+          // Even a malformed response or a node's refusal cannot establish
+          // that the bytes never reached another node. Preserve the exact
+          // signed transaction until the user checks its outcome.
+          await appState.updatePendingTx(
+            signed.hash,
+            (t) => t.copyWith(status: 'unknown'),
+          );
           rpc.note(
-            reading.plainWords,
-            kind: sendEventNote(SendEvent.refused).kind,
+            'The node did not confirm the broadcast. The outcome is unknown.',
+            kind: sendEventNote(SendEvent.unknownOutcome).kind,
           );
           if (mounted) {
             await showMessage(
               context,
-              unknown
-                  ? 'Broadcast result is unknown'
-                  : 'The node refused the transaction',
-              unknown
-                  ? '${reading.plainWords}\n\nSigned hash: ${signed.hash}\n\n'
-                        'Do not resend. Open Activity and check this hash first.'
-                  : reading.plainWords,
+              'Broadcast result is unknown',
+              'The node did not confirm the broadcast. The transaction may '
+                  'still have reached the network.\n\nSigned hash: ${signed.hash}\n\n'
+                  'Do not resend. Open Activity and check this hash first.',
             );
           }
           if (mounted) {
             setState(() {
               _sending = false;
-              _stage = unknown ? TxStage.pending : TxStage.failed;
-              _flowError = reading.plainWords;
+              _stage = TxStage.pending;
+              _flowError = 'Broadcast result is unknown.';
             });
           }
           return;
@@ -2476,60 +2469,61 @@ class _SendPageState extends State<SendPage>
         key,
         isAuthorized: replacementAuthorized,
       );
-      if (!replacementAuthorized()) {
-        throw StateError(
-          'Wallet or settings changed; the replacement was not broadcast.',
-        );
-      }
-      if (mounted) setState(() => _stage = TxStage.broadcast);
-      String hash;
-      try {
-        hash = await rpc.sendRawHex(signed.rawHex);
-      } catch (error) {
-        final reading = readBroadcastError(error.toString());
-        if (reading.verdict == BroadcastVerdict.acceptedKnown) {
-          hash = signed.hash;
-        } else {
-          rpc.note(
-            reading.plainWords,
-            kind: sendEventNote(SendEvent.refused).kind,
+      final outcome = await broadcastTrackedReplacement(
+        signedHash: signed.hash,
+        isAuthorized: replacementAuthorized,
+        broadcast: () => rpc.sendRawHex(signed.rawHex),
+        setStatus: (status) => appState.updatePendingTx(
+          signed.hash,
+          (pending) => pending.copyWith(status: status),
+        ),
+        saveSigned: () => appState.addPendingTx(
+          PendingTx(
+            hash: signed.hash,
+            network: tx.network,
+            from: tx.from,
+            to: cancel ? self : tx.to,
+            native: cancel || tx.native,
+            assetSymbol: cancel ? rpc.chain.nativeSymbol : tx.assetSymbol,
+            assetAddress: cancel ? '' : tx.assetAddress,
+            amountRaw: cancel ? '0' : tx.amountRaw,
+            amountHuman: cancel ? '0' : tx.amountHuman,
+            decimals: cancel ? 18 : tx.decimals,
+            gasLimit: tx.gasLimit,
+            nonce: tx.nonce,
+            mode: tx.mode,
+            priorityFeePerGas: newPriority.toString(),
+            maxFeePerGas: newMax.toString(),
+            gasPrice: newPrice.toString(),
+            sentAt: DateTime.now().toIso8601String(),
+            tierLabel: cancel ? 'cancel (+12.5% fee)' : 'speed-up (+12.5% fee)',
+            note: cancel ? 'cancel' : 'speed-up',
+            rawHex: signed.rawHex,
+            status: 'signed',
+            vaultId: tx.vaultId,
+          ),
+        ),
+      );
+      if (outcome != ReplacementBroadcastOutcome.accepted) {
+        if (mounted) {
+          await showMessage(
+            context,
+            outcome == ReplacementBroadcastOutcome.unauthorized
+                ? 'Signed transaction not broadcast'
+                : 'Broadcast result is unknown',
+            outcome == ReplacementBroadcastOutcome.unauthorized
+                ? 'The wallet or settings changed. The signed transaction was '
+                      'saved locally but was not sent. Review it in Activity.'
+                : 'The replacement may have reached the node. Do not resend '
+                      'blindly. Check this signed hash in Activity:\n\n${signed.hash}',
           );
-          if (mounted) {
-            showMessage(
-              context,
-              cancel ? 'Cancel was not sent' : 'Replacement was not sent',
-              reading.plainWords,
-            );
-          }
-          return;
         }
+        return;
       }
+      final hash = signed.hash;
       await appState.updatePendingTx(
         tx.hash,
         (p) => p.copyWith(replacedBy: hash),
-      );
-      await appState.addPendingTx(
-        PendingTx(
-          hash: hash,
-          network: tx.network,
-          from: tx.from,
-          to: cancel ? self : tx.to,
-          native: cancel || tx.native,
-          assetSymbol: cancel ? rpc.chain.nativeSymbol : tx.assetSymbol,
-          assetAddress: cancel ? '' : tx.assetAddress,
-          amountRaw: cancel ? '0' : tx.amountRaw,
-          amountHuman: cancel ? '0' : tx.amountHuman,
-          decimals: cancel ? 18 : tx.decimals,
-          gasLimit: tx.gasLimit,
-          nonce: tx.nonce,
-          mode: tx.mode,
-          priorityFeePerGas: newPriority.toString(),
-          maxFeePerGas: newMax.toString(),
-          gasPrice: newPrice.toString(),
-          sentAt: DateTime.now().toIso8601String(),
-          tierLabel: cancel ? 'cancel (+12.5% fee)' : 'speed-up (+12.5% fee)',
-          note: cancel ? 'cancel' : 'speed-up',
-        ),
       );
       final bumpNote = sendEventNote(
         cancel ? SendEvent.cancelled : SendEvent.replaced,

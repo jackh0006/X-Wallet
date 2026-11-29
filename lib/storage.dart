@@ -1476,8 +1476,11 @@ class AppStorage {
   // ---- local pending transactions (public chain facts only, never keys) ----
 
   static String? getPendingTxsJson() => prefs.getString('pending_txs');
-  static Future<void> setPendingTxsJson(String value) =>
-      prefs.setString('pending_txs', value);
+  static Future<void> setPendingTxsJson(String value) async {
+    if (!await prefs.setString('pending_txs', value)) {
+      throw StateError('Pending transactions could not be saved.');
+    }
+  }
 
   // ---- Explorer API keys (secret, secure storage only, isolated per chain) ----
 

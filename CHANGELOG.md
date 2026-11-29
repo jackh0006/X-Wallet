@@ -34,6 +34,8 @@ engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
   and describe unavailable proxy settings and unencrypted HTTP accurately.
 - Preserve receipts beyond 200 entries; reject oversized archive writes without
   replacing existing history.
+- Save signed replacement and cancellation transactions before broadcasting;
+  preserve uncertain broadcast outcomes for review.
 
 ## 1.6.0 — 2026-11-13
 

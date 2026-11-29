@@ -3,6 +3,94 @@ import 'package:bnb_wallet_gui/rpc_story.dart';
 import 'package:bnb_wallet_gui/tx_lifecycle.dart';
 
 void main() {
+  group('tracked replacement broadcast', () {
+    test('persists before sending and records accepted status', () async {
+      final calls = <String>[];
+      final outcome = await broadcastTrackedReplacement(
+        signedHash: '0xAb',
+        saveSigned: () async => calls.add('save'),
+        isAuthorized: () => true,
+        broadcast: () async {
+          calls.add('broadcast');
+          return '0xab';
+        },
+        setStatus: (status) async => calls.add(status),
+      );
+      expect(outcome, ReplacementBroadcastOutcome.accepted);
+      expect(calls, ['save', 'broadcast', 'broadcast']);
+    });
+
+    test('revoked authorization prevents transmission after saving', () async {
+      var sent = false;
+      var saved = false;
+      final outcome = await broadcastTrackedReplacement(
+        signedHash: '0xaa',
+        saveSigned: () async => saved = true,
+        isAuthorized: () => false,
+        broadcast: () async {
+          sent = true;
+          return '0xaa';
+        },
+        setStatus: (_) async {},
+      );
+      expect(saved, isTrue);
+      expect(sent, isFalse);
+      expect(outcome, ReplacementBroadcastOutcome.unauthorized);
+    });
+
+    test('saving failure prevents transmission', () async {
+      var sent = false;
+      await expectLater(
+        broadcastTrackedReplacement(
+          signedHash: '0xaa',
+          saveSigned: () async => throw StateError('disk error'),
+          isAuthorized: () => true,
+          broadcast: () async {
+            sent = true;
+            return '0xaa';
+          },
+          setStatus: (_) async {},
+        ),
+        throwsStateError,
+      );
+      expect(sent, isFalse);
+    });
+
+    test('mismatched hash or failed response retains unknown status', () async {
+      for (final failure in [false, true]) {
+        String? status;
+        final outcome = await broadcastTrackedReplacement(
+          signedHash: '0xaa',
+          saveSigned: () async {},
+          isAuthorized: () => true,
+          broadcast: () async {
+            if (failure) throw StateError('socket closed');
+            return '0xbb';
+          },
+          setStatus: (value) async => status = value,
+        );
+        expect(outcome, ReplacementBroadcastOutcome.unknown);
+        expect(status, 'unknown');
+      }
+    });
+
+    test(
+      'already-known response records the signed hash as broadcast',
+      () async {
+        String? status;
+        final outcome = await broadcastTrackedReplacement(
+          signedHash: '0xaa',
+          saveSigned: () async {},
+          isAuthorized: () => true,
+          broadcast: () async => throw StateError('already known'),
+          setStatus: (value) async => status = value,
+        );
+        expect(outcome, ReplacementBroadcastOutcome.accepted);
+        expect(status, 'broadcast');
+      },
+    );
+  });
+
   group('send journey strip', () {
     test('every stage before failed sits on the strip in order', () {
       expect(journeyIndexOf(TxStage.prepared), 0);

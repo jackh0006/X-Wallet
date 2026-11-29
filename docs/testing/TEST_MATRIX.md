@@ -87,7 +87,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `fee_engine_test.dart` | 12 | (light) | ✅ PASS | Fee math, EIP-1559/legacy, multi-node merge, sanity clamp |
 | `fee_parity_test.dart` | 4 | (light) | ✅ PASS | Terminal v1 parity, terminal arithmetic |
 | `send_intent_test.dart` | 19 | (light) | ✅ PASS | Send flow validation, rehearsal, signing, broadcast |
-| `tx_lifecycle_test.dart` | 20 | (light) | ✅ PASS | Journey stages, pending, receipt, narration |
+| `tx_lifecycle_test.dart` | 25 | (light) | ✅ PASS | Journey stages, pending, receipt, narration |
 
 ### Storage & Security
 

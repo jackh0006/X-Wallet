@@ -76,6 +76,16 @@ tests passed, including 225 receipts and an oversized-write regression. A
 bounded archive is not indefinite history, and previously evicted entries
 cannot be restored.
 
+### Replacement broadcast recovery
+
+Replacement and cancel flows now save exact signed bytes before broadcast and
+recheck authorization after saving. Mismatched hashes and errors retain an
+unknown outcome instead of claiming that nothing was sent. Ordinary sends
+also retain uncertain outcomes on node errors. SharedPreferences returning
+false for a pending-record write now stops the operation. Focused lifecycle,
+policy and RPC tests passed (39 tests); widget-level replacement and crash
+durability tests remain outstanding.
+
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
 

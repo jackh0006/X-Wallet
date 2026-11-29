@@ -6,6 +6,15 @@ large-value funds. A completed test does not prove the absence of defects.
 
 ## Findings
 
+- **High — replacement broadcast recovery (mitigated).** Replacement and
+  cancellation bytes were transmitted before their pending record was saved;
+  a lost answer could be shown as not sent. Signed bytes are now saved first,
+  authorization is checked again, and errors and mismatched returned hashes
+  retain an unknown outcome for review. Ordinary-send errors also retain the
+  signed record because a node response cannot prove the bytes were not sent.
+  Tests cover ordering, save failures, revoked authorization and uncertain
+  replies at the lifecycle boundary; direct replacement UI and crash/power
+  loss behavior still need verification. Pending records remain in preferences.
 - **Test evidence correction.** Three earlier activity-log tests did not
   exercise the stated behavior, including an empty round-trip test. They were
   replaced with tests using an unlocked test wallet and real temporary files.
