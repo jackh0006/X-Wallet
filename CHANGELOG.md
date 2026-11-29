@@ -16,6 +16,13 @@ engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 - Show unknown token amounts as base units instead of assuming 18 decimals.
 - Refuse token requests with missing or mismatched contracts and reject
   non-canonical address padding in cold transaction calldata.
+- Reserve cold request IDs before signing and stop signing when the replay
+  registry is full rather than evicting IDs silently.
+- Warn before opening a transaction in an external browser, including that the
+  browser may not use the wallet's proxy or Tor settings.
+- Preserve unreadable receipt and activity archives instead of replacing them;
+  keep a confirmed transaction in the waiting list if its receipt cannot be
+  saved safely.
 
 ## 1.6.0 — 2026-11-13
 

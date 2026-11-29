@@ -6,6 +6,15 @@ large-value funds. A completed test does not prove the absence of defects.
 
 ## Findings
 
+- **High — existing archives overwritten after decryption failure (mitigated).**
+  Receipt and activity stores share one file per type, but derive keys from the
+  active wallet. An unreadable or another wallet's archive was treated as
+  empty and overwritten. Writes now refuse that state, and a failed receipt
+  save retains the pending record and warns the user. Local tests cover corrupt
+  files, another wallet and concurrent receipt additions. This preserves old
+  data but does not implement separate multi-wallet archives: other wallets'
+  new events or receipts may not be recorded until that is designed. Activity
+  read failures still appear empty and background log failures are swallowed.
 - **High — untrusted token metadata and address padding (fix in progress).**
   Token requests could omit the contract metadata and the cold decoder
   accepted nonzero high bytes in ABI address words. The validator now requires
@@ -54,19 +63,23 @@ large-value funds. A completed test does not prove the absence of defects.
 - **History retention gap.** Local receipt storage retains up to 200 entries;
   activity logs and cold-wallet records are also bounded. Complete indefinite
   history requires a storage and migration design and is not implemented.
-- **Replay protection gap.** Signed responses and request IDs are bounded to
-  20 entries. Once a response is evicted, the signing path does not consult
-  the signed-ID list before signing; after enough requests, IDs are evicted
-  too, even if an older request remains valid. Durable expiry-aware replay
-  records, migration and crash-recovery tests are needed.
+- **Replay protection (mitigation in progress).** Signed responses remain
+  bounded to 20, but new request IDs are reserved before signing in a separate
+  registry that does not evict entries; signing stops at 10,000 IDs. Retained
+  IDs from the old registry are consulted. Already-evicted historical IDs
+  cannot be recovered. Preferences are not authenticated against a local
+  attacker, serialization is within one process, and power-loss durability and
+  multi-process behavior have not been verified. The reservation can prevent
+  retry after a crash; use a new request ID rather than clearing the registry.
 - **Offline transition gap.** New RPC and price requests are blocked in cold
   mode, but independent in-flight price or probe clients are not demonstrably
   cancelled on switching modes. An OS-enforced air gap is needed for stronger
   isolation until this transition is redesigned and tested.
 - **Privacy gap — external browser.** Explorer links can open outside the
   wallet, where its proxy and offline controls do not govern the browser.
-  Receipt opening has an explicit warning; the post-send explorer action
-  does not provide the same warning. This remains open.
+  Receipt and post-send explorer actions now warn before opening. Other
+  external links and the browser's actual network routing remain outside
+  these checks.
 - **Assurance gap.** No independent audit, independent machine rebuild,
   physical Android run, or two-device air-gapped signing test has been
   performed as part of this review. The operating system can inspect a running
@@ -74,11 +87,13 @@ large-value funds. A completed test does not prove the absence of defects.
 
 ## Verification status
 
-On the working tree, Flutter analysis passed, as did the complete default
-suite (73 files, 904 seconds; `/tmp/x-wallet-audit-suite-v4.log`, exit 0),
-the three local Anvil integration tests, and the ethers.js signature vector
-and eight substitution checks. The security mutation script killed all five
-of its selected mutations (exit 0); that is not a general security score.
+On the earlier source tree before the replay follow-up, the complete default
+suite passed (73 files, 904 seconds; `/tmp/x-wallet-audit-suite-v4.log`,
+exit 0), as did the three local Anvil integration tests and the ethers.js
+signature vector and eight substitution checks. The security mutation script
+killed all five selected mutations (exit 0); that is not a general security
+score. After the replay follow-up, static analysis and focused cold-wallet
+tests passed; the entire suite has not been rerun for this new source tree.
 Earlier full-suite attempts were interrupted
 to correct additional findings. These results are not release evidence: they
 are not bound to a final commit or artifact, and direct pending-record and

@@ -621,29 +621,8 @@ class ReceiptPage extends StatelessWidget {
   }
 
   Future<void> _openExplorer(BuildContext context, String url) async {
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Open the block explorer?'),
-        content: const Text(
-          'The explorer is a third-party website. Opening it tells that site '
-          'your IP address and which transaction you are looking at. The '
-          'wallet itself never opens it in the background; this only happens '
-          'if you say yes now.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Open'),
-          ),
-        ],
-      ),
-    );
-    if (proceed != true || !context.mounted) return;
+    final proceed = await confirmExternalExplorer(context);
+    if (!proceed || !context.mounted) return;
     if (Platform.isLinux) {
       try {
         await Process.run('xdg-open', [url]);

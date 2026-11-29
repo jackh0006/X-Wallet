@@ -4,6 +4,7 @@ import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:synchronized/synchronized.dart';
 import 'package:web3dart/web3dart.dart';
 
 import 'chains.dart';
@@ -1559,12 +1560,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> addLocalReceipt(LocalReceipt receipt) async {
+  static final Lock _receiptMutationLock = Lock();
+
+  /// Returns false if the existing archive cannot be safely read or saved.
+  Future<bool> addLocalReceipt(LocalReceipt receipt) async {
     final key = _key;
-    if (key == null) return;
-    final existing = await loadLocalReceipts();
-    final list = [receipt, ...existing.where((r) => r.hash != receipt.hash)];
-    await _saveReceipts(key, list);
+    if (key == null) return false;
+    return _mutateReceipts(
+      key,
+      (existing) => [receipt, ...existing.where((r) => r.hash != receipt.hash)],
+    );
   }
 
   Future<void> updateLocalReceipt(
@@ -1573,28 +1578,46 @@ class AppState extends ChangeNotifier {
   ) async {
     final key = _key;
     if (key == null) return;
-    final existing = await loadLocalReceipts();
-    if (!existing.any((r) => r.hash == hash)) return;
-    final list = [
-      for (final r in existing)
-        if (r.hash == hash) change(r) else r,
-    ];
-    await _saveReceipts(key, list);
+    await _mutateReceipts(
+      key,
+      (existing) => !existing.any((r) => r.hash == hash)
+          ? null
+          : [
+              for (final r in existing)
+                if (r.hash == hash) change(r) else r,
+            ],
+    );
   }
 
-  Future<void> _saveReceipts(EthPrivateKey key, List<LocalReceipt> list) async {
+  Future<bool> _mutateReceipts(
+    EthPrivateKey key,
+    List<LocalReceipt>? Function(List<LocalReceipt>) change,
+  ) async {
     try {
-      final storeKey = await ReceiptStore.deriveKey(
-        key.privateKey,
-        await AppStorage.getOrGenerateDeviceSecret(),
+      final saved = await _receiptMutationLock.synchronized(
+        () => withProcessStorageLock(() async {
+          if (!identical(_key, key)) return false;
+          final storeKey = await ReceiptStore.deriveKey(
+            key.privateKey,
+            await AppStorage.getOrGenerateDeviceSecret(),
+          );
+          final encoded = await AppStorage.readReceipts(strict: true);
+          final existing = encoded == null
+              ? <LocalReceipt>[]
+              : await ReceiptStore.decode(storeKey, encoded);
+          if (existing == null || !identical(_key, key)) return false;
+          final updated = change(existing);
+          if (updated == null) return false;
+          final output = await ReceiptStore.encode(storeKey, updated);
+          if (!identical(_key, key)) return false;
+          await AppStorage.writeReceiptsAtomic(output);
+          return true;
+        }),
       );
-      await AppStorage.writeReceiptsAtomic(
-        await ReceiptStore.encode(storeKey, list),
-      );
-      notifyListeners();
+      if (saved) notifyListeners();
+      return saved;
     } catch (_) {
-      // Best effort: storing a receipt must never break a finished send.
-      // The chain itself remains the source of truth.
+      return false;
     }
   }
 

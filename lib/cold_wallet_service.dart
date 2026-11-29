@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -12,9 +13,10 @@ import 'wallet_core.dart';
 
 /// Stateful, persistent glue for the two halves of the cold-wallet workflow.
 ///
-/// Everything stored here is public: pairing addresses, unsigned requests and
-/// signed transactions. No seed, private key or passphrase ever enters this
-/// service. The actual signing remains in [WalletCore] and the online half
+/// Stored values include pairing addresses, unsigned requests, signed
+/// transactions and replay IDs. Signing methods receive a seed, private key
+/// or passphrase in memory, but do not store those values. The actual signing
+/// remains in [WalletCore] and the online half
 /// only ever receives a raw transaction whose signature was verified against
 /// the exact request it is about to broadcast.
 class ColdWalletService {
@@ -25,8 +27,11 @@ class ColdWalletService {
   static const String _pendingRequestsKey = 'cold_pending_requests_v1';
   static const String _signaturesKey = 'cold_signed_responses_v1';
   static const String _signedRequestIdsKey = 'cold_signed_request_ids_v1';
+  static const String _replayRegistryKey = 'cold_signed_request_ids_v2';
   static const String _broadcastHashesKey = 'cold_broadcast_hashes_v1';
   static const int _maxStored = 20;
+  static const int _maxReplayIds = 10000;
+  Future<void> _signTail = Future<void>.value();
 
   // ---------------------------------------------------------------- pairing --
 
@@ -227,26 +232,50 @@ class ColdWalletService {
     required ColdTxRequest request,
     required EthPrivateKey key,
   }) async {
+    final prior = _signTail;
+    final finished = Completer<void>();
+    _signTail = finished.future;
+    await prior;
+    try {
+      return await _signWithKeyLocked(request: request, key: key);
+    } finally {
+      finished.complete();
+    }
+  }
+
+  Future<ColdTxSignature> _signWithKeyLocked({
+    required ColdTxRequest request,
+    required EthPrivateKey key,
+  }) async {
     ColdWalletProtocol.validateRequest(request);
     final id = request.id;
     if (id == null || id.isEmpty) {
       throw const ColdProtocolException('Request has no unique ID');
     }
     final expectedHash = ColdWalletProtocol.requestHash(request);
+    if (key.address.eip55With0x.toLowerCase() != request.from.toLowerCase()) {
+      throw const ColdProtocolException(
+        'The unlocked private key does not match the request "from" address',
+      );
+    }
     final existing = await signatureForRequest(id);
     if (existing != null) {
       if (existing.requestHash?.toLowerCase() == expectedHash.toLowerCase()) {
+        final checked = WalletCore.verifyColdSignatureDetailed(
+          request: request,
+          signature: existing,
+          expectedFrom: request.from,
+        );
+        if (!checked.ok) {
+          throw StateError('Stored signature failed verification.');
+        }
         return existing;
       }
       throw const ColdProtocolException(
         'This request ID was already signed with different bytes',
       );
     }
-    if (key.address.eip55With0x.toLowerCase() != request.from.toLowerCase()) {
-      throw const ColdProtocolException(
-        'The unlocked private key does not match the request "from" address',
-      );
-    }
+    await _reserveRequestId(id);
 
     final signature = WalletCore.signTransactionWithKey(
       privateKey: key,
@@ -264,8 +293,41 @@ class ColdWalletService {
       );
     }
     await _appendSignature(signature);
-    await _appendUnique(_signedRequestIdsKey, id);
     return signature;
+  }
+
+  /// Reserve before signing to prevent reuse after a failed response write,
+  /// provided the preferences write survives. IDs are not evicted here.
+  Future<void> _reserveRequestId(String id) async {
+    final prefs = AppStorage.prefs;
+    final registry = prefs.getStringList(_replayRegistryKey);
+    // Older installations kept only the latest 20 IDs. Preserve all IDs still
+    // available there; IDs already evicted before upgrade cannot be recovered.
+    final legacy =
+        prefs.getStringList(_signedRequestIdsKey) ?? const <String>[];
+    final entries = <String>{...?registry, ...legacy};
+    final validId = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
+    if (entries.any((entry) => !validId.hasMatch(entry))) {
+      throw StateError('Cold signing replay registry is corrupt.');
+    }
+    if (entries.contains(id)) {
+      throw const ColdProtocolException(
+        'This request ID was already signed or reserved; its response is unavailable.',
+      );
+    }
+    if (entries.length >= _maxReplayIds) {
+      throw StateError(
+        'Cold signing replay registry is full; signing is disabled.',
+      );
+    }
+    entries.add(id);
+    final saved = await prefs.setStringList(
+      _replayRegistryKey,
+      entries.toList(),
+    );
+    if (!saved) {
+      throw StateError('Could not persist the cold signing reservation.');
+    }
   }
 
   Future<ColdTxSignature?> signatureForRequest(String requestId) async {
@@ -296,10 +358,13 @@ class ColdWalletService {
   Future<void> _appendSignature(ColdTxSignature signature) async {
     final envelope = ColdWalletProtocol.encodeSignature(signature);
     final existing = AppStorage.prefs.getStringList(_signaturesKey) ?? const [];
-    await AppStorage.prefs.setStringList(
+    final saved = await AppStorage.prefs.setStringList(
       _signaturesKey,
       _bounded([envelope, ...existing]),
     );
+    if (!saved) {
+      throw StateError('Could not persist the cold signing response.');
+    }
   }
 
   // ---------------------------------------------------- online verification --
@@ -409,9 +474,13 @@ class ColdWalletService {
   }
 
   Future<bool> isRequestSigned(String requestId) async {
-    final ids =
-        AppStorage.prefs.getStringList(_signedRequestIdsKey) ?? const [];
-    return ids.contains(requestId);
+    final prefs = AppStorage.prefs;
+    return (prefs.getStringList(_replayRegistryKey) ?? const []).contains(
+          requestId,
+        ) ||
+        (prefs.getStringList(_signedRequestIdsKey) ?? const []).contains(
+          requestId,
+        );
   }
 
   Future<void> _appendUnique(String key, String value) async {
@@ -452,6 +521,7 @@ class ColdWalletService {
       _pendingRequestsKey,
       _signaturesKey,
       _signedRequestIdsKey,
+      _replayRegistryKey,
       _broadcastHashesKey,
     ]) {
       await AppStorage.prefs.remove(key);

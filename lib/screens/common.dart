@@ -218,6 +218,18 @@ Future<bool> confirmDialog(
   return result ?? false;
 }
 
+/// Ask before handing a transaction link to an external browser, whose
+/// connection may not follow the wallet's network settings.
+Future<bool> confirmExternalExplorer(BuildContext context) => confirmDialog(
+  context,
+  title: 'Open the block explorer?',
+  message:
+      'The explorer is a third-party website. Your browser may reveal your '
+      'IP address and the transaction you are viewing. It may not use the '
+      'wallet’s proxy or Tor settings.',
+  confirmLabel: 'Open',
+);
+
 Future<void> showMessage(BuildContext context, String title, String message) {
   return showDialog<void>(
     context: context,

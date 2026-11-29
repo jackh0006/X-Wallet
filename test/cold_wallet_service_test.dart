@@ -6,6 +6,7 @@ import 'package:bnb_wallet_gui/cold_wallet_protocol.dart';
 import 'package:bnb_wallet_gui/cold_wallet_service.dart';
 import 'package:bnb_wallet_gui/rpc_service.dart';
 import 'package:bnb_wallet_gui/storage.dart';
+import 'package:bnb_wallet_gui/wallet_core.dart';
 
 /// A broadcast-only fake. It never opens a socket: the service test proves the
 /// verify-before-broadcast gate, not node connectivity.
@@ -145,6 +146,94 @@ void main() {
   });
 
   group('offline signing', () {
+    test('a full or malformed replay registry blocks signing', () async {
+      final request = newRequest();
+      final key = WalletCore.derivePrivateKey(phrase: phrase);
+      for (final entries in [
+        <String>['invalid!'],
+        List<String>.generate(
+          10000,
+          (i) => 'request_${i.toString().padLeft(8, '0')}',
+        ),
+      ]) {
+        await AppStorage.prefs.setStringList(
+          'cold_signed_request_ids_v2',
+          entries,
+        );
+        await expectLater(
+          ColdWalletService.instance.signRequestWithKey(
+            request: request,
+            key: key,
+          ),
+          throwsStateError,
+        );
+      }
+      expect(
+        await ColdWalletService.instance.signatureForRequest(request.id!),
+        isNull,
+      );
+    });
+    test(
+      'evicted responses cannot be re-signed with a changed request',
+      () async {
+        final key = WalletCore.derivePrivateKey(phrase: phrase);
+        final first = newRequest();
+        await ColdWalletService.instance.signRequestWithKey(
+          request: first,
+          key: key,
+        );
+        for (var i = 0; i < 20; i++) {
+          await ColdWalletService.instance.signRequestWithKey(
+            request: newRequest(value: BigInt.from(i + 1)),
+            key: key,
+          );
+        }
+        expect(
+          await ColdWalletService.instance.signatureForRequest(first.id!),
+          isNull,
+        );
+        await expectLater(
+          ColdWalletService.instance.signRequestWithKey(
+            request: copyWith(first, value: '0x01'),
+            key: key,
+          ),
+          throwsA(isA<ColdProtocolException>()),
+        );
+      },
+    );
+
+    test('concurrent conflicting requests cannot share an ID', () async {
+      final key = WalletCore.derivePrivateKey(phrase: phrase);
+      final request = newRequest();
+      final results = await Future.wait([
+        ColdWalletService.instance
+            .signRequestWithKey(request: request, key: key)
+            .then((_) => true)
+            .catchError((_) => false),
+        ColdWalletService.instance
+            .signRequestWithKey(
+              request: copyWith(request, value: '0x01'),
+              key: key,
+            )
+            .then((_) => true)
+            .catchError((_) => false),
+      ]);
+      expect(results.where((ok) => ok), hasLength(1));
+    });
+
+    test('retained legacy IDs block signing after response loss', () async {
+      final request = newRequest();
+      await AppStorage.prefs.setStringList('cold_signed_request_ids_v1', [
+        request.id!,
+      ]);
+      await expectLater(
+        ColdWalletService.instance.signRequestWithKey(
+          request: request,
+          key: WalletCore.derivePrivateKey(phrase: phrase),
+        ),
+        throwsA(isA<ColdProtocolException>()),
+      );
+    });
     test('signs once and returns the same response on repeat', () async {
       final request = newRequest();
       await ColdWalletService.instance.storePendingRequest(request);

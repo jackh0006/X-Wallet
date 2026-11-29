@@ -1924,7 +1924,7 @@ class AppStorage {
     return File('${vault.parent.path}/bnb-wallet-receipts.bin');
   }
 
-  static Future<String?> readReceipts() async {
+  static Future<String?> readReceipts({bool strict = false}) async {
     try {
       final file = await _receiptsFile();
       final content = await readRegularFileNoFollow(
@@ -1933,6 +1933,7 @@ class AppStorage {
       );
       return content;
     } catch (_) {
+      if (strict) rethrow;
       // Receipts are a non-critical archive: any unreadable, unexpected
       // (symlink/directory/special) or missing state degrades to null.
       // The read itself is descriptor-pinned on Linux; nothing is followed.

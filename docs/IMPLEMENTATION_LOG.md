@@ -16,6 +16,27 @@ results are not bound to a final commit or artifact. Pending-record regression
 coverage and physical-device testing remain. See
 `docs/security/SELF_AUDIT_2026-11-28.md` for open privacy and replay risks.
 
+### Replay reservation follow-up
+
+On branch `audit/cold-review-hardening` after commit `4973580`, request IDs are
+reserved before cold signing in a bounded fail-closed registry. The focused
+`cold_wallet_service_test.dart` run passed 19 cases, including response
+eviction, concurrent conflicting requests, old retained IDs and full/corrupt
+registry refusal. This does not establish multi-process or power-loss safety.
+The post-send and receipt explorer actions share an explicit external-browser
+privacy warning; the warning and receipt tests passed locally. A grouped
+navigation run without the required `umask 077` failed two cases; rerunning
+the navigation file in isolation with that mask passed three cases.
+
+### Archive preservation follow-up
+
+Unreadable or cross-wallet receipt and activity archives are no longer replaced
+with empty archives. Receipt mutations now serialize and check the existing
+archive before writing. A failed receipt save leaves the pending transaction in
+place and warns the user. Four archive-preservation cases passed locally;
+separate multi-wallet archives and visible activity-log failure reporting are
+still needed. See the self-audit for limitations.
+
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
 

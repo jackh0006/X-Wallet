@@ -1969,8 +1969,8 @@ class _SendPageState extends State<SendPage>
             },
         ],
       );
-      await appState.addLocalReceipt(receipt);
-      await appState.removePendingTx(hash);
+      final receiptSaved = await appState.addLocalReceipt(receipt);
+      if (receiptSaved) await appState.removePendingTx(hash);
       // The confirmed transfer changed the on-chain balance.
       _availableKey = null;
       unawaited(_loadAvailable());
@@ -2009,6 +2009,12 @@ class _SendPageState extends State<SendPage>
         ..writeln('Tx hash: $hash')
         ..writeln('Explorer: $explorerUrl');
       if (note != null) summary.writeln(note);
+      if (!receiptSaved) {
+        summary.writeln(
+          'The local receipt could not be saved safely. The transaction record '
+          'was kept in the waiting list; keep the transaction hash above.',
+        );
+      }
       if (!mounted) return;
       final action = await showDialog<String>(
         context: context,
@@ -2061,6 +2067,9 @@ class _SendPageState extends State<SendPage>
               FilledButton.icon(
                 onPressed: () async {
                   Navigator.pop(dialogContext);
+                  if (!context.mounted) return;
+                  final proceed = await confirmExternalExplorer(context);
+                  if (!proceed || !context.mounted) return;
                   await launchUrl(Uri.parse(explorerUrl));
                 },
                 icon: const Icon(Icons.open_in_new, size: 16),

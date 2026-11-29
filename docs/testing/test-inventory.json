@@ -1,5 +1,5 @@
 {
-  "fileCount": 74,
+  "fileCount": 75,
   "files": [
     {
       "lines": 101,
@@ -7,6 +7,15 @@
       "sha256": "0e6dec617dd399d960634317ccd987b06b2eae3e7b454225d02ca3aaf011de49",
       "tags": [],
       "tests": 3
+    },
+    {
+      "lines": 97,
+      "path": "test/archive_preservation_test.dart",
+      "sha256": "9f8a56dccfc361afcd7dd1a3cda2346f3e5dfc420b76a6faa996ad634f4161b9",
+      "tags": [
+        "sequential"
+      ],
+      "tests": 4
     },
     {
       "lines": 312,
@@ -74,11 +83,11 @@
       "tests": 15
     },
     {
-      "lines": 400,
+      "lines": 489,
       "path": "test/cold_wallet_service_test.dart",
-      "sha256": "0e04846250e6f978859fb5ca2a1e6bd5d15f22043391989a5c1b06a322355352",
+      "sha256": "7295afa9f439012bd806da83a1b277882e954039ee9d30cd038b720e45fe773c",
       "tags": [],
-      "tests": 15
+      "tests": 19
     },
     {
       "lines": 459,
@@ -246,13 +255,13 @@
       "tests": 1
     },
     {
-      "lines": 109,
+      "lines": 120,
       "path": "test/log_canary_test.dart",
-      "sha256": "0dd235517d052f9f51db25d92c2cf8eef9e1a93ebeaed4419f00ebd0b954d002",
+      "sha256": "18c7774eb2a008aae2e2ee5730d8100af604236684074f0f600b5fb57314686c",
       "tags": [
         "sequential"
       ],
-      "tests": 3
+      "tests": 4
     },
     {
       "lines": 59,
@@ -339,11 +348,11 @@
       "tests": 12
     },
     {
-      "lines": 100,
+      "lines": 132,
       "path": "test/privacy_dialogs_test.dart",
-      "sha256": "fbfb476d73ec7779cbc3745eb68b978a5f78cc9b766a3a440323e60916ceb1d1",
+      "sha256": "58a742183ce9978e191b999ded3333a92022c5654fed5b6852ebb9988724e60f",
       "tags": [],
-      "tests": 2
+      "tests": 3
     },
     {
       "lines": 81,
@@ -540,5 +549,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 424
+  "testCount": 434
 }

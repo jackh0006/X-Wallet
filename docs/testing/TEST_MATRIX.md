@@ -47,6 +47,7 @@ paying for repeated 64 MiB derivations.
 | `node_secret_storage_test.dart` | 3 | (light) | ✅ PASS | Node credentials absent from plain prefs, export strips them, PIN fails closed |
 | `audit_regressions_test.dart` | 17 | (light) | Local PASS | BIP-39, EIP-55, PIN backoff, sender binding and cold token validation |
 | `erase_all_appstate_test.dart` | 1 | (light) | ✅ PASS | AppState.eraseAll completes without the process-lock deadlock and removes vault/log/drawer |
+| `archive_preservation_test.dart` | 4 | sequential | Local PASS | Corrupt and cross-wallet archive preservation, concurrent receipt writes |
 
 ### Real EVM Integration (tag: `integration`)
 
@@ -63,7 +64,7 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `cold_tx_codec_test.dart` | 6 | (light) | ✅ PASS | Canonical payload, digest, signed tx parsing, field validation |
 | `cold_wallet_protocol_test.dart` | 15 | (light) | ✅ PASS | Pairing/request/signature envelopes, checksums, expiry, substitutions |
-| `cold_wallet_service_test.dart` | 15 | (light) | ✅ PASS | Persistence, replay, signing, verification, broadcast, burn list |
+| `cold_wallet_service_test.dart` | 19 | (light) | Local PASS | Persistence, replay reservations, signing, verification and broadcast |
 | `cold_review_regression_test.dart` | 6 cases | (light) | Local PASS | Cold pairing passphrase, transfer-from owner, and chain-specific signing review |
 | `cold_wallet_test.dart` | 8 | (light) | ✅ PASS | Existing cold wallet tests |
 
@@ -72,7 +73,7 @@ These tests are excluded from the default 47-file suite and run in the
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
 | `tls_pinning_test.dart` | 7 | (light) | ✅ PASS | Standard validation + pin, pin cannot bypass CA/hostname, CONNECT refused |
-| `privacy_dialogs_test.dart` | 2 | (light) | ✅ PASS | Proxy/Tor dialog options, URL parsing |
+| `privacy_dialogs_test.dart` | 3 | (light) | Local PASS | Proxy/Tor options, URL parsing and external explorer warning |
 | `nodes_test.dart` | 6 | (light) | ✅ PASS | Node book CRUD, enable/disable, reset, test checklist |
 | `node_manager_test.dart` | 17 | (light) | ✅ PASS | Pool selection, strict mode, import/export |
 | `ua_scrub_test.dart` | 1 | (light) | ✅ PASS | User-Agent scrubbing on all transports |
@@ -144,7 +145,7 @@ These tests are excluded from the default 47-file suite and run in the
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
 | `log_presenter_test.dart` | 3 | (light) | ✅ PASS | Simple/Expert modes, category/level mapping |
-| `log_canary_test.dart` | 3 | (light) | ✅ PASS | Log canary integrity |
+| `log_canary_test.dart` | 4 | sequential | Local PASS | Log canary integrity and unreadable-archive preservation |
 | `story_test.dart` | 7 | (light) | ✅ PASS | Narration, debounce, budget, cascade cut |
 | `privacy_config_test.dart` | 12 | (light) | ✅ PASS | Proxy/Tor config persistence |
 | `receipt_image_test.dart` | 1 | (light) | ✅ PASS | PNG rendering |

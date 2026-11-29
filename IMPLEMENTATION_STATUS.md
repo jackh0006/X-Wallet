@@ -9,6 +9,11 @@ review scrolls on smaller screens. These changes are not release-verified;
 physical-device checks and release gates remain outstanding.
 Token requests carrying native currency are rejected, and transfer-from review
 includes the token owner; both changes require complete release verification.
+Cold signing now reserves IDs before signing without silently evicting them;
+older already-evicted IDs, multi-process behavior and power-loss durability
+remain limitations.
+Unreadable receipt and activity archives are no longer overwritten. The shared
+archive layout still prevents reliable history recording for multiple wallets.
 
 **Last updated:** 2026-11-13
 **Source of truth:** `release/manifest.json`, `docs/testing/test-inventory.json`,
