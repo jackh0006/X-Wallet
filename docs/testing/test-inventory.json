@@ -209,9 +209,9 @@
       "tests": 1
     },
     {
-      "lines": 295,
+      "lines": 312,
       "path": "test/integration/anvil_test.dart",
-      "sha256": "04a478baea5bf2df5d836e447278a1f7b0746e58ed491bfc3062107a53aa2ebc",
+      "sha256": "49bed2448e39a18a3a9aa63ce5b29beb98a69cf506f5e886f13eb89c57cda159",
       "tags": [
         "integration"
       ],

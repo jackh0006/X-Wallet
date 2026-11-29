@@ -59,6 +59,10 @@ node-specific overrides, warns before a direct override, and no longer
 describes HTTP or unavailable configuration as secure. On 2026-11-29, static
 analysis and 52 focused privacy, network and settings tests passed locally on
 the working tree; these are not independent evidence.
+The Anvil fixture now initializes settings and permits a real local HTTP
+connection; the wrong-chain case also checks the returned chain ID and reason.
+All three local Anvil cases passed after this correction. The full-suite run
+for 737dd1f was interrupted and is not a passing result.
 
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.

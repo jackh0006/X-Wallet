@@ -12,8 +12,10 @@ import 'dart:typed_data';
 
 import 'package:bnb_wallet_gui/cold_tx_codec.dart';
 import 'package:bnb_wallet_gui/rpc_service.dart';
+import 'package:bnb_wallet_gui/storage.dart';
 import 'package:bnb_wallet_gui/wallet_core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet/wallet.dart';
 import 'package:web3dart/web3dart.dart';
 
@@ -24,6 +26,11 @@ const _from0 = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 const _to1 = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
 const _key1 =
     '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
+
+class _RealNetworkBinding extends LiveTestWidgetsFlutterBinding {
+  @override
+  bool get overrideHttpClient => false;
+}
 
 RpcService _rpc(String url) {
   final rpc = RpcService();
@@ -88,8 +95,16 @@ Future<TransactionReceipt> _waitReceipt(RpcService rpc, String hash) async {
 }
 
 void main() {
+  // The automated widget binding replaces real HTTP with canned 400 replies;
+  // this suite must exercise the actual local Anvil socket.
+  _RealNetworkBinding();
   final url = Platform.environment['ANVIL_URL'];
   final skip = url == null ? 'ANVIL_URL is not set' : null;
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppStorage.init();
+  });
 
   test(
     'native transfer is signed, field-exact, mined and credited',
@@ -141,6 +156,8 @@ void main() {
         reason: 'connect accepted a wrong-chain node; $failure',
       );
       expect(rpc.isConnected, isFalse);
+      expect(rpc.lastProbe?.chainId, _chainId);
+      expect(rpc.lastProbe?.reason, contains('Wrong chain'));
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 1)),
