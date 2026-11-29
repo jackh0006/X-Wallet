@@ -14,6 +14,9 @@ import '../models.dart';
 import '../storage.dart';
 import 'network_gate.dart';
 
+final _walletTls = SecurityContext(withTrustedRoots: true)
+  ..minimumTlsProtocolVersion = TlsProtocolVersion.tls1_2;
+
 /// Chooses the HTTP transport for RPC and BscScan traffic.
 ///
 /// Default: the plain [http.Client] with system CA roots, HTTPS-only URLs
@@ -34,7 +37,7 @@ http.Client createRpcClient() {
   // fingerprint that endpoints can read and correlate. A null user agent
   // removes that header; TLS, timing and other metadata can still fingerprint
   // the client or its network path.
-  final inner = HttpClient()
+  final inner = HttpClient(context: _walletTls)
     ..userAgent = null
     ..idleTimeout = const Duration(seconds: 30);
   _applyGlobalRoute(inner);
@@ -90,10 +93,10 @@ void _applyGlobalRoute(
     proxy = AppStorage.globalProxy;
     torOn = AppStorage.torEnabled;
   } on StateError {
-    // Storage not initialized yet: tests and very early bootstrap only.
-    if (pinnedSpkiHashes.isNotEmpty) {
-      _installPinnedTlsFactory(inner, pinnedSpkiHashes);
-    }
+    // AppState replaces this bootstrap client after reading preferences.
+    // A retained reference must never become a direct transport.
+    inner.connectionFactory = (_, _, _) async =>
+        throw StateError('Network settings unavailable at client creation.');
     return;
   }
   if (proxy.type != ProxyType.none) {
@@ -114,7 +117,7 @@ void _applyGlobalRoute(
       inner,
       host: AppStorage.torHost,
       port: AppStorage.torPort,
-      remoteDns: true,
+
       pinnedSpkiHashes: pinnedSpkiHashes,
     );
     return;
@@ -136,15 +139,6 @@ void _applyGlobalProxy(
       }
       return;
     case ProxyType.socks5:
-      _applySocks5(
-        inner,
-        host: proxy.host,
-        port: proxy.port,
-        username: proxy.username,
-        password: proxy.password,
-        remoteDns: false,
-        pinnedSpkiHashes: pinnedSpkiHashes,
-      );
     case ProxyType.socks5h:
       _applySocks5(
         inner,
@@ -152,7 +146,7 @@ void _applyGlobalProxy(
         port: proxy.port,
         username: proxy.username,
         password: proxy.password,
-        remoteDns: true,
+
         pinnedSpkiHashes: pinnedSpkiHashes,
       );
     case ProxyType.httpConnect:
@@ -178,7 +172,7 @@ void _applySocks5(
   required int port,
   String? username,
   String? password,
-  required bool remoteDns,
+
   List<String> pinnedSpkiHashes = const [],
 }) {
   if (host.trim().isEmpty || port <= 0 || port > 65535) {
@@ -188,11 +182,7 @@ void _applySocks5(
   final user = (username?.isEmpty ?? true) ? null : username;
   final pass = (password?.isEmpty ?? true) ? null : password;
 
-  // A custom connection factory is used instead of assignToHttpClient for two
-  // reasons: the proxy host may be a domain name (resolved locally only), and
-  // SOCKS5 vs SOCKS5h must actually differ. SOCKS5 resolves the RPC hostname
-  // on this device; SOCKS5h sends the hostname to the proxy so DNS happens
-  // inside the tunnel.
+  // The proxy endpoint may need bootstrap DNS. Destination names travel inside SOCKS.
   inner.connectionFactory = (uri, ignoredProxyHost, ignoredProxyPort) async {
     final proxyAddresses = await InternetAddress.lookup(proxyHost);
     if (proxyAddresses.isEmpty) {
@@ -204,9 +194,7 @@ void _applySocks5(
       username: user,
       password: pass,
     );
-    final target = remoteDns
-        ? InternetAddress(uri.host, type: InternetAddressType.unix)
-        : await _resolveTarget(uri.host);
+    final target = InternetAddress(uri.host, type: InternetAddressType.unix);
     final client = await socks.SocksTCPClient.connect(
       [settings],
       target,
@@ -217,7 +205,7 @@ void _applySocks5(
       // destination hostname used for SNI and STANDARD certificate validation.
       // The pin is checked only after that validation succeeds, so a pin can
       // narrow trust but can never replace the public CA chain.
-      final secure = await client.secure(uri.host);
+      final secure = await client.secure(uri.host, context: _walletTls);
       if (!_checkPinnedPeer(secure, pinnedSpkiHashes)) {
         secure.destroy();
         throw const HandshakeException('SPKI pin mismatch');
@@ -232,14 +220,6 @@ void _applySocks5(
       () => client.close().ignore(),
     );
   };
-}
-
-Future<InternetAddress> _resolveTarget(String hostname) async {
-  final addresses = await InternetAddress.lookup(hostname);
-  if (addresses.isEmpty) {
-    throw SocketException('Destination host did not resolve: $hostname');
-  }
-  return addresses.first;
 }
 
 void _applyHttpConnect(
@@ -275,7 +255,7 @@ http.Client createClientForNode(RpcNode node) {
   // deliberately no empty SecurityContext and no permissive
   // badCertificateCallback here: a pin must never become a substitute for
   // hostname + CA-chain validation.
-  final inner = HttpClient()
+  final inner = HttpClient(context: _walletTls)
     ..userAgent = null
     ..idleTimeout = const Duration(seconds: 30);
   final pins = node.pinnedSpkiHashes;
@@ -294,7 +274,7 @@ http.Client createClientForNode(RpcNode node) {
         inner,
         host: AppStorage.torHost,
         port: AppStorage.torPort,
-        remoteDns: true,
+
         pinnedSpkiHashes: pins,
       );
       break;
@@ -315,7 +295,7 @@ http.Client createClientForNode(RpcNode node) {
         port: node.proxyPort!,
         username: node.proxyUser,
         password: node.proxyPass,
-        remoteDns: true,
+
         pinnedSpkiHashes: pins,
       );
       break;
@@ -383,7 +363,7 @@ Future<SecureSocket> openPinnedTlsConnection(
   final socket = await SecureSocket.connect(
     host,
     port,
-    context: context ?? SecurityContext.defaultContext,
+    context: context ?? _walletTls,
   );
   if (!_checkPinnedPeer(socket, pins)) {
     socket.destroy();
@@ -554,7 +534,7 @@ Future<String> probePublicIp(
   if (NetworkGate.coldOrTransitioning || AppStorage.walletModeIndex == 1) {
     throw StateError('Cold-signer mode blocks new wallet network requests.');
   }
-  final inner = HttpClient()
+  final inner = HttpClient(context: _walletTls)
     ..userAgent = null
     ..idleTimeout = const Duration(seconds: 10);
   _applyGlobalProxy(inner, config);
@@ -587,7 +567,7 @@ Future<String> probeProxyRoute(
   if (!config.enabled) {
     throw StateError('Enter a proxy host and port first.');
   }
-  final inner = HttpClient()
+  final inner = HttpClient(context: _walletTls)
     ..userAgent = null
     ..idleTimeout = const Duration(seconds: 10);
   _applyGlobalProxy(inner, config);

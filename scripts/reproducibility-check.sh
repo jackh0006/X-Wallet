@@ -22,7 +22,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMMIT="${1:-$(git -C "$ROOT" rev-parse HEAD)}"
 BUILD_ROOT="${BNB_REPRO_PATH:-/tmp/bnb-repro-build}"
 WORK="$(mktemp -d /tmp/bnb-repro-compare-XXXXXX)"
-trap 'rm -rf "$WORK" "$BUILD_ROOT"' EXIT
+trap 'rm -rf "$WORK"' EXIT
 
 if [ -e "$BUILD_ROOT" ]; then
   echo "Refusing to use existing build root: $BUILD_ROOT" >&2
@@ -37,13 +37,15 @@ case "$BUILD_ROOT" in
     ;;
 esac
 
+mkdir -m 700 -- "$BUILD_ROOT"
+trap 'rm -rf "$WORK" "$BUILD_ROOT"' EXIT
+
 build_once() {
   local out="$1"
-  rm -rf "$BUILD_ROOT"
-  mkdir -p "$BUILD_ROOT"
-  git -C "$ROOT" archive "$COMMIT" | tar -x -C "$BUILD_ROOT"
+  mkdir -m 700 "$BUILD_ROOT/tree"
+  git -C "$ROOT" archive "$COMMIT" | tar -x -C "$BUILD_ROOT/tree"
   (
-    cd "$BUILD_ROOT"
+    cd "$BUILD_ROOT/tree"
     export SOURCE_DATE_EPOCH=0
     flutter pub get >/dev/null
     flutter build linux --release >/dev/null
@@ -51,9 +53,9 @@ build_once() {
   # Deterministic archive: sorted entries, fixed mtime/owner, gzip without a
   # timestamp header.
   tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 \
-    --numeric-owner -cf - -C "$BUILD_ROOT/build/linux/x64/release/bundle" . |
+    --numeric-owner -cf - -C "$BUILD_ROOT/tree/build/linux/x64/release/bundle" . |
     gzip -n >"$out"
-  (cd "$BUILD_ROOT/build/linux/x64/release/bundle" &&
+  (cd "$BUILD_ROOT/tree/build/linux/x64/release/bundle" &&
     find . -type f -exec sha256sum {} + | sort) >"$out.manifest"
 }
 
@@ -62,7 +64,7 @@ echo "Fixed build root: $BUILD_ROOT (required because Flutter embeds it)"
 
 echo "[1/3] Building copy A ..."
 build_once "$WORK/a.tar.gz"
-rm -rf "$BUILD_ROOT"
+rm -rf "$BUILD_ROOT/tree"
 
 echo "[2/3] Building copy B ..."
 build_once "$WORK/b.tar.gz"

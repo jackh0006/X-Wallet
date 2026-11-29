@@ -1,5 +1,7 @@
 # Threat Model — X Wallet
 
+For the unreleased update, see the [internal audit and verification scope](SELF_AUDIT_REPORT.md) and [privacy model](PRIVACY_MODEL.md).
+
 Created by jackh0006 (jackh109867@gmail.com)
 
 This page states plainly what the wallet protects against, what it does not,

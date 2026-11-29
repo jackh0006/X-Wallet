@@ -3,7 +3,9 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
-## Unreleased
+## 1.6.1 — unreleased
+
+- Send SOCKS5 destination names to the proxy and require TLS 1.2 or later.
 
 - Correct the network and native currency shown for cold transaction review,
   and record cold broadcasts under their actual network.

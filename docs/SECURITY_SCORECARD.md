@@ -1,5 +1,7 @@
 # Security scorecard — X Wallet 1.6.0
 
+For the unreleased update, see the [internal audit and verification scope](SELF_AUDIT_REPORT.md) and [privacy model](PRIVACY_MODEL.md).
+
 Unreleased cold transaction chain presentation and pending-record corrections
 are in progress. No new security score or release approval has been assigned.
 

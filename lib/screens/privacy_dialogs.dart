@@ -324,7 +324,7 @@ class _ProxySettingsDialogState extends State<_ProxySettingsDialog> {
                 items: const [
                   DropdownMenuItem(
                     value: ProxyType.socks5,
-                    child: Text('SOCKS5 — local DNS'),
+                    child: Text('SOCKS5 — proxy resolves destinations'),
                   ),
                   DropdownMenuItem(
                     value: ProxyType.socks5h,

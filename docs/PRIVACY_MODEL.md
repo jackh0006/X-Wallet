@@ -1,0 +1,17 @@
+# Wallet privacy model
+
+| Observer | What remains visible |
+|---|---|
+| ISP or DPI equipment | Direct connections reveal destination IPs. Tor or a proxy exposes the first hop, timing, duration and byte counts. Traffic patterns can identify or correlate sessions. |
+| SOCKS proxy or VPS operator | Client IP, requested host, port and timing. Plain HTTP exposes content. The operator of a VPS running the wallet can inspect its memory and files. |
+| Tor relay | The guard sees the client IP. The exit sees the destination and unencrypted traffic. Observers at both ends can correlate timing. |
+| DNS resolver | A named proxy may require local bootstrap DNS. SOCKS destination names go to the proxy. User-selected DoH is unimplemented. |
+| RPC, explorer or price provider | The service can read requests after TLS termination. Addresses, signed transactions, request sequences and timing can correlate activity. An external browser has its own cookies, headers and route. |
+| Device administrator, malware or backup software | An unlocked wallet exposes data in memory. Preferences can disclose settings, pairing records and transaction history. Files copied outside the app survive an app erase. |
+| Public blockchain | Broadcast transactions permanently expose addresses, amounts and contract interactions. Deleting a local receipt cannot erase a published transaction. |
+
+Cold mode closes wallet HTTP clients. Linux also provides an offline launcher using a network namespace. Physical device isolation, DNS packet captures and system-wide traffic analysis remain outstanding. A direct node override changes the actual route. Scrubbing the User-Agent removes one identifier. TLS fingerprints and request behavior remain observable.
+
+The SOCKS client dependency performs a system lookup when a proxy returns a domain-form bound address in its reply. This leaves a DNS disclosure path even when the request sends the destination hostname to the proxy. Strict DNS isolation remains an open finding.
+
+The experimental [systemd user profile](../packaging/systemd/x-wallet-cold.service) gives the cold signer a private network namespace and a dedicated state directory. It requires a graphical user session with systemd user namespaces. Existing wallet directories are hidden. Desktop services reachable over Unix sockets, the compositor, keyring and host administrator remain trusted. A physical offline host provides a stronger boundary. Launch and persistence under this profile require validation before storing funds.
