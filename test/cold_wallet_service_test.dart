@@ -146,6 +146,26 @@ void main() {
   });
 
   group('offline signing', () {
+    test('authorization revoked after reservation stops signing', () async {
+      final request = newRequest();
+      var checks = 0;
+      await expectLater(
+        ColdWalletService.instance.signRequestWithKey(
+          request: request,
+          key: WalletCore.derivePrivateKey(phrase: phrase),
+          isAuthorized: () => ++checks == 1,
+        ),
+        throwsStateError,
+      );
+      expect(
+        await ColdWalletService.instance.signatureForRequest(request.id!),
+        isNull,
+      );
+      expect(
+        await ColdWalletService.instance.isRequestSigned(request.id!),
+        isTrue,
+      );
+    });
     test('a full or malformed replay registry blocks signing', () async {
       final request = newRequest();
       final key = WalletCore.derivePrivateKey(phrase: phrase);
@@ -232,6 +252,49 @@ void main() {
           key: WalletCore.derivePrivateKey(phrase: phrase),
         ),
         throwsA(isA<ColdProtocolException>()),
+      );
+    });
+
+    test('legacy cached response IDs survive migration and later eviction', () async {
+      final key = WalletCore.derivePrivateKey(phrase: phrase);
+      final original = newRequest();
+      await ColdWalletService.instance.signRequestWithKey(
+        request: original,
+        key: key,
+      );
+      // Simulate the older write sequence stopping after writing the response.
+      await AppStorage.prefs.remove('cold_signed_request_ids_v2');
+      await AppStorage.prefs.remove('cold_signed_request_ids_v1');
+      for (var i = 0; i < 20; i++) {
+        await ColdWalletService.instance.signRequestWithKey(
+          request: newRequest(value: BigInt.from(i + 1)),
+          key: key,
+        );
+      }
+      expect(
+        await ColdWalletService.instance.signatureForRequest(original.id!),
+        isNull,
+      );
+      await expectLater(
+        ColdWalletService.instance.signRequestWithKey(
+          request: copyWith(original, value: '0x01'),
+          key: key,
+        ),
+        throwsA(isA<ColdProtocolException>()),
+      );
+    });
+
+    test('unreadable legacy responses block registry migration', () async {
+      final request = newRequest();
+      await AppStorage.prefs.setStringList('cold_signed_responses_v1', [
+        'corrupt',
+      ]);
+      await expectLater(
+        ColdWalletService.instance.signRequestWithKey(
+          request: request,
+          key: WalletCore.derivePrivateKey(phrase: phrase),
+        ),
+        throwsStateError,
       );
     });
     test('signs once and returns the same response on repeat', () async {

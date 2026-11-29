@@ -5,6 +5,13 @@ import 'wallet_core.dart';
 /// This is not a substitute for a hardware wallet or an independent audit. It
 /// prevents accidental large transfers and can lock signing entirely.
 class SpendingPolicy {
+  /// Native value sent by a replacement; a cancellation sends zero to self.
+  static BigInt replacementNativeAmount({
+    required bool cancel,
+    required bool native,
+    required BigInt originalAmount,
+  }) => !cancel && native ? originalAmount : BigInt.zero;
+
   const SpendingPolicy({
     required this.frozen,
     required this.maxPerTxWei,

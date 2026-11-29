@@ -108,6 +108,10 @@ class AppState extends ChangeNotifier {
   String? _etherscanKey;
   String? _watchAddress;
   bool _unlocked = false;
+  int _signingSessionGeneration = 0;
+
+  /// Changes whenever the active signing session is replaced or locked.
+  int get signingSessionGeneration => _signingSessionGeneration;
   bool _initialised = false;
   bool _usePin = false;
   bool _appLocked = false;
@@ -225,6 +229,7 @@ class AppState extends ChangeNotifier {
   /// companion wipes keys from memory and opens the paired watch-only address,
   /// so no signing path can ever see a private key there.
   Future<void> setWalletMode(int value) async {
+    _signingSessionGeneration++;
     final next = value.clamp(0, 2);
     final previous = _walletModeIndex;
 
@@ -420,6 +425,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> unlock(EthPrivateKey key, {String? mnemonic}) async {
+    _signingSessionGeneration++;
     _key = key;
     _mnemonic = mnemonic;
     _watchAddress = null;
@@ -456,6 +462,7 @@ class AppState extends ChangeNotifier {
       throw ArgumentError('That is not a valid 0x address.');
     }
     final normalized = WalletCore.checksumAddress(address.trim());
+    _signingSessionGeneration++;
     _key = null;
     _mnemonic = null;
     _watchAddress = normalized;
@@ -481,6 +488,7 @@ class AppState extends ChangeNotifier {
   }
 
   void lock() {
+    _signingSessionGeneration++;
     if (_key != null) {
       // The append captures the key synchronously before the first await, so
       // this line is readable even though the key is dropped right after.
@@ -507,6 +515,7 @@ class AppState extends ChangeNotifier {
   /// an asynchronous audit write into a temporary directory being removed.
   @visibleForTesting
   void lockForTest() {
+    _signingSessionGeneration++;
     _key = null;
     _mnemonic = null;
     _watchAddress = null;
@@ -1097,6 +1106,7 @@ class AppState extends ChangeNotifier {
 
   void lockApp() {
     if (!_usePin) return;
+    _signingSessionGeneration++;
     _appLocked = true;
     notifyListeners();
   }
@@ -2379,6 +2389,7 @@ class AppState extends ChangeNotifier {
   /// the restored first-run state is clean. Funds recover only with the seed
   /// phrase. Returns anything the wipe could NOT remove (empty = clean).
   Future<List<String>> eraseAll() async {
+    _signingSessionGeneration++;
     // The encrypted-log clear takes the same non-reentrant process lock used
     // by withVaultOperationLock. Doing it inside that wrapper deadlocks on
     // Linux, so the log is cleared first, then the vault transaction starts.

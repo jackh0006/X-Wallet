@@ -6,6 +6,7 @@ import 'package:bnb_wallet_gui/cold_wallet_service.dart';
 import 'package:bnb_wallet_gui/screens/cold_wallet_dialogs.dart';
 import 'package:bnb_wallet_gui/storage.dart';
 import 'package:bnb_wallet_gui/wallet_core.dart';
+import 'package:bnb_wallet_gui/widgets/hold_to_confirm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -110,6 +111,58 @@ void main() {
     expect(
       find.textContaining('Amount: 1 token base units (decimals unknown)'),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('locking and unlocking during review cancels signing', (
+    tester,
+  ) async {
+    appState.rpc.setNetwork('mainnet');
+    final key = appState.privateKey!;
+    final from = WalletCore.deriveAddressList(phrase: phrase, count: 1).single;
+    final request = ColdWalletService.instance.createRequest(
+      chainId: 56,
+      from: from,
+      to: recipient,
+      value: BigInt.one,
+      gasLimit: BigInt.from(21000),
+      maxFeePerGas: BigInt.from(1000000000),
+      maxPriorityFeePerGas: BigInt.from(1000000000),
+      nonce: 0,
+      data: '0x',
+      assetInfo: const ColdTxAssetInfo(isNative: true),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  coldSignPendingRequest(context, request: request),
+              child: const Text('Start'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Review offline signing'), findsOneWidget);
+    appState.lockForTest();
+    await appState.unlock(key, mnemonic: phrase);
+    await tester.ensureVisible(find.byType(HoldToConfirm));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(HoldToConfirm)),
+    );
+    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pumpAndSettle();
+    await gesture.up();
+    expect(find.textContaining('Cold signing was cancelled'), findsOneWidget);
+    expect(
+      await ColdWalletService.instance.signatureForRequest(request.id!),
+      isNull,
     );
   });
 

@@ -187,7 +187,13 @@ class ColdWalletService {
     required String phrase,
     String passphrase = '',
     String path = WalletCore.defaultPath,
+    bool Function()? isAuthorized,
   }) async {
+    if (isAuthorized != null && !isAuthorized()) {
+      throw StateError(
+        'Cold signing was cancelled because the wallet or settings changed.',
+      );
+    }
     final addresses = WalletCore.deriveAddressList(
       phrase: phrase,
       passphrase: passphrase,
@@ -215,7 +221,7 @@ class ColdWalletService {
       passphrase: passphrase,
       path: signingPath,
     );
-    return _signWithKey(request: request, key: key);
+    return _signWithKey(request: request, key: key, isAuthorized: isAuthorized);
   }
 
   /// Signs a cold request with a raw private key (no recovery phrase).
@@ -226,18 +232,24 @@ class ColdWalletService {
   Future<ColdTxSignature> signRequestWithKey({
     required ColdTxRequest request,
     required EthPrivateKey key,
-  }) => _signWithKey(request: request, key: key);
+    bool Function()? isAuthorized,
+  }) => _signWithKey(request: request, key: key, isAuthorized: isAuthorized);
 
   Future<ColdTxSignature> _signWithKey({
     required ColdTxRequest request,
     required EthPrivateKey key,
+    bool Function()? isAuthorized,
   }) async {
     final prior = _signTail;
     final finished = Completer<void>();
     _signTail = finished.future;
     await prior;
     try {
-      return await _signWithKeyLocked(request: request, key: key);
+      return await _signWithKeyLocked(
+        request: request,
+        key: key,
+        isAuthorized: isAuthorized,
+      );
     } finally {
       finished.complete();
     }
@@ -246,7 +258,17 @@ class ColdWalletService {
   Future<ColdTxSignature> _signWithKeyLocked({
     required ColdTxRequest request,
     required EthPrivateKey key,
+    bool Function()? isAuthorized,
   }) async {
+    void requireAuthorization() {
+      if (isAuthorized != null && !isAuthorized()) {
+        throw StateError(
+          'Cold signing was cancelled because the wallet or settings changed.',
+        );
+      }
+    }
+
+    requireAuthorization();
     ColdWalletProtocol.validateRequest(request);
     final id = request.id;
     if (id == null || id.isEmpty) {
@@ -269,6 +291,7 @@ class ColdWalletService {
         if (!checked.ok) {
           throw StateError('Stored signature failed verification.');
         }
+        requireAuthorization();
         return existing;
       }
       throw const ColdProtocolException(
@@ -276,6 +299,7 @@ class ColdWalletService {
       );
     }
     await _reserveRequestId(id);
+    requireAuthorization();
 
     final signature = WalletCore.signTransactionWithKey(
       privateKey: key,
@@ -306,6 +330,22 @@ class ColdWalletService {
     final legacy =
         prefs.getStringList(_signedRequestIdsKey) ?? const <String>[];
     final entries = <String>{...?registry, ...legacy};
+    if (registry == null) {
+      // A crash in the old write sequence could leave a saved response with
+      // no corresponding v1 ID. Preserve those IDs during first migration.
+      for (final envelope
+          in prefs.getStringList(_signaturesKey) ?? const <String>[]) {
+        try {
+          entries.add(
+            ColdWalletProtocol.decodeSignatureEnvelope(envelope).requestId,
+          );
+        } catch (_) {
+          throw StateError(
+            'Legacy cold signing responses are unreadable; migration refused.',
+          );
+        }
+      }
+    }
     final validId = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
     if (entries.any((entry) => !validId.hasMatch(entry))) {
       throw StateError('Cold signing replay registry is corrupt.');

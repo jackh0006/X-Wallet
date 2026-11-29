@@ -5,6 +5,34 @@ import 'package:bnb_wallet_gui/spending_policy.dart';
 void main() {
   const recipient = '0x1111111111111111111111111111111111111111';
 
+  test('replacement policy uses zero native value for cancellation', () {
+    final original = BigInt.from(1000);
+    expect(
+      SpendingPolicy.replacementNativeAmount(
+        cancel: true,
+        native: true,
+        originalAmount: original,
+      ),
+      BigInt.zero,
+    );
+    expect(
+      SpendingPolicy.replacementNativeAmount(
+        cancel: false,
+        native: true,
+        originalAmount: original,
+      ),
+      original,
+    );
+    expect(
+      SpendingPolicy.replacementNativeAmount(
+        cancel: false,
+        native: false,
+        originalAmount: original,
+      ),
+      BigInt.zero,
+    );
+  });
+
   test('frozen policy rejects every transfer', () {
     final policy = SpendingPolicy(
       frozen: true,

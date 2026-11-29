@@ -64,8 +64,8 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `cold_tx_codec_test.dart` | 6 | (light) | ✅ PASS | Canonical payload, digest, signed tx parsing, field validation |
 | `cold_wallet_protocol_test.dart` | 15 | (light) | ✅ PASS | Pairing/request/signature envelopes, checksums, expiry, substitutions |
-| `cold_wallet_service_test.dart` | 19 | (light) | Local PASS | Persistence, replay reservations, signing, verification and broadcast |
-| `cold_review_regression_test.dart` | 6 cases | (light) | Local PASS | Cold pairing passphrase, transfer-from owner, and chain-specific signing review |
+| `cold_wallet_service_test.dart` | 22 | (light) | Local PASS | Replay reservations, authorization, migration, signing and broadcast |
+| `cold_review_regression_test.dart` | 7 cases | (light) | Local PASS | Pairing, session locking, transfer-from owner, and chain-specific review |
 | `cold_wallet_test.dart` | 8 | (light) | ✅ PASS | Existing cold wallet tests |
 
 ### Network & Privacy
@@ -77,7 +77,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `nodes_test.dart` | 6 | (light) | ✅ PASS | Node book CRUD, enable/disable, reset, test checklist |
 | `node_manager_test.dart` | 17 | (light) | ✅ PASS | Pool selection, strict mode, import/export |
 | `ua_scrub_test.dart` | 1 | (light) | ✅ PASS | User-Agent scrubbing on all transports |
-| `rpc_adversarial_test.dart` | 6 | (light) | ✅ PASS | Wrong chain, non-JSON/HTML RPC, oversized/malformed balance, network-switch mismatch, URL policy |
+| `rpc_adversarial_test.dart` | 7 | (light) | Local PASS | Signing authorization, wrong chain, malformed RPC and URL policy |
 | `price_service_test.dart` | 5 | (light) | ✅ PASS | USD conversion, missing price, labels, CoinMarketCap and CoinGecko parsing |
 
 ### Transaction & Fees
@@ -115,7 +115,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `navigation_flow_test.dart` | 3 | (light) | ✅ PASS | Unlock→send, unlock→wallet, no save dialogs |
 | `settings_state_test.dart` | 1 | (light) | ✅ PASS | Settings rebuilds when network and toggles change |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
-| `spending_policy_test.dart` | 6 | (light) | ✅ PASS | Frozen signing, allowlist, and native per-transaction limit |
+| `spending_policy_test.dart` | 7 | (light) | Local PASS | Frozen signing, allowlist, native limit and cancellation value |
 | `data_boundary_test.dart` | 5 | (light) | ✅ PASS | No telemetry/ads/AI SDK, no network in key modules, single HTTP choke point |
 | `password_strength_test.dart` | 5 | (light) | ✅ PASS | Very weak → Very strong scoring; any length is accepted |
 | `security_policy_test.dart` | 2 | (light) | ✅ PASS | 6-digit PIN policy, trivial PIN rejection, strong PIN acceptance |

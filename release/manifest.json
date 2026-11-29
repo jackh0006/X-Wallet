@@ -33,7 +33,7 @@
     "matches": true,
     "path": "docs/testing/test-inventory.json",
     "recordedFiles": 75,
-    "sha256": "9296c971cf913009fe18c8cc0f505f838de1aa29a6b6c9464b11c1d851e92a5d"
+    "sha256": "e80f5ef083351a8476c872d627fcde0cbe69104f6bcbb21b369e853bff16f388"
   },
   "toolchain": {
     "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",

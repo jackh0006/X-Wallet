@@ -19,6 +19,7 @@ import '../cold_wallet_service.dart';
 import '../fee_engine.dart';
 import '../models.dart';
 import '../send_intent.dart';
+import '../spending_policy.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
 import '../tx_lifecycle.dart';
@@ -1092,6 +1093,8 @@ class _SendPageState extends State<SendPage>
     // Everything the user is about to review is pinned here. The signature is
     // refused if any of it differs at sign time (terminal v1 parity).
     final reviewChainId = rpc.chainId;
+    final reviewSession = appState.signingSessionGeneration;
+    final reviewAsset = _asset;
     final assetDecimals = _asset.native ? 18 : _asset.decimals;
     BigInt amount;
     try {
@@ -1579,6 +1582,26 @@ class _SendPageState extends State<SendPage>
         return;
       }
       if (!mounted) return;
+      bool stillAuthorized() =>
+          mounted &&
+          appState.unlocked &&
+          !appState.appLocked &&
+          !appState.coldMode &&
+          appState.signingSessionGeneration == reviewSession &&
+          identical(_asset, reviewAsset) &&
+          appState.address?.toLowerCase() == from.toLowerCase() &&
+          rpc.chainId == reviewChainId &&
+          appState.spendingPolicy.rejection(
+                nativeAmountWei: _asset.native ? amount : BigInt.zero,
+                recipient: checksummed,
+                nativeSymbol: rpc.chain.nativeSymbol,
+              ) ==
+              null;
+      if (!stillAuthorized()) {
+        throw StateError(
+          'Signing was cancelled because the wallet or settings changed.',
+        );
+      }
       // The exact transaction that will be signed — nothing below may change
       // a field of it (pre-signature verification refuses any drift).
       final transaction = Transaction(
@@ -1683,15 +1706,17 @@ class _SendPageState extends State<SendPage>
           'No private key is in memory. Unlock the wallet before signing.',
         );
       }
-      final signedNote = sendEventNote(SendEvent.signed);
-      rpc.note(signedNote.text, kind: signedNote.kind);
-      _nodeSees.add(
-        'eth_sendRawTransaction — the signed public bytes (recipient, amount, fee, signature)',
-      );
-      if (mounted) setState(() => _stage = TxStage.signed);
       // Sign locally, then broadcast. The signing and the sending are separate
       // steps so a node that answers "already known" cannot lose the hash.
-      final signed = await rpc.signOnly(transaction, key);
+      final signed = await rpc.signOnly(
+        transaction,
+        key,
+        isAuthorized: () =>
+            stillAuthorized() && identical(appState.privateKey, key),
+      );
+      final signedNote = sendEventNote(SendEvent.signed);
+      rpc.note(signedNote.text, kind: signedNote.kind);
+      if (mounted) setState(() => _stage = TxStage.signed);
       // Persist the exact signed bytes BEFORE the first network attempt. If
       // the broadcast result is unknown, the row survives a crash/restart and
       // blocks a second payment with the next nonce.
@@ -1719,9 +1744,27 @@ class _SendPageState extends State<SendPage>
           status: 'signed',
         ),
       );
+      if (!stillAuthorized() || !identical(appState.privateKey, key)) {
+        if (mounted) {
+          setState(() {
+            _sending = false;
+            _stage = TxStage.pending;
+          });
+          await showMessage(
+            context,
+            'Signed transaction not broadcast',
+            'The wallet or settings changed. The signed transaction was saved '
+                'locally but was not sent. Review it in Activity before continuing.',
+          );
+        }
+        return;
+      }
       String hash = signed.hash;
       var acceptedKnown = false;
       try {
+        _nodeSees.add(
+          'eth_sendRawTransaction — the signed public bytes (recipient, amount, fee, signature)',
+        );
         final returned = await rpc.sendRawHex(signed.rawHex);
         if (returned.toLowerCase() != signed.hash.toLowerCase()) {
           // The node may have accepted the bytes but reported a different
@@ -2301,6 +2344,8 @@ class _SendPageState extends State<SendPage>
     final rpc = appState.rpc;
     final key = appState.privateKey;
     if (key == null || _sending) return;
+    final reviewSession = appState.signingSessionGeneration;
+    final reviewChainId = rpc.chainId;
     final eip = tx.mode == 'eip1559';
     final oldPriority = BigInt.tryParse(tx.priorityFeePerGas) ?? BigInt.zero;
     final oldMax = BigInt.tryParse(tx.maxFeePerGas) ?? BigInt.zero;
@@ -2349,7 +2394,11 @@ class _SendPageState extends State<SendPage>
       final amountRaw = BigInt.parse(tx.amountRaw);
       final self = appState.address!;
       final policyRejection = appState.spendingPolicy.rejection(
-        nativeAmountWei: (cancel || tx.native) ? amountRaw : BigInt.zero,
+        nativeAmountWei: SpendingPolicy.replacementNativeAmount(
+          cancel: cancel,
+          native: tx.native,
+          originalAmount: amountRaw,
+        ),
         recipient: cancel ? self : tx.to,
         nativeSymbol: rpc.chain.nativeSymbol,
       );
@@ -2400,7 +2449,35 @@ class _SendPageState extends State<SendPage>
         txNonce: transaction.nonce,
         txFrom: transaction.from?.eip55With0x,
       );
-      final signed = await rpc.signOnly(transaction, key);
+      bool replacementAuthorized() =>
+          mounted &&
+          appState.unlocked &&
+          !appState.appLocked &&
+          !appState.coldMode &&
+          !appState.onlineMode &&
+          appState.signingSessionGeneration == reviewSession &&
+          identical(appState.privateKey, key) &&
+          rpc.chainId == reviewChainId &&
+          appState.spendingPolicy.rejection(
+                nativeAmountWei: SpendingPolicy.replacementNativeAmount(
+                  cancel: cancel,
+                  native: tx.native,
+                  originalAmount: amountRaw,
+                ),
+                recipient: cancel ? self : tx.to,
+                nativeSymbol: rpc.chain.nativeSymbol,
+              ) ==
+              null;
+      final signed = await rpc.signOnly(
+        transaction,
+        key,
+        isAuthorized: replacementAuthorized,
+      );
+      if (!replacementAuthorized()) {
+        throw StateError(
+          'Wallet or settings changed; the replacement was not broadcast.',
+        );
+      }
       if (mounted) setState(() => _stage = TxStage.broadcast);
       String hash;
       try {

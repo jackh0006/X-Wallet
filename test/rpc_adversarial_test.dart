@@ -5,6 +5,7 @@ import 'package:bnb_wallet_gui/rpc_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:web3dart/web3dart.dart';
 
 const _rpcUrl = 'http://127.0.0.1:8545';
 
@@ -46,6 +47,30 @@ MockClient _chainClient(String chainHex, {String balance = '0x0'}) {
 }
 
 void main() {
+  test(
+    'revoked signing authorization blocks signing before and after connecting',
+    () async {
+      var requests = 0;
+      final rpc = _service((request) async {
+        requests++;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        return _rpc(body['id'], '0x38');
+      });
+      final key = EthPrivateKey.fromHex('0x${'11' * 32}');
+      final tx = Transaction(to: key.address);
+      await expectLater(
+        rpc.signOnly(tx, key, isAuthorized: () => false),
+        throwsStateError,
+      );
+      expect(requests, 0);
+      var checks = 0;
+      await expectLater(
+        rpc.signOnly(tx, key, isAuthorized: () => ++checks == 1),
+        throwsStateError,
+      );
+      expect(requests, greaterThan(0));
+    },
+  );
   test('a correct chain ID connects and a wrong one fails closed', () async {
     final good = RpcService(
       httpClient: _chainClient('0x38'), // 56

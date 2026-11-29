@@ -37,6 +37,15 @@ place and warns the user. Four archive-preservation cases passed locally;
 separate multi-wallet archives and visible activity-log failure reporting are
 still needed. See the self-audit for limitations.
 
+### Signing-session follow-up
+
+Cold review now invalidates a signing attempt if the wallet session, mode,
+network or spending policy changes; the service checks again after reserving
+the ID. Hot signing checks before and after RPC connection. Tests cover cold
+lock/unlock during review and a revoked RPC signing callback. A cancellation
+uses zero native value when evaluated against the spending limit. Direct hot
+send and replacement UI tests for lock races remain outstanding.
+
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
 

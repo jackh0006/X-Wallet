@@ -23,6 +23,8 @@ engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 - Preserve unreadable receipt and activity archives instead of replacing them;
   keep a confirmed transaction in the waiting list if its receipt cannot be
   saved safely.
+- Recheck the active wallet session and spending settings immediately before
+  cold and hot signing; use zero native value for cancellation policy checks.
 
 ## 1.6.0 — 2026-11-13
 

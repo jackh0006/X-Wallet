@@ -406,6 +406,7 @@ Future<void> coldSignPendingRequest(
     }
     final phrase = appState.mnemonic;
     final privateKey = appState.privateKey;
+    final sessionGeneration = appState.signingSessionGeneration;
     if (phrase == null && privateKey == null) {
       showError(
         context,
@@ -481,6 +482,23 @@ Future<void> coldSignPendingRequest(
       if (context.mounted) showError(context, policyRejection);
       return;
     }
+    bool stillAuthorized() =>
+        context.mounted &&
+        appState.coldMode &&
+        appState.unlocked &&
+        !appState.appLocked &&
+        appState.signingSessionGeneration == sessionGeneration &&
+        identical(appState.privateKey, privateKey) &&
+        appState.mnemonic == phrase &&
+        appState.rpc.chainId == incoming.chainId &&
+        appState.spendingPolicy.rejection(
+              nativeAmountWei: decoded.assetInfo.isNative
+                  ? decoded.value
+                  : BigInt.zero,
+              recipient: decoded.decodedTo ?? decoded.to,
+              nativeSymbol: _coldChain(decoded.chainId).nativeSymbol,
+            ) ==
+            null;
     final held = await showHoldToConfirm(
       context,
       title: 'Review offline signing',
@@ -496,10 +514,12 @@ Future<void> coldSignPendingRequest(
             request: incoming,
             phrase: phrase,
             passphrase: passphrase,
+            isAuthorized: stillAuthorized,
           )
         : await ColdWalletService.instance.signRequestWithKey(
             request: incoming,
             key: privateKey!,
+            isAuthorized: stillAuthorized,
           );
     if (!context.mounted) return;
     await showColdPayloadDialog(

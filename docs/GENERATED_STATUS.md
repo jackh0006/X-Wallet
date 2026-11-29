@@ -24,7 +24,7 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 ## Test inventory
 
 - Test files: **75**
-- Test/testWidgets declarations: **434**
+- Test/testWidgets declarations: **440**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 

@@ -1485,9 +1485,20 @@ class RpcService extends ChangeNotifier {
   /// from the signed bytes, so it survives a node answering "already known".
   Future<BroadcastOutcome> signOnly(
     Transaction transaction,
-    EthPrivateKey key,
-  ) async {
+    EthPrivateKey key, {
+    bool Function()? isAuthorized,
+  }) async {
+    if (isAuthorized != null && !isAuthorized()) {
+      throw StateError(
+        'Signing was cancelled because the wallet or settings changed.',
+      );
+    }
     await ensureConnected();
+    if (isAuthorized != null && !isAuthorized()) {
+      throw StateError(
+        'Signing was cancelled because the wallet or settings changed.',
+      );
+    }
     final signed = await _client!.signTransaction(
       key,
       transaction,

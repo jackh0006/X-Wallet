@@ -6,6 +6,13 @@ large-value funds. A completed test does not prove the absence of defects.
 
 ## Findings
 
+- **High — signing review could outlive its wallet session (mitigated).**
+  A cold review retained key material across asynchronous prompts even after
+  locking. Signing now checks a session generation, wallet, network and policy
+  at the signing boundary; hot signing also checks before and after connecting.
+  Automated tests cover cold lock/unlock during review and revoked RPC signing
+  authorization. This is not a guarantee that managed memory is erased or
+  that an already-started network transmission can be cancelled.
 - **High — existing archives overwritten after decryption failure (mitigated).**
   Receipt and activity stores share one file per type, but derive keys from the
   active wallet. An unreadable or another wallet's archive was treated as

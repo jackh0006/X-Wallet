@@ -62,11 +62,11 @@
       "tests": 3
     },
     {
-      "lines": 176,
+      "lines": 229,
       "path": "test/cold_review_regression_test.dart",
-      "sha256": "2c8724303fb6b576e117aa6555404abb52c7c9b0dab1a968dc9efd7f20132d16",
+      "sha256": "a225f9f744e206143d30fff9f659bf32cc315a615cc96a71b068ae37090fa353",
       "tags": [],
-      "tests": 3
+      "tests": 4
     },
     {
       "lines": 182,
@@ -83,11 +83,11 @@
       "tests": 15
     },
     {
-      "lines": 489,
+      "lines": 552,
       "path": "test/cold_wallet_service_test.dart",
-      "sha256": "7295afa9f439012bd806da83a1b277882e954039ee9d30cd038b720e45fe773c",
+      "sha256": "4385199b68ddec2ea5c1bb60fd0c36d6f16af2c918cd024aa9db9a4f969cb699",
       "tags": [],
-      "tests": 19
+      "tests": 22
     },
     {
       "lines": 459,
@@ -392,11 +392,11 @@
       "tests": 2
     },
     {
-      "lines": 143,
+      "lines": 168,
       "path": "test/rpc_adversarial_test.dart",
-      "sha256": "6370f6ecac9dae8b40f1dd94f482ce00c8e111160b6f52758859e34186092837",
+      "sha256": "08532e0cb8537824e7eab9e8e1404673c6e2699b1702e11a38310d66e54d3b96",
       "tags": [],
-      "tests": 6
+      "tests": 7
     },
     {
       "lines": 36,
@@ -420,11 +420,11 @@
       "tests": 1
     },
     {
-      "lines": 87,
+      "lines": 115,
       "path": "test/spending_policy_test.dart",
-      "sha256": "87e10ed1dccb9230c3a04022b686c7bf982da0d992234be270e393537d821460",
+      "sha256": "0e0eaed42f0972a0ba879e686f3c187ed73bb1b04cc7bab2bf4e06da6f137770",
       "tags": [],
-      "tests": 6
+      "tests": 7
     },
     {
       "lines": 130,
@@ -549,5 +549,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 434
+  "testCount": 440
 }
