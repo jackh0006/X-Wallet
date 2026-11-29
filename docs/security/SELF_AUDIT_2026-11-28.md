@@ -120,14 +120,10 @@ large-value funds. A completed test does not prove the absence of defects.
 
 ## Verification status
 
-On the earlier source tree before the replay follow-up, the complete default
-suite passed (73 files, 904 seconds; `/tmp/x-wallet-audit-suite-v4.log`,
-exit 0), as did the three local Anvil integration tests and the ethers.js
-signature vector and eight substitution checks. The security mutation script
-killed all five selected mutations (exit 0); that is not a general security
-score. After the replay follow-up, static analysis and focused cold-wallet
-tests passed; the entire suite has not been rerun for this new source tree.
-Earlier full-suite attempts were interrupted
-to correct additional findings. These results are not release evidence: they
-are not bound to a final commit or artifact, and direct pending-record and
-physical-device coverage remain outstanding.
+The complete suite passed all 74 files for source commit `e9b9349` (exit 0;
+`/tmp/x-wallet-e9b9349-suite.log`). Static analysis, the three local Anvil
+cases and the ethers.js signature vector with eight substitutions also passed.
+The earlier security mutation run detected all five selected mutations; that
+is not a general security score. Source-check records are published separately
+in `release/source-evidence.json`; they do not verify a release artifact.
+Direct pending-record and physical-device coverage remain outstanding.
