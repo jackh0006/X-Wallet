@@ -93,7 +93,7 @@ These tests are excluded from the default 47-file suite and run in the
 
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
-| `encrypted_log_store_test.dart` | 4 | (light) | ✅ PASS | BNBLOG01 envelope, encryption, cap |
+| `encrypted_log_store_test.dart` | 4 | (light) | Local PASS | Real encrypted log round-trip, empty archive and JSON export |
 | `receipt_store_test.dart` | 8 | (light) | ✅ PASS | BNBRCPT1 envelope, encryption, cap, tamper detection |
 | `erase_flow_test.dart` | 1 | (light) | ✅ PASS | Crypto-erasure, overwrite, preference wipe |
 | `clipboard_guard_test.dart` | 4 | (light) | ✅ PASS | Secret detection (mnemonic, hex key), auto-clear |

@@ -132,9 +132,9 @@
       "tests": 5
     },
     {
-      "lines": 53,
+      "lines": 81,
       "path": "test/encrypted_log_store_test.dart",
-      "sha256": "03198e6d5cb389aefe4b8a8f84d7bffd2cbdd35ff937692bca28d05cedeb9bc8",
+      "sha256": "7f29193f9bd63c4241dcf81396d78d160cc6ee3f107fffdfb7156e7e62d7bbf4",
       "tags": [],
       "tests": 4
     },

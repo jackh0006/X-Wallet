@@ -6,6 +6,10 @@ large-value funds. A completed test does not prove the absence of defects.
 
 ## Findings
 
+- **Test evidence correction.** Three earlier activity-log tests did not
+  exercise the stated behavior, including an empty round-trip test. They were
+  replaced with tests using an unlocked test wallet and real temporary files.
+  The replacement log tests and archive-preservation tests passed locally.
 - **High — signing review could outlive its wallet session (mitigated).**
   A cold review retained key material across asynchronous prompts even after
   locking. Signing now checks a session generation, wallet, network and policy
