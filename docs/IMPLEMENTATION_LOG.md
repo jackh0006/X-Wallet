@@ -86,6 +86,15 @@ false for a pending-record write now stops the operation. Focused lifecycle,
 policy and RPC tests passed (39 tests); widget-level replacement and crash
 durability tests remain outstanding.
 
+### Source-only evidence
+
+The complete local suite for e9b9349 passed all 74 files. Nine current-source
+checks, including that suite, were recorded with command, commit and log hash.
+The source-only bundle preserves the historical release bundle and cannot
+supply artifact or release checks. Its validator rejects incomplete, duplicate,
+wrong-commit and malformed records. The records are internal self-attestations,
+not an independent audit or artifact verification.
+
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
 
