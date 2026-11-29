@@ -531,9 +531,9 @@
       "tests": 2
     },
     {
-      "lines": 58,
+      "lines": 61,
       "path": "test/widget_test.dart",
-      "sha256": "9829467540f47f3a26036c757dff329e0abbc2be2e88f19d43a4262bbdad1798",
+      "sha256": "2ec40eeb5fefb147fab664028ceb3572494e9d9023fa49d746f3cee72a1d8a2d",
       "tags": [],
       "tests": 3
     },

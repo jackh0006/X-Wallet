@@ -63,6 +63,9 @@ The Anvil fixture now initializes settings and permits a real local HTTP
 connection; the wrong-chain case also checks the returned chain ID and reason.
 All three local Anvil cases passed after this correction. The full-suite run
 for 737dd1f was interrupted and is not a passing result.
+The full suite for 0a32dea executed 74 files: 73 passed and the Home widget
+test failed because it still expected the superseded route wording. Its
+expectation now checks the accurate HTTPS-in-transit description.
 
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
