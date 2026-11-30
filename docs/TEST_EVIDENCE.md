@@ -2,6 +2,46 @@
 
 For the unreleased update, see the [internal audit and verification scope](SELF_AUDIT_REPORT.md) and [privacy model](PRIVACY_MODEL.md).
 
+## 1.6.2+20 candidate — signing boundary and chain allowlist
+
+Source tested: `ea5672e6` (the next commit `6414b90` only refreshes
+`docs/testing/test-inventory.json`; the artifact was rebuilt and checks
+re-recorded there). Linux development host, Flutter 3.47.6 / Dart 3.13.5.
+Machine-readable rows, log hashes, durations and machine data are in
+[`release/evidence.json`](../release/evidence.json).
+
+| Check | Command | Result |
+|---|---|---|
+| Format | `dart format --output=none --set-exit-if-changed lib test tool` | PASS — 144 files, 0 changed |
+| Static analysis | `flutter analyze --no-pub` | PASS — no issues |
+| Full suite | `bash scripts/test-suite.sh` | PASS — 78/78 files, 0 failed, 0 skipped, 0 timed out, 913 s |
+| Target mutations | `python3 scripts/security_mutation_check.py metadata-schema socks-hostname-rejection` | PASS — 2 attempted, 2 killed, 0 survived, 0 invalid |
+| Anvil integration | `bash scripts/run-anvil-tests.sh` | PASS — 3/3 tests (native transfer, wrong-chain rejection before signing, ERC-20 approve/revoke) |
+| Cold oracle | `(cd verification && npm ci && npm run verify)` | PASS — 8 substitution checks rejected |
+| Secret scan | `bash scripts/secret-scan.sh` | PASS |
+| Dependency audit | `python3 scripts/dependency-audit.py` | PASS — no current pub.dev advisory flags |
+| Licence inventory | `python3 scripts/license-check.py` | PASS — 116 Dart / 9 npm locked packages |
+| SBOM | `python3 scripts/sbom.py --out docs/SBOM.json` | PASS — 116 packages, version 1.6.2 |
+| Test inventory | `python3 scripts/test_inventory.py --check` | PASS — 79 files, 480 declarations |
+| Release evidence | `python3 scripts/check_release_evidence.py` | PASS |
+| `.deb` build | `bash scripts/build-deb.sh` (unsigned) | PASS — `c8a4866d…1d8e` |
+| Reproducibility | `bash scripts/reproducibility-check.sh` at one fixed path | PASS (fixed path) — archive `d0e5dd2d…5d98`, identical file manifests, 258 s |
+| Install / launch / upgrade | `scripts/package-smoke.sh` | **NOT RUN** — no disposable host; see `release/package-smoke.json` |
+| Package signature | `scripts/sign-release.sh` | **NOT RUN** — owner ceremony, see `docs/OWNER_SIGNING_RUNBOOK.md` |
+| Android APK | `scripts/build-apk.sh` | **NOT AVAILABLE** — owner keystore and incident approval required |
+
+The install/launch attempt failed for an environmental reason, not a product
+failure: the Docker daemon's configured proxy `127.0.0.1:10809` refused the
+connection, so no Ubuntu image could be pulled, and the host has no Xvfb. The
+candidate was deliberately **not** installed on the owner's working machine.
+
+The new direct-entry tests are `test/signing_boundary_test.dart` (11) and
+`test/chain_policy_test.dart` (5). They call `ColdWalletService` and
+`RpcService.signOnly` directly, with no screen, and prove refusal for a frozen
+policy, per-transaction limit, allowlist, unreadable allowlist, missing
+session, mismatched signer, refused chain at request creation and at signing,
+and the hot-signing path (frozen, no session, refused chain).
+
 ## User-reported full run on 1d38f85
 
 The user supplied terminal output from `bash scripts/test-suite.sh` showing 76 files executed and passed, with zero skipped or timed out. The same transcript reported fixed-path reproducibility with identical file manifests and SHA-256 `8286fb2fc4ca8a200e0072b3604223e7d993ec0cfd2a816b7cb568633e7266ff`. The first inventory check failed because the matrix omitted the two new tests; this update regenerates the inventory. These results apply to that commit, not later changes. The full transcript is user-provided and not stored as a standalone log.

@@ -1,25 +1,26 @@
 {
-  "durationSeconds": 168,
-  "limitations": [
-    "Xvfb smoke only; no full interactive UI walkthrough",
-    "No Debian/Fedora install test",
-    "No code-signature verification in this workflow"
+  "attempts": [
+    {
+      "command": "bash /tmp/opencode/evidence-1.6.2/install-smoke-docker.sh",
+      "exitCode": 125,
+      "log": "/tmp/opencode/evidence-1.6.2/install-smoke.log",
+      "output": "docker: failed to resolve reference \"docker.io/library/ubuntu:24.04\": proxyconnect tcp: dial tcp 127.0.0.1:10809: connect: connection refused"
+    }
   ],
-  "note": "GitHub Actions run 43139440335 built and installed the .deb from 8d7ec12.",
-  "runId": 43139440335,
-  "runner": "GitHub Actions ubuntu-24.04",
+  "candidate": "x-wallet-1.6.2-amd64.deb (sha256 c8a4866dd516452d997299e8bd3c8dc2c37a0ebb75c1fc379e63f8c3d2171d8e)",
+  "history": [
+    {
+      "note": "Historical evidence for the 1.6.0 package only. It says nothing about 1.6.2.",
+      "runId": 43139440335,
+      "runner": "GitHub Actions ubuntu-24.04",
+      "sourceCommit": "8d7ec1239cebbc5de8c6945f7c0c337a5315544d",
+      "status": "PASS",
+      "version": "1.6.0+18"
+    }
+  ],
+  "reason": "No disposable host was reachable. The Docker daemon is configured with an HTTP proxy at 127.0.0.1:10809 that refused the connection, so no image could be pulled. scripts/package-smoke.sh installs packages with apt and must not run on the owner's daily-use machine; Xvfb is not installed on the host either.",
   "schemaVersion": 1,
   "script": "scripts/package-smoke.sh",
-  "sourceCommit": "8d7ec1239cebbc5de8c6945f7c0c337a5315544d",
-  "status": "PASS",
-  "steps": {
-    "buildDeb": "PASS",
-    "dataMarkerPreserved": "PASS",
-    "install": "PASS",
-    "launchXvfb20s": "PASS",
-    "reinstall": "PASS",
-    "uninstall": "PASS",
-    "upgradeFromPublic109": "PASS"
-  },
-  "workflow": ".github/workflows/package-smoke.yml"
+  "sourceCommit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
+  "status": "NOT RUN"
 }
