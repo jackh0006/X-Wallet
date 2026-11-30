@@ -71,6 +71,8 @@ def main() -> int:
                 dart_count += 1
             continue
         location = PUB_CACHE / "hosted" / "pub.dev" / f"{name}-{version}"
+        if (name, version) == ("socks5_proxy", "2.1.2+xwallet.1"):
+            location = ROOT / "vendor" / name
         if not location.is_dir():
             missing.append(f"Dart {name}@{version} (not installed)")
         elif not has_license(location):

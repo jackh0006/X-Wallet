@@ -2,6 +2,18 @@
 
 For the unreleased update, see the [internal audit and verification scope](SELF_AUDIT_REPORT.md) and [privacy model](PRIVACY_MODEL.md).
 
+## SOCKS5 bound-address handling
+
+On the Linux development host, the following five affected test files passed all 30 tests. The loopback proxy received the destination as a hostname. It returned IPv4, IPv6, a complete hostname, or just the hostname address-type byte. Both numeric cases completed HTTP. Both hostname cases closed without sending HTTP bytes. These tests exercise the wallet transport and do not capture host-wide DNS traffic.
+
+```sh
+umask 077
+flutter test --no-pub test/socks_reply_test.dart test/privacy_startup_test.dart \
+  test/privacy_config_test.dart test/tls_pinning_test.dart test/data_boundary_test.dart
+```
+
+The targeted Dart format check reported 19 unchanged files. `flutter analyze --no-pub` reported no issues. `python3 scripts/license-check.py --dart-only` found license text for 116 locked Dart packages, including the vendored client.
+
 ## Device metadata migration
 
 On the Linux development host, `dart format --output=none --set-exit-if-changed` reported six unchanged source/test files and `flutter analyze --no-pub` reported no issues. The following focused run passed 49 tests. The two erase tests also passed when rerun after restricting legacy-directory cleanup to the production application-support directory.

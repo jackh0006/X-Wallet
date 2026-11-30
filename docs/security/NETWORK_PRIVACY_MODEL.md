@@ -57,7 +57,7 @@
 - **ISP sees**: Proxy IP, SOCKS handshake
 - **Proxy operator sees**: Your IP, destination hostname (SOCKS5h) or IP, all traffic
 - **RPC provider sees**: Proxy exit IP
-- **Protected by**: TLS end-to-end, remote DNS resolution (no local DNS)
+- **Protected by**: TLS end-to-end, remote destination DNS resolution
 
 ### Tor (System Daemon)
 - **ISP sees**: Tor entry guard IP, encrypted Tor traffic
@@ -65,7 +65,7 @@
 - **Tor middle relay sees**: Entry guard IP, exit relay IP
 - **Tor exit relay sees**: Destination IP, plaintext HTTP/HTTPS (if not HTTPS) or TLS handshake
 - **RPC provider sees**: Tor exit node IP, RPC requests
-- **Protected by**: 3-hop onion routing, TLS end-to-end, no local DNS
+- **Protected by**: 3-hop onion routing, TLS end-to-end, remote destination DNS
 
 ### Tor Bridge (obfs4/WebTunnel)
 - **Additional**: Obscures Tor traffic from DPI/censors
@@ -115,7 +115,7 @@
 | **Tor** | Hostname passed through SOCKS5 to Tor; Tor resolves at exit |
 | **HTTP CONNECT** | CONNECT sent with hostname; proxy resolves |
 | **Direct** | System DNS (no leak — direct is explicit) |
-| **No pre-resolution** | Code never calls `InternetAddress.lookup()` before proxy/Tor |
+| **No pre-resolution** | Destination names travel in CONNECT. A named proxy can require system DNS at bootstrap. Domain-form replies close the connection. Wallet-configured DoH is unsupported. |
 
 ---
 

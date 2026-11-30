@@ -32,7 +32,8 @@ dependencies:
   cryptography: ^2.9.0
   # SOCKS5 CONNECT for the optional Tor mode (MIT, minimal deps, audited
   # pattern of HttpClient.connectionFactory assignments for HTTPS).
-  socks5_proxy: ^2.1.1
+  socks5_proxy:
+    path: vendor/socks5_proxy
   flutter_secure_storage: ^11.2.0
   local_auth: ^3.0.2
   qr_flutter: ^4.1.0
