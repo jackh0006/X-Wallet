@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:bnb_wallet_gui/cold_tx_codec.dart';
 import 'package:bnb_wallet_gui/rpc_service.dart';
+import 'package:bnb_wallet_gui/signing_authority.dart';
 import 'package:bnb_wallet_gui/storage.dart';
 import 'package:bnb_wallet_gui/wallet_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +105,9 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await AppStorage.init();
+    // The service requires a live signing session even when called directly.
+    SigningAuthority.debugBindOpenSession();
+    addTearDown(SigningAuthority.debugReset);
   });
 
   test(

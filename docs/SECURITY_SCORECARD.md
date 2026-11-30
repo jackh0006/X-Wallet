@@ -1,12 +1,12 @@
 # Internal security scorecard
 
-This self-assessment covers candidate source `1d38f85` and the subsequent test and documentation changes. Scores are review judgments, not an independent audit or a measure of funds safety. Use testnet only. Larger holdings require a separately verified hardware signer and verification on its display.
+This self-assessment covers candidate source `1d38f85`, the 1.6.1 documentation changes and the `1.6.2+20` signing-boundary and testnet-allowlist update. Scores are review judgments, not an independent audit or a measure of funds safety. Use testnet only. Larger holdings require a separately verified hardware signer and verification on its display.
 
 | Category | Score | Evidence and remaining gaps |
 |---|---:|---|
 | Cryptography and key protection | 13/20 | Existing vault/KDF and tamper checks at `3d41030`; encrypted metadata and migration at `1326e1e`. Compromised-process access and zeroisation remain open. |
-| Transaction security | 11/15 | Review and signing checks at `3d41030`; owning-vault pending migration at `1326e1e`. The cold-signing UI checks spending policy, while the underlying service trusts caller-supplied authorization and does not independently apply the policy. This remains an open finding; physical-device review remains open. |
-| Testing and reliability | 12/15 | User-reported full suite on `1d38f85` passed 76 files. Mutation and parser checks in this update add targeted evidence. Coverage-guided fuzzing and soak tests remain open. |
+| Transaction security | 11/15 | Review and signing checks at `3d41030`; owning-vault pending migration at `1326e1e`. In 1.6.2 the signing services apply the session, signer address, compiled chain allowlist and stored spending policy themselves, and direct-entry tests prove refusal without any screen. The score is deliberately unchanged: token-unit and cumulative limits, policy-change review invalidation and physical-device signing remain open. |
+| Testing and reliability | 12/15 | User-reported full suite on `1d38f85` passed 76 files. Mutation and parser checks in this update add targeted evidence, and 1.6.2 adds direct-entry boundary tests for the signing services and the chain allowlist. Coverage-guided fuzzing and soak tests remain open. |
 | Supply chain and CI | 8/10 | Existing CI at `3d41030`; patched vendored SOCKS client at `1d38f85`. Third-party dependencies, CI signing and external audit remain open. |
 | Release integrity | 0/10 | User-reported fixed-path reproducibility for `1d38f85`. The candidate has no verified signed packages or independent rebuild. |
 | Recovery | 7/10 | Backup and rollback checks at `3d41030`; encrypted metadata migration at `1326e1e`. Physical erasure and power-loss recovery remain unproven. |

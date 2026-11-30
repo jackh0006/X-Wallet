@@ -48,7 +48,7 @@ build_once() {
     cd "$BUILD_ROOT/tree"
     export SOURCE_DATE_EPOCH=0
     flutter pub get >/dev/null
-    flutter build linux --release >/dev/null
+    flutter build linux --release --dart-define=XWALLET_TESTNET_ONLY=true >/dev/null
   )
   # Deterministic archive: sorted entries, fixed mtime/owner, gzip without a
   # timestamp header.

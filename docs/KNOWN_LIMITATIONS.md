@@ -22,3 +22,5 @@
 | LIM-019 | Ethereum history requires an Etherscan API key; BNB history requires a BscScan key. Keys are per chain and optional. | Documented |
 | LIM-020 | A pinned price provider that fails leaves the last prices visible and marks them stale; it never silently switches. | Documented behaviour |
 | LIM-021 | Default Ethereum token contracts are canonical at the time of writing; token metadata must still be verified by the user. | User verification required |
+| LIM-022 | The signing services now enforce the live session, signer address, compiled chain allowlist and stored spending policy for the **native** amount. Token-unit limits and a cumulative per-period budget are not enforced, and a policy change does not bump a review generation. | Partial control; documented |
+| LIM-023 | The testnet-only allowlist is compiled in (`--dart-define=XWALLET_TESTNET_ONLY=true`) and proven by library tests and the build scripts. The packaged binary was not inspected on a physical device, and a locally built binary can be rebuilt without the flag by anyone with the source. | Verified in source, not on device |

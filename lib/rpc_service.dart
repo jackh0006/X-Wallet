@@ -8,11 +8,13 @@ import 'package:wallet/wallet.dart';
 import 'package:web3dart/web3dart.dart';
 
 import 'chains.dart';
+import 'chain_policy.dart';
 import 'encrypted_log_store.dart';
 import 'fee_engine.dart';
 import 'models.dart';
 import 'net/privacy_client.dart';
 import 'rpc_story.dart';
+import 'signing_authority.dart';
 import 'storage.dart';
 import 'tx_lifecycle.dart';
 
@@ -370,6 +372,11 @@ class RpcService extends ChangeNotifier {
   /// Pure state switch: the caller decides when to ask the network. Kept
   /// synchronous because AppState boots it during `init()`.
   void setNetwork(String network) {
+    final chain = Chains.tryByKey(network);
+    if (chain == null) {
+      throw StateError('Unknown network "$network".');
+    }
+    ChainPolicy.requireChain(chain.chainId, action: 'selecting a network');
     if (network == _network) return;
     _network = network;
     _configuredRpc = BnbNetworks.defaultRpcs[network]!;
@@ -1506,6 +1513,18 @@ class RpcService extends ChangeNotifier {
         'Signing was cancelled because the wallet or settings changed.',
       );
     }
+    // The authoritative gate runs here, not only on the send screen, so a
+    // direct service call cannot sign around the spending policy, the session
+    // or the chain allowlist.
+    SigningAuthority.requireNativeTransfer(
+      action: 'signing',
+      chainId: chainId,
+      from: key.address.eip55With0x,
+      recipient: transaction.to?.eip55With0x,
+      valueWei: transaction.value?.getInWei ?? BigInt.zero,
+      nativeSymbol: chain.nativeSymbol,
+      isAuthorized: isAuthorized,
+    );
     final signed = await _client!.signTransaction(
       key,
       transaction,
@@ -1891,9 +1910,18 @@ class RpcService extends ChangeNotifier {
     String? toAddress,
   }) async {
     // Only send dust if explicitly enabled (opt-in via settings)
+    final recipient = toAddress ?? fromAddress;
+    // A dust transaction is a real signature and spends real gas, so the
+    // authoritative gate applies before the try/catch that reports failures.
+    SigningAuthority.requireNativeTransfer(
+      action: 'dust signing',
+      chainId: chainId,
+      from: key.address.eip55With0x,
+      recipient: recipient,
+      valueWei: value,
+      nativeSymbol: chain.nativeSymbol,
+    );
     try {
-      // Use a well-known address or the user's own address as recipient
-      final recipient = toAddress ?? fromAddress;
       final nonce = await getNonce(fromAddress);
       final gasLimit = BigInt.from(21000);
       final gasPrice = await _client!.getGasPrice();

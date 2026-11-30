@@ -3,6 +3,36 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 1.6.2 — enforced testnet-only build, service-side signing policy
+
+Use newly created test keys and testnet assets only. This candidate accepts
+only BNB Smart Chain Testnet (97) and Ethereum Sepolia (11155111); mainnet
+chains are refused at selection, import, signing and broadcast, and a restored
+configuration cannot re-enable them.
+
+### Changes
+
+- Enforce the spending policy, the live wallet session and the signing address
+  inside the signing services themselves, so cold signing, cold companion
+  broadcast, hot signing and dust signing fail closed even when called
+  directly with no screen.
+- Refuse to sign while the wallet is locked or has no authenticated session.
+- Treat an unreadable stored allowlist as frozen instead of silently dropping
+  the restriction.
+- Compile the chain allowlist into release packages and coerce a restored
+  mainnet preference or a restored mainnet pairing to the testnet rules.
+- Show mainnet chains as unavailable in Settings on a testnet-only build.
+- Regenerate the release manifest, test inventory and status documents for
+  `1.6.2+20` instead of leaving 1.6.0 evidence next to a 1.6.1 manifest.
+
+### Known limitations
+
+Physical-device, screen-reader and two-device signing trials remain open.
+Token-unit and cumulative spending limits are not enforced. Candidate packages
+are unsigned until the owner's signing ceremony, and the audit remains
+internal, not independent. See the [release notes](docs/releases/1.6.2.md) and
+[self-audit report](docs/SELF_AUDIT_REPORT.md).
+
 ## 1.6.1 — self-audited, testnet-only pre-release
 
 Use newly created test keys and testnet assets only. Do not import keys

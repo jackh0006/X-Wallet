@@ -14,6 +14,7 @@ import 'models.dart';
 import 'metadata_vault.dart';
 import 'posix_fs.dart';
 import 'chains.dart';
+import 'chain_policy.dart';
 import 'rpc_service.dart';
 
 /// A lock to prevent concurrent vault operations (export/import/move/password change).
@@ -1299,9 +1300,19 @@ class AppStorage {
 
   // ---- public configuration ----
 
-  static String get network => prefs.getString('network') ?? 'mainnet';
+  /// Selected network. A testnet-only build coerces a stale mainnet value to
+  /// its testnet sibling on every read, so a restored configuration cannot
+  /// revive a chain this build refuses.
+  static String get network {
+    final saved = prefs.getString('network');
+    if (saved == null || saved.isEmpty) {
+      return ChainPolicy.testnetOnly ? 'testnet' : 'mainnet';
+    }
+    return ChainPolicy.sanitizeNetwork(saved);
+  }
+
   static Future<void> setNetwork(String value) =>
-      prefs.setString('network', value);
+      prefs.setString('network', ChainPolicy.sanitizeNetwork(value));
 
   static String get rpc {
     final saved = prefs.getString('rpc');
@@ -2700,6 +2711,18 @@ class AppStorage {
       ];
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// True when a stored allowlist exists but cannot be parsed. Signing must
+  /// then fail closed instead of silently disabling the restriction.
+  static bool get spendingAllowlistUnreadable {
+    final raw = prefs.getString('spending_allowlist');
+    if (raw == null || raw.isEmpty) return false;
+    try {
+      return jsonDecode(raw) is! List;
+    } catch (_) {
+      return true;
     }
   }
 

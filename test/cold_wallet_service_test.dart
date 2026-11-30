@@ -5,6 +5,7 @@ import 'package:bnb_wallet_gui/cold_wallet.dart';
 import 'package:bnb_wallet_gui/cold_wallet_protocol.dart';
 import 'package:bnb_wallet_gui/cold_wallet_service.dart';
 import 'package:bnb_wallet_gui/rpc_service.dart';
+import 'package:bnb_wallet_gui/signing_authority.dart';
 import 'package:bnb_wallet_gui/storage.dart';
 import 'package:bnb_wallet_gui/wallet_core.dart';
 
@@ -36,6 +37,10 @@ void main() {
   });
 
   setUp(() async {
+    // These tests call the signing service directly. A live session is still
+    // required by the service, so establish one explicitly here.
+    SigningAuthority.debugBindOpenSession();
+    addTearDown(SigningAuthority.debugReset);
     await ColdWalletService.resetForTests();
   });
 
@@ -449,6 +454,32 @@ void main() {
   });
 
   group('verified broadcast', () {
+    test('a frozen policy refuses companion broadcast', () async {
+      final request = newRequest();
+      await ColdWalletService.instance.storePendingRequest(request);
+      final signature = await ColdWalletService.instance.signRequest(
+        request: request,
+        phrase: phrase,
+      );
+      await AppStorage.setSpendingFrozen(true);
+      addTearDown(() => AppStorage.setSpendingFrozen(false));
+      final fake = _FakeRpc((_) => signature.signedTxHash);
+      await expectLater(
+        ColdWalletService.instance.broadcastResponse(
+          rpc: fake,
+          request: request,
+          signature: signature,
+          expectedFrom: from,
+        ),
+        throwsA(isA<SigningRefused>()),
+      );
+      expect(fake.broadcast, isEmpty);
+      expect(
+        await ColdWalletService.instance.pendingRequestById(request.id!),
+        isNotNull,
+      );
+    });
+
     test('accepts the exact hash and clears the pending request', () async {
       final request = newRequest();
       await ColdWalletService.instance.storePendingRequest(request);

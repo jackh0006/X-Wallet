@@ -280,3 +280,31 @@ entries and mark superseded claims.
   independent rebuild, live Ethereum node run, physical Android, two-device
   cold signing, screen-reader session, hardware wallet and multisig remain
   **NOT PERFORMED / NOT IMPLEMENTED**.
+
+## 2026-11-30 — X Wallet 1.6.2+20 candidate (signing boundary + chain allowlist)
+
+- **Version:** `1.6.2+20`; branch `audit/cold-review-hardening`; the exact
+  commit is recorded in `release/evidence.json` and `docs/releases/1.6.2.md`.
+- **Signing boundary (finding F2, partially closed):** a single
+  `SigningAuthority` now gates hot signing, dust signing, cold offline signing
+  and cold companion broadcast. It requires a live session registered by
+  `AppState`, the matching signer address, the compiled chain allowlist and the
+  spending policy read from storage at signing time. The caller callback can
+  only revoke.
+- **Fail-closed details:** no session means no signature; a corrupt stored
+  allowlist is treated as frozen; an unreadable policy refuses instead of
+  allowing.
+- **Chain allowlist (F4 scope):** `ChainPolicy` refuses mainnet at network
+  selection, RPC selection, pairing import, request creation, signing and
+  broadcast. A restored `network` preference is coerced to its testnet
+  sibling and a restored mainnet pairing is dropped. Release packages compile
+  the restriction with `--dart-define=XWALLET_TESTNET_ONLY=true`.
+- **Tests:** `test/signing_boundary_test.dart` (11) and
+  `test/chain_policy_test.dart` (5) enter through the services directly; a
+  frozen-policy broadcast refusal was added to
+  `test/cold_wallet_service_test.dart`.
+- **Score:** internal 63/100 unchanged. No independent audit, physical
+  device run, independent rebuild or signed artifact exists for this
+  candidate.
+- **Not implemented:** token-unit and cumulative spend limits, review
+  invalidation on policy change, hardware wallets, Android signing.

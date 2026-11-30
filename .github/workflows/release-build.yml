@@ -47,7 +47,7 @@ jobs:
         run: flutter pub get
 
       - name: Build the Linux release bundle
-        run: flutter build linux --release
+        run: flutter build linux --release --dart-define=XWALLET_TESTNET_ONLY=true
 
       - name: Create a deterministic source-artifact archive
         run: |

@@ -24,8 +24,11 @@ mkdir -p "$OUTDIR"
 
 echo "[1/5] Building Linux release bundle ..."
 cd "$ROOT"
+# The candidate is testnet-only. The chain allowlist is compiled into the
+# binary so a restored configuration cannot revive a mainnet chain.
+DART_DEFINES=(--dart-define=XWALLET_TESTNET_ONLY=true)
 if [ "${SKIP_FLUTTER_BUILD:-0}" != "1" ]; then
-  flutter build linux --release
+  flutter build linux --release "${DART_DEFINES[@]}"
 else
   echo "Using existing release bundle (SKIP_FLUTTER_BUILD=1)."
 fi

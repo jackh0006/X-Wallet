@@ -26,20 +26,29 @@ class SpendingPolicy {
   bool get hasAllowlist => allowlist.isNotEmpty;
 
   /// Returns a human-readable refusal, or null when the transfer is allowed.
+  ///
+  /// [recipient] is the reviewed destination. A contract creation has none;
+  /// when an allowlist is configured that case fails closed rather than
+  /// bypassing the allowlist.
   String? rejection({
     required BigInt nativeAmountWei,
-    required String recipient,
+    required String? recipient,
     String nativeSymbol = 'BNB',
   }) {
     if (frozen) {
       return 'Signing is frozen in Settings → Spending safety. Unfreeze it '
           'deliberately before sending.';
     }
-    final normalized = recipient.trim().toLowerCase();
+    final normalizedRecipient = recipient?.trim() ?? '';
+    if (hasAllowlist && normalizedRecipient.isEmpty) {
+      return 'This transaction has no recipient, and your allowlist only '
+          'permits named recipients. Remove the allowlist deliberately if this '
+          'is intended.';
+    }
     if (hasAllowlist &&
-        !allowlist.contains(normalized) &&
+        !allowlist.contains(normalizedRecipient.toLowerCase()) &&
         !allowlist.contains(
-          WalletCore.checksumAddress(recipient).toLowerCase(),
+          WalletCore.checksumAddress(normalizedRecipient).toLowerCase(),
         )) {
       return 'This recipient is not in your allowlist. Add it in Settings → '
           'Spending safety, or clear the allowlist deliberately.';

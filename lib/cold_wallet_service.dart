@@ -7,7 +7,9 @@ import 'package:web3dart/web3dart.dart';
 
 import 'cold_wallet.dart';
 import 'cold_wallet_protocol.dart';
+import 'chain_policy.dart';
 import 'rpc_service.dart';
+import 'signing_authority.dart';
 import 'storage.dart';
 import 'wallet_core.dart';
 
@@ -77,6 +79,7 @@ class ColdWalletService {
     if (lifetime <= Duration.zero || lifetime > const Duration(hours: 24)) {
       throw const ColdProtocolException('Invalid request lifetime');
     }
+    ChainPolicy.requireChain(chainId, action: 'creating a signing request');
     final now = DateTime.now().toUtc();
     final id = _newRequestId();
     final request = ColdTxRequest(
@@ -270,6 +273,12 @@ class ColdWalletService {
 
     requireAuthorization();
     ColdWalletProtocol.validateRequest(request);
+    _requireAuthority(
+      request,
+      action: 'offline signing',
+      // The caller's veto is consulted at the documented points below; this
+      // early pass only applies the durable policy, session and chain checks.
+    );
     final id = request.id;
     if (id == null || id.isEmpty) {
       throw const ColdProtocolException('Request has no unique ID');
@@ -300,6 +309,13 @@ class ColdWalletService {
     }
     await _reserveRequestId(id);
     requireAuthorization();
+    // Re-assert the authoritative checks immediately before the signature is
+    // produced: the reservation above awaited storage.
+    _requireAuthority(
+      request,
+      action: 'offline signing',
+      isAuthorized: isAuthorized,
+    );
 
     final signature = WalletCore.signTransactionWithKey(
       privateKey: key,
@@ -491,6 +507,9 @@ class ColdWalletService {
     if (!verified.ok) {
       throw StateError(verified.reason);
     }
+    // The companion needs the same policy and session checks before it hands
+    // signed bytes to a node, so a direct caller cannot broadcast around them.
+    _requireAuthority(request, action: 'broadcast');
     final raw = verified.rawSignedTx!;
     final expectedHash = verified.txHash!;
     final returned = await rpc.sendRawHex(raw);
@@ -532,6 +551,34 @@ class ColdWalletService {
   }
 
   // --------------------------------------------------------------- helpers --
+
+  /// The authoritative check shared with the hot signer. It is applied inside
+  /// the service so a direct call cannot skip the screen that normally runs it.
+  static void _requireAuthority(
+    ColdTxRequest request, {
+    required String action,
+    bool Function()? isAuthorized,
+  }) {
+    SigningAuthority.requireNativeTransfer(
+      action: action,
+      chainId: request.chainId,
+      from: request.from,
+      recipient: request.to,
+      valueWei: _quantity(request.value),
+      nativeSymbol: ChainPolicy.nativeSymbolFor(request.chainId) ?? 'ETH',
+      isAuthorized: isAuthorized,
+    );
+  }
+
+  static BigInt _quantity(String hex) {
+    final clean = hex.trim().toLowerCase().replaceFirst('0x', '');
+    if (clean.isEmpty) return BigInt.zero;
+    final parsed = BigInt.tryParse(clean, radix: 16);
+    if (parsed == null) {
+      throw const ColdProtocolException('Invalid request quantity');
+    }
+    return parsed;
+  }
 
   /// Even-length lowercase hex quantity. Protocol requests are JSON, so there
   /// is no RLP rule forcing the shortest integer representation here.

@@ -1,5 +1,5 @@
 {
-  "fileCount": 77,
+  "fileCount": 79,
   "files": [
     {
       "lines": 101,
@@ -41,6 +41,13 @@
       "tests": 4
     },
     {
+      "lines": 94,
+      "path": "test/chain_policy_test.dart",
+      "sha256": "3bdf7a95ede51616b5ac066be95eb7455c453391d0fc0c0a975b20eaaaae56d7",
+      "tags": [],
+      "tests": 5
+    },
+    {
       "lines": 128,
       "path": "test/chains_test.dart",
       "sha256": "49597c56915147ed6bcf575c8d626f702ecb13ca1f3343d365ebd72e0fbbbf30",
@@ -55,9 +62,9 @@
       "tests": 4
     },
     {
-      "lines": 82,
+      "lines": 85,
       "path": "test/cold_private_key_test.dart",
-      "sha256": "5428d67777f3d654f5b3a7c1fef32d155b86e95cbe06bb7b32720024312bb32c",
+      "sha256": "b4f773e195fb05415956f0a2803aee965bc1001dee8dcb0bf9497d01bcf360d1",
       "tags": [],
       "tests": 3
     },
@@ -83,11 +90,11 @@
       "tests": 15
     },
     {
-      "lines": 552,
+      "lines": 583,
       "path": "test/cold_wallet_service_test.dart",
-      "sha256": "4385199b68ddec2ea5c1bb60fd0c36d6f16af2c918cd024aa9db9a4f969cb699",
+      "sha256": "b5a2078c58bb54a06c0a53400d7a90f7c03ea0632f98707ae875fc84137a422f",
       "tags": [],
-      "tests": 22
+      "tests": 23
     },
     {
       "lines": 459,
@@ -209,9 +216,9 @@
       "tests": 1
     },
     {
-      "lines": 312,
+      "lines": 316,
       "path": "test/integration/anvil_test.dart",
-      "sha256": "49bed2448e39a18a3a9aa63ce5b29beb98a69cf506f5e886f13eb89c57cda159",
+      "sha256": "1a1a2a1254591e82265eb4985aa67d1fad1a28176d3012f2ea106e8bcb0bf40f",
       "tags": [
         "integration"
       ],
@@ -399,9 +406,9 @@
       "tests": 2
     },
     {
-      "lines": 168,
+      "lines": 178,
       "path": "test/rpc_adversarial_test.dart",
-      "sha256": "08532e0cb8537824e7eab9e8e1404673c6e2699b1702e11a38310d66e54d3b96",
+      "sha256": "9aff217f2af1efb668aae93f01b1c3d3cdb2d615f5221828271c67357e625801",
       "tags": [],
       "tests": 7
     },
@@ -425,6 +432,13 @@
       "sha256": "6868f93bceaafb379533f0ad84c57d0badef096c6271b0913b4c587de426020e",
       "tags": [],
       "tests": 5
+    },
+    {
+      "lines": 271,
+      "path": "test/signing_boundary_test.dart",
+      "sha256": "b62171c85818f7b3628212971dd37f27eb4aaa25e69a2eaf63245bac6c5883a8",
+      "tags": [],
+      "tests": 11
     },
     {
       "lines": 120,
@@ -563,5 +577,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 463
+  "testCount": 480
 }

@@ -1,10 +1,13 @@
 import 'dart:convert';
 
 import 'package:bnb_wallet_gui/models.dart';
+import 'package:bnb_wallet_gui/signing_authority.dart';
+import 'package:bnb_wallet_gui/storage.dart';
 import 'package:bnb_wallet_gui/rpc_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web3dart/web3dart.dart';
 
 const _rpcUrl = 'http://127.0.0.1:8545';
@@ -47,6 +50,13 @@ MockClient _chainClient(String chainHex, {String balance = '0x0'}) {
 }
 
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppStorage.init();
+    SigningAuthority.debugBindOpenSession();
+    addTearDown(SigningAuthority.debugReset);
+  });
+
   test(
     'revoked signing authorization blocks signing before and after connecting',
     () async {

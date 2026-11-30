@@ -13,6 +13,7 @@ import 'package:flutter/services.dart'
 
 import '../app_state.dart';
 import '../chains.dart';
+import '../chain_policy.dart';
 import '../app_version.dart';
 import '../models.dart';
 import '../platform_files.dart';
@@ -861,19 +862,32 @@ class _SettingsPageState extends State<SettingsPage> {
                 ChoiceChip(
                   label: Text('${chain.name} · ${chain.chainId}'),
                   selected: appState.rpc.network == chain.key,
-                  onSelected: (_) async {
-                    await appState.setNetwork(chain.key);
-                    _rpcController.text = appState.rpc.configuredRpc;
-                    if (mounted) {
-                      showInfo(
-                        context,
-                        'Switched to ${chain.name} (chain ${chain.chainId}).',
-                      );
-                    }
-                  },
+                  // A testnet-only build shows mainnet as visibly unavailable
+                  // instead of accepting a tap and throwing later.
+                  onSelected: ChainPolicy.isAllowedNetwork(chain.key)
+                      ? (_) async {
+                          await appState.setNetwork(chain.key);
+                          _rpcController.text = appState.rpc.configuredRpc;
+                          if (mounted) {
+                            showInfo(
+                              context,
+                              'Switched to ${chain.name} '
+                              '(chain ${chain.chainId}).',
+                            );
+                          }
+                        }
+                      : null,
                 ),
             ],
           ),
+          if (ChainPolicy.testnetOnly) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'This build is testnet-only. Mainnet chains are disabled here '
+              'and cannot be enabled from a restored configuration.',
+              style: TextStyle(color: Color(0xFFF0B90B), fontSize: 13),
+            ),
+          ],
         ],
       ),
     );

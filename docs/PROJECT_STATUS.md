@@ -3,7 +3,7 @@
 > **Historical document.** This records an earlier version or assessment.
 > The current self-audited candidate is testnet-only. Use newly created test
 > keys and testnet assets only. Current behavior and open findings are in the
-> [candidate release notes](releases/1.6.1.md).
+> [candidate release notes](releases/1.6.2.md).
 
 
 > **Historical snapshot — not current.** The current release is

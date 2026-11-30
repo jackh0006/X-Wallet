@@ -8,6 +8,7 @@ import 'package:synchronized/synchronized.dart';
 import 'package:web3dart/web3dart.dart';
 
 import 'chains.dart';
+import 'chain_policy.dart';
 import 'cold_wallet.dart' hide WalletMode, WalletModeLabel;
 import 'cold_wallet_service.dart';
 import 'default_tokens.dart';
@@ -18,6 +19,7 @@ import 'portable_backup.dart';
 import 'price_service.dart';
 import 'receipt_store.dart';
 import 'rpc_service.dart';
+import 'signing_authority.dart';
 import 'spending_policy.dart';
 import 'rpc_story.dart';
 import 'security.dart';
@@ -32,6 +34,13 @@ import 'workers.dart';
 class AppState extends ChangeNotifier {
   AppState() {
     rpc.addListener(_onRpcChanged);
+    // The signing boundary asks this object, not the screen, whether a live
+    // session exists. Locking, app-lock or a mode change makes it false
+    // without any additional call site.
+    SigningAuthority.bindSession(
+      isValid: () => _initialised && _unlocked && !_appLocked,
+      address: () => address,
+    );
   }
 
   /// Validates that [base64Blob] is a valid vault envelope by checking
@@ -315,6 +324,9 @@ class AppState extends ChangeNotifier {
   /// Persist a pairing exported by the cold device and make its first address
   /// the online companion's watch-only account. Never imports a secret.
   Future<void> adoptColdPairing(ColdPairingData pairing) async {
+    // Import is a boundary too: a pairing exported for a chain this build
+    // refuses is not adopted at all.
+    ChainPolicy.requireChain(pairing.chainId, action: 'importing a pairing');
     await ColdWalletService.instance.savePairing(pairing);
     _coldPairing = pairing;
     if (onlineMode && pairing.addresses.isNotEmpty) {
@@ -420,6 +432,13 @@ class AppState extends ChangeNotifier {
     _themeModeIndex = AppStorage.themeModeIndex;
     _locale = AppStorage.locale;
     _coldPairing = await ColdWalletService.instance.loadPairing();
+    if (_coldPairing != null &&
+        !ChainPolicy.isAllowedChainId(_coldPairing!.chainId)) {
+      // A restored pairing for a refused chain is dropped instead of being
+      // adopted as a watch-only account.
+      await ColdWalletService.instance.clearPairing();
+      _coldPairing = null;
+    }
     if (_walletModeIndex == 1) {
       rpc.setOffline(true);
     }
@@ -560,6 +579,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setNetwork(String network) async {
+    // Refused before any state changes when the build does not allow the
+    // chain. rpc.setNetwork runs the same check as a second guard.
+    ChainPolicy.requireNetwork(network, action: 'switching networks');
     rpc.setNetwork(network); // notifies right away: UI flips immediately
     // Restore this chain's own saved node. A BNB node must never become the
     // Ethereum node merely because it was the last one used.

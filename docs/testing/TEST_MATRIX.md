@@ -71,7 +71,7 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `cold_tx_codec_test.dart` | 6 | (light) | ✅ PASS | Canonical payload, digest, signed tx parsing, field validation |
 | `cold_wallet_protocol_test.dart` | 15 | (light) | ✅ PASS | Pairing/request/signature envelopes, checksums, expiry, substitutions |
-| `cold_wallet_service_test.dart` | 22 | (light) | Local PASS | Replay reservations, authorization, migration, signing and broadcast |
+| `cold_wallet_service_test.dart` | 23 | (light) | Local PASS | Replay reservations, authorization, migration, signing and broadcast |
 | `cold_review_regression_test.dart` | 7 cases | (light) | Local PASS | Pairing, session locking, transfer-from owner, and chain-specific review |
 | `cold_wallet_test.dart` | 8 | (light) | ✅ PASS | Existing cold wallet tests |
 
@@ -123,6 +123,8 @@ These tests are excluded from the default 47-file suite and run in the
 | `settings_state_test.dart` | 5 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
 | `spending_policy_test.dart` | 7 | (light) | Local PASS | Frozen signing, allowlist, native limit and cancellation value |
+| `signing_boundary_test.dart` | 11 | (light) | Local PASS | Service-entry enforcement: frozen, limit, allowlist, unreadable allowlist, session, signer mismatch, chain allowlist, hot signer |
+| `chain_policy_test.dart` | 5 | (light) | Local PASS | Testnet-only build refuses mainnet/unknown chains and coerces restored preferences |
 | `data_boundary_test.dart` | 5 | (light) | ✅ PASS | No telemetry/ads/AI SDK, no network in key modules, single HTTP choke point |
 | `password_strength_test.dart` | 5 | (light) | ✅ PASS | Very weak → Very strong scoring; any length is accepted |
 | `security_policy_test.dart` | 2 | (light) | ✅ PASS | 6-digit PIN policy, trivial PIN rejection, strong PIN acceptance |
