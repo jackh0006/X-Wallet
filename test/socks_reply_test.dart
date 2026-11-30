@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:bnb_wallet_gui/net/privacy_client.dart';
 import 'package:bnb_wallet_gui/storage.dart';
@@ -9,11 +10,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  final random = Random(419);
+  final generated = List.generate(6, (index) {
+    final bytes = List<int>.generate(
+      1 + random.nextInt(40),
+      (_) => 97 + random.nextInt(26),
+    );
+    return ('generated hostname $index', 3, [bytes.length, ...bytes]);
+  });
   for (final (scenario, replyType, address) in [
     ('IPv4', 1, List.filled(4, 0)),
     ('IPv6', 4, List.filled(16, 0)),
     ('complete hostname', 3, [9, ...ascii.encode('localhost')]),
     ('hostname type alone', 3, <int>[]),
+    ...generated,
   ]) {
     test(
       'wallet SOCKS transport handles $scenario in the bound address reply',

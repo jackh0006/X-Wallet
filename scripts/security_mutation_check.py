@@ -30,6 +30,20 @@ class Mutation:
 
 MUTATIONS = [
     Mutation(
+        "metadata-schema",
+        "lib/metadata_vault.dart",
+        "body['schema'] != 'x-wallet/device-metadata/1'",
+        "false",
+        "test/metadata_vault_test.dart",
+    ),
+    Mutation(
+        "socks-hostname-rejection",
+        "vendor/socks5_proxy/lib/src/client/socks_client.dart",
+        "if (addressType == AddressType.domain) {",
+        "if (false) {",
+        "test/socks_reply_test.dart",
+    ),
+    Mutation(
         "chain-id-bypass",
         "lib/rpc_service.dart",
         "if (chain.toInt() != chainId) {",
@@ -102,7 +116,11 @@ def main() -> int:
             print(output, file=sys.stderr)
             return 2
 
-        for mutation in MUTATIONS:
+        selected = [m for m in MUTATIONS if not sys.argv[1:] or m.name in sys.argv[1:]]
+        if sys.argv[1:] and len(selected) != len(set(sys.argv[1:])):
+            print("Unknown mutation name", file=sys.stderr)
+            return 2
+        for mutation in selected:
             path = source / mutation.file
             original = path.read_text(encoding="utf-8")
             if mutation.old not in original:
@@ -116,7 +134,11 @@ def main() -> int:
                 600,
             )
             path.write_text(original, encoding="utf-8")
-            if code != 0:
+            if code == 124 or "Failed to load" in output or "Compilation failed" in output:
+                invalid += 1
+                print(f"[INVALID] {mutation.name}: test did not run successfully")
+                print(output, file=sys.stderr)
+            elif code != 0:
                 killed += 1
                 print(f"[KILLED] {mutation.name} -> {mutation.test} exit {code}")
             else:
@@ -125,7 +147,7 @@ def main() -> int:
                 print(output, file=sys.stderr)
 
         total = killed + survived
-        print(f"\nmutations attempted: {len(MUTATIONS)}")
+        print(f"\nmutations attempted: {len(selected)}")
         print(f"mutations killed: {killed}")
         print(f"mutations survived: {survived}")
         print(f"mutations invalid: {invalid}")

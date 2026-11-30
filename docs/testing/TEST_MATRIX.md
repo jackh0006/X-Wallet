@@ -16,6 +16,13 @@
 
 ## Test Suite Inventory
 
+### Recent storage and transport checks
+
+| Test File | Tests | Tag | Status | Coverage |
+|-----------|-------|-----|--------|----------|
+| `metadata_vault_test.dart` | 2 | (light) | PASS | Metadata migration, authentication, cleanup and tamper |
+| `socks_reply_test.dart` | 1 | (light) | PASS | SOCKS proxy reply address types |
+
 ### Core Cryptography
 
 | Test File | Tests | Tag | Status | Coverage |
@@ -41,7 +48,7 @@ paying for repeated 64 MiB derivations.
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
 | `hardening_regressions_test.dart` | 11 | (light) | ✅ PASS | Pending recovery state, cancel verification, approve spender, unlimited threshold, token spoofing, clipboard guard |
-| `multi_vault_test.dart` | 6 | (light) | ✅ PASS | Three vaults, create/switch/rename/delete, password change, pending isolation |
+| `multi_vault_test.dart` | 7 | (light) | ✅ PASS | Three vaults, create/switch/rename/delete, password change, pending isolation |
 | `portable_backup_test.dart` | 5 | (light) | ✅ PASS | Round-trip, wrong password, tamper, truncation, fresh-device restore |
 | `privacy_startup_test.dart` | 2 | (light) | ✅ PASS | Tor transport rebuilt after init, USD prices off by default |
 | `node_secret_storage_test.dart` | 3 | (light) | ✅ PASS | Node credentials absent from plain prefs, export strips them, PIN fails closed |

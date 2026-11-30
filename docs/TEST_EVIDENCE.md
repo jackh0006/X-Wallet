@@ -2,6 +2,18 @@
 
 For the unreleased update, see the [internal audit and verification scope](SELF_AUDIT_REPORT.md) and [privacy model](PRIVACY_MODEL.md).
 
+## User-reported full run on 1d38f85
+
+The user supplied terminal output from `bash scripts/test-suite.sh` showing 76 files executed and passed, with zero skipped or timed out. The same transcript reported fixed-path reproducibility with identical file manifests and SHA-256 `8286fb2fc4ca8a200e0072b3604223e7d993ec0cfd2a816b7cb568633e7266ff`. The first inventory check failed because the matrix omitted the two new tests; this update regenerates the inventory. These results apply to that commit, not later changes. The full transcript is user-provided and not stored as a standalone log.
+
+## Focused parser and mutation checks
+
+For the changes after `1d38f85`, `umask 077 && flutter test --no-pub test/metadata_vault_test.dart test/socks_reply_test.dart --reporter expanded` passed 12 tests. The deterministic inputs cover malformed metadata envelopes, authenticated invalid metadata schemas and generated hostname replies. These are bounded tests and do not constitute coverage-guided fuzzing.
+
+`umask 077 && python3 scripts/security_mutation_check.py metadata-schema socks-hostname-rejection` reported two mutations killed, zero survived and zero invalid. The SOCKS mutation disables the first rejection check while a second guard remains in the byte reader. This result is limited to these two mutations and does not establish complete mutation coverage.
+
+`python3 scripts/test_inventory.py --check` passed after regeneration (77 Dart files, 463 statically detected declarations). The inventory includes files outside the 76 executed by the user-reported suite. Dart format for the two affected test files and `flutter analyze --no-pub` passed. An initial focused test attempt failed because the process umask was too permissive. The rerun above used the required restrictive umask.
+
 ## SOCKS5 bound-address handling
 
 On the Linux development host, the following five affected test files passed all 30 tests. The loopback proxy received the destination as a hostname. It returned IPv4, IPv6, a complete hostname, or just the hostname address-type byte. Both numeric cases completed HTTP. Both hostname cases closed without sending HTTP bytes. These tests exercise the wallet transport and do not capture host-wide DNS traffic.

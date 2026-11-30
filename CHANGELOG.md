@@ -5,6 +5,10 @@ engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## 1.6.1 — unreleased
 
+- Encrypt device metadata with an independent password and migrate settings, pairing and pending records after verifying the encrypted copy (1326e1e).
+- Refuse SOCKS5 hostname-form proxy replies before resolving the supplied name (1d38f85). DNS over HTTPS remains unsupported.
+- Restrict this candidate to testnet only.
+
 - Send SOCKS5 destination names to the proxy and require TLS 1.2 or later.
 
 - Correct the network and native currency shown for cold transaction review,
