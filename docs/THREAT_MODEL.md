@@ -23,10 +23,10 @@ audited and not approved for large amounts**. The exact claim status is in
 | Device-bound secret | Linux owner-only local drawer | Never in preferences or the vault file; Linux is not hardware-bound |
 | App-lock PIN | Only as a salted Argon2id hash in secure storage | Exponential backoff on failures: 1 s, 2 s, 4 s … capped at 15 min |
 | BscScan API key | Secure storage | Public-but-private value; erased with "Erase all data" |
-| Transaction history | Local receipts and pending sends are persisted encrypted; explorer history is fetched live | Receipts use `BNBRCPT1`; pending rows contain public transaction data only |
-| Cold pairing (public addresses + fingerprint) | Preferences, public | No secret; fingerprint must be compared out-of-band |
-| Cold unsigned request / signed response | Preferences, public | Bounded to 20 each; no seed or key |
-| Non-secret config (network, RPC nodes, Tor host/port, auto-lock) | SharedPreferences | No secrets by policy |
+| Transaction history | Local receipts and pending sends are persisted encrypted; explorer history is fetched live | Receipts use `BNBRCPT1`; pending rows may contain signed transaction bytes |
+| Cold pairing (public addresses + fingerprint) | Encrypted device metadata | Fingerprint must be compared out-of-band |
+| Cold unsigned request / signed response | Encrypted device metadata | Bounded to 20 each; no seed or key |
+| Device configuration (network, RPC nodes, Tor host/port, auto-lock) | Encrypted device metadata | Legacy preference copies can remain in snapshots and backups |
 
 ## What this wallet defends against
 

@@ -5,7 +5,7 @@ This self-assessment covers candidate source `1d38f85` and the subsequent test a
 | Category | Score | Evidence and remaining gaps |
 |---|---:|---|
 | Cryptography and key protection | 13/20 | Existing vault/KDF and tamper checks at `3d41030`; encrypted metadata and migration at `1326e1e`. Compromised-process access and zeroisation remain open. |
-| Transaction security | 11/15 | Review and signing checks at `3d41030`; owning-vault pending migration at `1326e1e`. Cold spending-policy enforcement and physical-device review remain open. |
+| Transaction security | 11/15 | Review and signing checks at `3d41030`; owning-vault pending migration at `1326e1e`. The cold-signing UI checks spending policy, while the underlying service trusts caller-supplied authorization and does not independently apply the policy. This remains an open finding; physical-device review remains open. |
 | Testing and reliability | 12/15 | User-reported full suite on `1d38f85` passed 76 files. Mutation and parser checks in this update add targeted evidence. Coverage-guided fuzzing and soak tests remain open. |
 | Supply chain and CI | 8/10 | Existing CI at `3d41030`; patched vendored SOCKS client at `1d38f85`. Third-party dependencies, CI signing and external audit remain open. |
 | Release integrity | 0/10 | User-reported fixed-path reproducibility for `1d38f85`. The candidate has no verified signed packages or independent rebuild. |

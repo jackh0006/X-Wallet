@@ -1,5 +1,11 @@
 # PROJECT_STATUS.md — Current Project State
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
 > **Historical snapshot — not current.** The current release is
 > **X Wallet 1.6.0+18** (`v1.6.0`). Use `docs/GENERATED_STATUS.md`,
 > `release/evidence.json`, `docs/releases/1.6.0.md` and

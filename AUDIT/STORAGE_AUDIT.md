@@ -8,7 +8,7 @@
 | Device secret | `device_secret_v2.drawer` (Linux) / keyring (mobile) | plaintext 0600 on Linux; OS keyring on mobile |
 | Receipts | active vault parent | `BNBRCPT1`, wallet key + device secret |
 | Activity log | app dir | `BNBLOG01`, wallet key + device secret |
-| Prefs | `shared_preferences.json` | plain: registry, RPC/Tor config, pending public tx, watch address |
+| Device metadata | `x-wallet-metadata.bin` | encrypted registry, settings, pairing and staged pending records |
 | Node credentials | `node_secrets_v1` secure blob | OS keyring |
 | Temp files | `.<dest>-<hex>` 0600 | encrypted, except drawer temp |
 | Exports | user path / system temp | encrypted backup; decrypted log/receipt exports are plaintext temp |

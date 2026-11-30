@@ -217,19 +217,16 @@ call. `test/memory_protection_test.dart` reads back the real kernel state.
 
 ## Preferences and secrets separation
 
-SharedPreferences (`*Preferences` plugin, plaintext files) may contain ONLY:
-`network`, `rpc`, `nodes`, `tokens`, `profiles`, `auto_lock_seconds`,
-`tor_enabled`, `tor_host`, `tor_port` — public configuration, no secrets.
+Device settings, watch-only data and cold-wallet records use a separate
+password-protected metadata vault. Migration verifies its encrypted copy before
+removing legacy preference keys. Known-owner pending transactions are staged
+there until the owning wallet is unlocked, then stored in that wallet's vault.
+Unknown-owner records stay in metadata. Old blocks, backups, snapshots and
+legacy directory copies can retain earlier plaintext.
 
-Secure storage (`flutter_secure_storage`) contains ONLY:
-`device_secret_v2`, `app_lock_pin_hash`, `app_lock_backoff`,
-`bscscan_api_key` — all of which "Erase all data" removes.
-
-The live Home history is never written to disk (in-memory only). The receipt
-archive (`bnb-wallet-receipts.bin`, `BNBRCPT1`) and the activity log
-(`bnb-wallet-log.bin`, `BNBLOG01`) are encrypted at rest with per-file keys
-derived from the wallet key plus the device drawer secret; the plain pending-tx
-status list holds public data only.
+The live Home history is in memory. Receipts and activity logs use separate
+encrypted archives with keys derived from wallet material and the device secret.
+Platform secure storage also holds device and other credential material.
 
 ## Vault write path
 

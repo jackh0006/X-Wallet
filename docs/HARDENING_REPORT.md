@@ -1,5 +1,11 @@
 # Hardening report — X Wallet 1.5.3
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
 Date: 2026-11-10
 Scope: the 1.5.1 source at `v1.5.1`, hardened into 1.5.3.
 This is an internal self-review, **not** an independent audit.
@@ -57,7 +63,8 @@ This is an internal self-review, **not** an independent audit.
 
 - Independent audit, independent rebuild, physical cold-device test, real
   screen-reader session, Android device run.
-- Cold-path spending policy and nonce binding in `SendIntent.verify`.
+- The cold-signing UI checks spending policy. The underlying signing service
+  relies on caller-supplied authorization and does not enforce it independently.
 - Strict release gate and release-signed Android CI.
 - Coverage-guided fuzzing and a soak test.
 

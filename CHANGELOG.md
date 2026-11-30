@@ -3,7 +3,25 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
-## 1.6.1 — unreleased
+## 1.6.1 — self-audited, testnet-only pre-release
+
+Use newly created test keys and testnet assets only. Do not import keys
+protecting real funds or send real assets. The application can select mainnet,
+so users must select a testnet explicitly. The candidate is internally
+self-audited and has not received an independent professional security audit.
+
+### Known limitations
+
+Physical-device, screen-reader and two-device signing trials remain open.
+Reproducibility has been checked at a fixed path on one machine, and candidate
+release artifacts and independent rebuilds remain outstanding. Parser and
+mutation coverage is incomplete. The cold signing UI checks the spending policy,
+while the underlying signing service relies on caller-supplied authorization. Named proxies can require bootstrap DNS, user-selected DoH is unsupported,
+and prior plaintext may persist in backups, snapshots or old storage blocks.
+See the [privacy model](docs/PRIVACY_MODEL.md) and
+[self-audit report](docs/SELF_AUDIT_REPORT.md).
+
+### Changes
 
 - Encrypt device metadata with an independent password and migrate settings, pairing and pending records after verifying the encrypted copy (1326e1e).
 - Refuse SOCKS5 hostname-form proxy replies before resolving the supplied name (1d38f85). DNS over HTTPS remains unsupported.

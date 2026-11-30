@@ -1,5 +1,11 @@
 # Baseline test report — 1.5.5 tree
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
 Date: 2026-11-12
 Repository: X-Wallet checkout in the session workspace
 Baseline commit: `ead3237` (`stable`, `1.5.5+17`)

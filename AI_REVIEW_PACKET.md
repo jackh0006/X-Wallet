@@ -111,8 +111,8 @@ python3 scripts/release-gate.py
 - No physical Android device run of the 1.5.3 APK.
 - No physical two-device cold-signing test.
 - No real screen-reader session.
-- Cold-path spending-policy enforcement and nonce binding in
-  `SendIntent.verify` remain open.
+- The cold-signing UI checks spending policy, while the signing service relies
+  on caller-supplied authorization and does not enforce that policy itself.
 - Coverage-guided fuzzing and a long soak test are absent.
 
 The internal score is **70/100**, not 91, and no category gets audit credit.
@@ -122,10 +122,8 @@ The release gate is **PARTIALLY VERIFIED**.
 
 Do not score the project as if it were audited. The current honest position:
 
-- Small testnet/small-mainnet use: reasonable after the fixes above.
-- Large amounts: **not approved** until the independent audit, independent
-  rebuild, physical cold-device test, Android device run and screen-reader
-  session are complete.
+- Candidate use: testnet assets and newly created test keys only.
+- Real funds: do not use them with this pre-release.
 
 If a review is based only on the threat model or a cached GitHub page, it is
 not reviewing 1.5.3. Use the raw links and the claim register.

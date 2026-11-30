@@ -1,5 +1,11 @@
 # Implementation Log
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
 ## 2026-11-28 — unreleased cold-chain correction (in progress)
 
 Base commit: `338797b`. Cold signing review and broadcast records used BSC
@@ -270,7 +276,7 @@ entries and mark superseded claims.
 - **Artifacts:** `.deb` `b55d1f03…688ef`; arm64 APK `35fd8243…1156`;
   universal APK `cd55737c…0628`; source archive `cd09963a…71c9`; SBOM
   `b561c668…533d`; signed `SHA256SUMS` `95ab87e6…db83`.
-- **Status:** `LIMITED REAL-WORLD USE` for small amounts. Independent audit,
+- **Historical status:** the earlier assessment allowed small amounts. The current candidate is testnet-only. Independent audit,
   independent rebuild, live Ethereum node run, physical Android, two-device
   cold signing, screen-reader session, hardware wallet and multisig remain
   **NOT PERFORMED / NOT IMPLEMENTED**.

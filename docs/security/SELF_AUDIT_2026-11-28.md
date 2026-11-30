@@ -14,7 +14,8 @@ large-value funds. A completed test does not prove the absence of defects.
   signed record because a node response cannot prove the bytes were not sent.
   Tests cover ordering, save failures, revoked authorization and uncertain
   replies at the lifecycle boundary; direct replacement UI and crash/power
-  loss behavior still need verification. Pending records remain in preferences.
+  loss behavior still need verification. At this historical audit point, pending
+  records remained in preferences. See the current metadata migration in 1326e1e.
 - **Test evidence correction.** Three earlier activity-log tests did not
   exercise the stated behavior, including an empty round-trip test. They were
   replaced with tests using an unlocked test wallet and real temporary files.
@@ -79,7 +80,7 @@ large-value funds. A completed test does not prove the absence of defects.
   reveal relationships and transaction activity to someone with file access.
   Migrating them safely requires a design for watch-only/locked access and
   replay state; it has not been implemented here. Pending transactions are
-  also stored in shared preferences (`pending_txs`).
+  were also stored in shared preferences (`pending_txs`) at the time of this audit. The current candidate migrates them to encrypted vaults.
 - **History retention gap.** Receipts are no longer silently evicted after
   200 entries. A write that exceeds the 5 MiB encoded-file limit is refused
   before replacing the archive; the pending record is retained. Old receipts
