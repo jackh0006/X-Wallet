@@ -2,6 +2,20 @@
 
 For the unreleased update, see the [internal audit and verification scope](SELF_AUDIT_REPORT.md) and [privacy model](PRIVACY_MODEL.md).
 
+## Device metadata migration
+
+On the Linux development host, `dart format --output=none --set-exit-if-changed` reported six unchanged source/test files and `flutter analyze --no-pub` reported no issues. The following focused run passed 49 tests. The two erase tests also passed when rerun after restricting legacy-directory cleanup to the production application-support directory.
+
+```sh
+umask 077
+flutter test --no-pub test/multi_vault_test.dart test/metadata_vault_test.dart \
+  test/privacy_startup_test.dart test/cold_wallet_service_test.dart \
+  test/vault_management_test.dart test/backup_restore_e2e_test.dart \
+  test/legacy_migration_test.dart test/erase_all_appstate_test.dart test/erase_flow_test.dart
+```
+
+The metadata test uses the production cipher and mocked legacy preferences. The wallet handoff test uses the existing wallet cipher fixture to inspect ownership. These runs do not measure physical erasure or exercise Android device storage.
+
 > **1.6.0 update:** the current release evidence is `release/evidence.json`
 > and `docs/releases/1.6.0.md`. Counts: 73 test files / 415 declarations.
 > Older figures below are historical and must not be read as evidence for the

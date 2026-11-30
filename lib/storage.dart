@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 
 import 'models.dart';
+import 'metadata_vault.dart';
 import 'posix_fs.dart';
 import 'chains.dart';
 import 'rpc_service.dart';
@@ -23,6 +24,7 @@ final vaultOperationLock = Lock();
 /// `flock(2)` itself is cooperative and process-scoped; this local lock also
 /// prevents two in-VM operations from opening distinct lock descriptors.
 final _processStorageLock = Lock();
+final _metadataStorageLock = Lock();
 const _processStorageLockName = '.bnb-wallet-storage.lock';
 
 /// Runs a vault/log mutation while holding the shared Linux advisory lock.
@@ -34,20 +36,29 @@ const _processStorageLockName = '.bnb-wallet-storage.lock';
 /// and process termination. This is advisory only: a same-UID program that
 /// ignores `flock` (or can replace the pathname after verification) is outside
 /// its security claim.
-Future<T> withProcessStorageLock<T>(Future<T> Function() operation) async {
-  if (!Platform.isLinux) return operation();
+Future<T> withProcessStorageLock<T>(
+  Future<T> Function() operation, {
+  bool metadata = false,
+}) async {
+  final mutex = metadata ? _metadataStorageLock : _processStorageLock;
+  if (!Platform.isLinux) {
+    return metadata ? mutex.synchronized(operation) : operation();
+  }
   if (!PosixFs.available) {
     throw StateError(
       'Linux advisory storage lock unavailable; refusing concurrent mutation: '
       '${PosixFs.loadError}',
     );
   }
-  return _processStorageLock.synchronized(() async {
+  return mutex.synchronized(() async {
     final directory = await AppStorage.getDataDirectory();
     final dirfd = PosixFs.openDirNoFollow(directory.path);
     var lockfd = -1;
     try {
-      lockfd = PosixFs.openLockFileAt(dirfd, _processStorageLockName);
+      lockfd = PosixFs.openLockFileAt(
+        dirfd,
+        metadata ? ".bnb-wallet-metadata.lock" : _processStorageLockName,
+      );
       if (!PosixFs.tryExclusiveLock(lockfd)) {
         throw StateError(
           'Another X Wallet process is modifying protected storage; retry '
@@ -1145,6 +1156,8 @@ class AppStorage {
   @visibleForTesting
   static void resetPreferencesForTest() {
     _prefs = null;
+    _metadata = null;
+    _metadataRequired = false;
   }
 
   @visibleForTesting
@@ -1163,6 +1176,7 @@ class AppStorage {
     const vaultName = 'bnb-wallet-vault.bnb';
     const deviceName = 'device_secret_v2.drawer';
     final current = Directory(currentPath);
+    if (await File('$currentPath/x-wallet-metadata.bin').exists()) return false;
     final currentVault = File('$currentPath/$vaultName');
     final currentDevice = File('$currentPath/$deviceName');
 
@@ -1236,12 +1250,51 @@ class AppStorage {
     await temporary.rename(destination.path);
   }
 
-  static SharedPreferences get prefs {
-    final value = _prefs;
-    if (value == null) {
-      throw StateError('AppStorage.init() must be called before use.');
+  static MetadataPreferences? _metadata;
+  static bool _metadataRequired = false;
+  static final _bootstrapZone = Object();
+  static void requireMetadataUnlock() {
+    _metadataRequired = true;
+    _metadata = null;
+  }
+
+  static bool get metadataLocked => _metadataRequired && _metadata == null;
+  static bool get metadataUnlocked => _metadata != null;
+  static Future<File> metadataFile() async =>
+      File('${(await getDataDirectory()).path}/x-wallet-metadata.bin');
+
+  static Future<void> unlockMetadata(
+    String password, {
+    required bool create,
+  }) async {
+    await _migrateLegacyAppDirectory();
+    final legacy = _prefs = await SharedPreferences.getInstance();
+    final vault = MetadataVault(await metadataFile());
+    requireMetadataUnlock();
+    final device = await runZoned(
+      getOrGenerateDeviceSecret,
+      zoneValues: {_bootstrapZone: true},
+    );
+    final values = await vault.unlockAndMigrate(
+      password: password,
+      device: device,
+      legacy: legacy,
+      create: create,
+    );
+    _metadata = MetadataPreferences(vault, password, device, values);
+  }
+
+  // During device-key bootstrap the legacy registry locates existing vaults.
+  // The application opens the encrypted metadata before initializing services.
+  static WalletPreferences get prefs {
+    final metadata = _metadata;
+    if (metadata != null) return metadata;
+    if (_metadataRequired && Zone.current[_bootstrapZone] != true) {
+      throw StateError('Device metadata is locked.');
     }
-    return value;
+    final value = _prefs;
+    if (value == null) throw StateError('Storage is unavailable.');
+    return BootstrapPreferences(value);
   }
 
   // ---- public configuration ----
@@ -2064,11 +2117,19 @@ class AppStorage {
     }
     // Pre-1.2 releases used different application IDs. Their vault and
     // plaintext device secret must not survive "erase all data".
-    for (final legacy in _legacyDataDirectories()) {
-      if (await legacy.exists()) dirs.add(legacy.path);
+    final home = Platform.environment['HOME'];
+    final dataHome =
+        Platform.environment['XDG_DATA_HOME'] ?? '$home/.local/share';
+    if (home != null &&
+        dirs.contains('$dataHome/com.jackh0006.xwallet') &&
+        (await getApplicationSupportDirectory()).path ==
+            '$dataHome/com.jackh0006.xwallet') {
+      for (final legacy in _legacyDataDirectories()) {
+        if (await legacy.exists()) dirs.add(legacy.path);
+      }
     }
 
-    final paths = <String>[];
+    final paths = <String>[(await metadataFile()).path];
     for (final vault in vaults) {
       paths
         ..add(vault.path)
@@ -2098,6 +2159,7 @@ class AppStorage {
         final prefixes = <String>[
           for (final vault in vaults)
             if (vault.parent.path == dir) '.${_basenameOf(vault.path)}-',
+          '.x-wallet-metadata.bin-',
           '.bnb-wallet-receipts.bin-',
           '.bnb-wallet-log.bin-',
           '.bnb-wallet-vault.bnb-',
@@ -2116,6 +2178,7 @@ class AppStorage {
       }
     }
 
+    _metadata = null;
     try {
       await prefs.remove(_vaultRegistryKey);
       await prefs.remove(_vaultActiveKey);
@@ -2131,7 +2194,7 @@ class AppStorage {
     // Preferences: clear every key the plugin holds, then remove the backing
     // file itself — "erase everything" must leave no readable state behind.
     try {
-      await prefs.clear();
+      await _prefs?.clear();
     } catch (_) {}
     try {
       final prefsFile = File(
@@ -2176,7 +2239,9 @@ class AppStorage {
       'lite_mode',
     ]) {
       try {
-        if (prefs.containsKey(key)) leftovers.add('preference "$key"');
+        if (_prefs?.containsKey(key) == true) {
+          leftovers.add('preference "$key"');
+        }
       } catch (_) {}
     }
     _proxyPasswordCache = null;
@@ -2283,7 +2348,7 @@ class AppStorage {
     // empty, malformed or unreadable keyring must FAIL CLOSED. Minting a new
     // secret here would silently orphan the existing vault and show the user
     // "wrong password" forever.
-    if (await vaultExists()) {
+    if (await vaultExists() || await (await metadataFile()).exists()) {
       try {
         final retry = await _secure
             .read(key: _deviceKey)
@@ -2341,7 +2406,7 @@ class AppStorage {
 
     // No drawer yet. If an older vault exists, its device key may still
     // live in the platform keyring — migrate it ONCE, then never come back.
-    if (await vaultExists()) {
+    if (await vaultExists() || await (await metadataFile()).exists()) {
       String? migrated;
       try {
         migrated = await _secure.read(key: _deviceKey).timeout(_keyringTimeout);

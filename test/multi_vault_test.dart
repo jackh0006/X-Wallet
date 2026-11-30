@@ -71,6 +71,43 @@ void main() {
     );
   }
 
+  test('verified migration retains unknown owners and isolates wallet pending rows', () async {
+    await addVault('Main', 'wallet-test', _keyA);
+    final owner = appState.vaults.single;
+    final legacy = await SharedPreferences.getInstance();
+    await legacy.setString(
+      'pending_txs',
+      jsonEncode([
+        {'hash': 'owned', 'vaultId': owner.id, 'rawHex': 'owned-test-bytes'},
+        {'hash': 'unknown', 'rawHex': 'unknown-test-bytes'},
+      ]),
+    );
+    await legacy.setString('watch_address', 'test-only-watch-address');
+    AppStorage.requireMetadataUnlock();
+    expect(() => AppStorage.walletModeIndex, throwsStateError);
+    await AppStorage.unlockMetadata('metadata-test', create: true);
+    expect(legacy.getKeys(), isEmpty);
+    await appState.switchVault(owner.id, 'wallet-test');
+    expect(
+      appState.pendingTxs.map((t) => t.hash),
+      containsAll(['owned', 'unknown']),
+    );
+    final staged = jsonDecode(AppStorage.getPendingTxsJson()!) as List;
+    expect(staged.single['hash'], 'unknown');
+    final payload = await AppState.vaultDecryptOverride!(
+      'wallet-test',
+      (await AppStorage.readVaultAt(owner.file))!,
+      await AppStorage.getOrGenerateDeviceSecret(),
+    );
+    final first = (jsonDecode(payload) as List).first;
+    expect(first['pendingTransactions'].single['rawHex'], 'owned-test-bytes');
+    appState.lockVaultSession();
+    expect(appState.pendingTxs.map((t) => t.hash), ['unknown']);
+    await appState.unlockVaultAccounts('wallet-test');
+    expect(appState.pendingTxs.map((t) => t.hash), contains('owned'));
+    expect(legacy.getKeys(), isEmpty);
+  });
+
   test('creates three independent vaults and refuses a fourth', () async {
     await addVault('Main', 'a', _keyA);
     await addVault('Trading', 'b', _keyB);

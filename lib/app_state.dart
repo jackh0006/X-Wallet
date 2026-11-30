@@ -366,6 +366,7 @@ class AppState extends ChangeNotifier {
 
   void lockVaultSession() {
     _vaultSessionPassword = null;
+    _forgetOwnedPending();
     _vaultAccountsCache = null;
     notifyListeners();
   }
@@ -428,12 +429,7 @@ class AppState extends ChangeNotifier {
     _pending = _decodePending(AppStorage.getPendingTxsJson());
     _vaults = AppStorage.getVaultEntries();
     _activeVaultId = AppStorage.activeVaultEntry?.id;
-    if (_activeVaultId != null) {
-      _pending = [
-        for (final tx in _pending)
-          if (tx.vaultId == null) tx.copyWith(vaultId: _activeVaultId) else tx,
-      ];
-    }
+    // Legacy rows without an owner remain in the device metadata vault.
     _vaultExists = await AppStorage.vaultExists();
     _usePin = await AppSecurity.hasPin();
     _appLocked = _usePin;
@@ -539,6 +535,7 @@ class AppState extends ChangeNotifier {
     _watchAddress = null;
     _unlocked = false;
     _vaultSessionPassword = null;
+    _forgetOwnedPending();
     _vaultAccountsCache = null;
     _vaultKnownAddresses = {};
     notifyListeners();
@@ -554,6 +551,9 @@ class AppState extends ChangeNotifier {
     _watchAddress = null;
     _unlocked = false;
     _vaultSessionPassword = null;
+    _loadedPendingVault = null;
+    _loadedPendingJson = '[]';
+    _pending = [];
     _vaultAccountsCache = null;
     _vaultKnownAddresses = {};
     notifyListeners();
@@ -1162,6 +1162,14 @@ class AppState extends ChangeNotifier {
   Future<List<VaultAccount>> unlockVaultAccounts(String password) async {
     final accounts = await loadVaultAccounts(password);
     _vaultSessionPassword = password;
+    if (AppStorage.metadataUnlocked && _activeVaultId != null) {
+      try {
+        await _pendingLock.synchronized(() => _loadOwnedPending(password));
+      } catch (_) {
+        lockVaultSession();
+        rethrow;
+      }
+    }
     _vaultAccountsCache = accounts;
     _vaultKnownAddresses = {
       for (final account in accounts) account.address.toLowerCase(),
@@ -1239,6 +1247,11 @@ class AppState extends ChangeNotifier {
         );
       }
       final address = key.address.eip55With0x;
+      final oldPending = [
+        for (final account in list)
+          if ('${account['address']}'.toLowerCase() == address.toLowerCase())
+            ...((account['pendingTransactions'] as List?) ?? const []),
+      ];
       list.removeWhere(
         (item) => '${item['address']}'.toLowerCase() == address.toLowerCase(),
       );
@@ -1248,6 +1261,7 @@ class AppState extends ChangeNotifier {
         'privateKeyHex': WalletCore.normalizePrivateKeyHex(
           bytesToHex(key.privateKey, include0x: true),
         ),
+        if (oldPending.isNotEmpty) 'pendingTransactions': oldPending,
         'mnemonic': ?mnemonic,
         'savedAt': DateTime.now().toIso8601String(),
       });
@@ -1289,12 +1303,27 @@ class AppState extends ChangeNotifier {
       _vaultKnownAddresses = {..._vaultKnownAddresses, address.toLowerCase()};
       notifyListeners();
     });
+    if (AppStorage.metadataUnlocked) {
+      await refreshVaults();
+      if (_activeVaultId != null && _vaultSessionPassword == password) {
+        await _pendingLock.synchronized(() => _loadOwnedPending(password));
+      }
+    }
   }
 
   Future<void> deleteVaultAccount(String password, String address) async {
     await withVaultOperationLock(() async {
       final existing = await _readVaultJson(password);
       if (existing == null) return;
+      if (existing.any(
+        (record) =>
+            '${record['address']}'.toLowerCase() == address.toLowerCase() &&
+            ((record['pendingTransactions'] as List?)?.isNotEmpty ?? false),
+      )) {
+        throw StateError(
+          'Resolve pending transactions before removing this account.',
+        );
+      }
       final list = List<Map<String, dynamic>>.from(existing)
         ..removeWhere(
           (item) => '${item['address']}'.toLowerCase() == address.toLowerCase(),
@@ -1507,22 +1536,57 @@ class AppState extends ChangeNotifier {
 
   static List<PendingTx> _decodePending(String? json) {
     if (json == null || json.isEmpty) return [];
-    try {
-      final rows = jsonDecode(json) as List;
-      return [
-        for (final row in rows)
-          if (row is Map<String, dynamic>) PendingTx.fromJson(row),
-      ];
-    } catch (_) {
-      return [];
+    final rows = jsonDecode(json) as List;
+    return [
+      for (final row in rows) PendingTx.fromJson(row as Map<String, dynamic>),
+    ];
+  }
+
+  final _pendingLock = Lock();
+
+  void _forgetOwnedPending() {
+    _loadedPendingVault = null;
+    _loadedPendingJson = '[]';
+    if (AppStorage.metadataUnlocked) {
+      _pending = _decodePending(AppStorage.getPendingTxsJson());
     }
   }
 
-  Future<void> addPendingTx(PendingTx tx) async {
-    final row = tx.vaultId == null ? tx.copyWith(vaultId: _activeVaultId) : tx;
-    _pending = [row, ..._pending.where((t) => t.hash != row.hash)];
-    await _persistPending();
-  }
+  Future<void> _editPending(List<PendingTx> Function() change) =>
+      _pendingLock.synchronized(() async {
+        final before = _pending;
+        final after = change();
+        if (identical(before, after)) return;
+        _pending = after;
+        try {
+          await _persistPending();
+        } catch (_) {
+          if (AppStorage.metadataUnlocked) {
+            // Reconcile from both authenticated stores on the next unlock.
+            // A verified wallet write may already have committed.
+            lockVaultSession();
+          } else if (identical(_pending, after)) {
+            _pending = before;
+          }
+          rethrow;
+        }
+      });
+
+  Future<void> addPendingTx(PendingTx tx) => _editPending(() {
+    final row =
+        tx.vaultId == null &&
+            !watchOnly &&
+            (!AppStorage.metadataUnlocked || isSavedInVault(tx.from))
+        ? tx.copyWith(vaultId: _activeVaultId)
+        : tx;
+    if (row.vaultId != null && row.vaultId != _activeVaultId) {
+      throw StateError('Unlock the owning wallet first.');
+    }
+    return [
+      row,
+      ..._pending.where((t) => t.hash != row.hash || t.vaultId != row.vaultId),
+    ];
+  });
 
   /// True when a previous signed/broadcast transaction for [from] never got a
   /// definitive answer. New sends are blocked until it is checked, because
@@ -1538,7 +1602,7 @@ class AppState extends ChangeNotifier {
   /// Returns true when the transaction is confirmed (the row is removed).
   Future<bool> checkPendingTx(String hash) async {
     PendingTx? row;
-    for (final tx in _pending) {
+    for (final tx in pendingTxs) {
       if (tx.hash == hash) {
         row = tx;
         break;
@@ -1560,28 +1624,148 @@ class AppState extends ChangeNotifier {
   Future<void> updatePendingTx(
     String hash,
     PendingTx Function(PendingTx) change,
-  ) async {
-    if (!_pending.any((t) => t.hash == hash)) return;
-    _pending = [
+  ) => _editPending(() {
+    if (!pendingTxs.any((t) => t.hash == hash)) return _pending;
+    return [
       for (final t in _pending)
-        if (t.hash == hash) change(t) else t,
+        if (t.hash == hash &&
+            (t.vaultId == null || t.vaultId == _activeVaultId))
+          change(t)
+        else
+          t,
     ];
-    await _persistPending();
-  }
+  });
 
-  Future<void> removePendingTx(String hash) async {
-    final before = _pending.length;
-    _pending = [
+  Future<void> removePendingTx(String hash) => _editPending(() {
+    if (!pendingTxs.any((t) => t.hash == hash)) return _pending;
+    return [
       for (final t in _pending)
-        if (t.hash != hash) t,
+        if (t.hash != hash ||
+            (t.vaultId != null && t.vaultId != _activeVaultId))
+          t,
     ];
-    if (_pending.length != before) await _persistPending();
+  });
+
+  String? _loadedPendingVault;
+  String _loadedPendingJson = '[]';
+
+  Future<void> _loadOwnedPending(String password) async {
+    final id = _activeVaultId!;
+    final records = await _readVaultJson(password);
+    if (records == null) {
+      throw StateError('Wallet vault unavailable.');
+    }
+    final staged = _decodePending(AppStorage.getPendingTxsJson());
+    final owned = <String, PendingTx>{};
+    final originalRows = [
+      for (final account in records)
+        ...((account['pendingTransactions'] as List?) ?? const []),
+    ];
+    for (final item in originalRows) {
+      // The authenticated wallet envelope supplies ownership. Local registry
+      // IDs may differ when a portable wallet backup is restored.
+      final tx = PendingTx.fromJson(item as Map<String, dynamic>)
+          .copyWith(vaultId: id);
+      if (tx.hash.isEmpty || owned.containsKey(tx.hash)) {
+        throw StateError('Invalid pending transaction collection.');
+      }
+      owned[tx.hash] = tx;
+    }
+    final originalOwned = jsonEncode(originalRows);
+    for (final tx in staged.where((tx) => tx.vaultId == id)) {
+      final existing = owned[tx.hash];
+      if (existing != null &&
+          jsonEncode(existing.toJson()) != jsonEncode(tx.toJson())) {
+        throw StateError('Conflicting pending transaction. Migration stopped.');
+      }
+      owned[tx.hash] = tx;
+    }
+    if (_activeVaultId != id || _vaultSessionPassword != password) {
+      throw StateError('Wallet changed.');
+    }
+    _loadedPendingVault = id;
+    _loadedPendingJson = originalOwned;
+    _pending = [...staged.where((tx) => tx.vaultId != id), ...owned.values];
+    if (staged.any((tx) => tx.vaultId == id)) await _persistPending();
   }
 
   Future<void> _persistPending() async {
-    await AppStorage.setPendingTxsJson(
-      jsonEncode([for (final t in _pending) t.toJson()]),
-    );
+    final id = _activeVaultId;
+    final password = _vaultSessionPassword;
+    final snapshot = List<PendingTx>.of(_pending);
+    if (AppStorage.metadataUnlocked && id != null && password != null) {
+      await withVaultOperationLock(() async {
+        if (_activeVaultId != id || _vaultSessionPassword != password) {
+          throw StateError('Wallet changed.');
+        }
+        final records = await _readVaultJson(password);
+        if (records == null || records.isEmpty) {
+          throw StateError('Wallet vault unavailable.');
+        }
+        final previousOwned = [
+          for (final account in records)
+            ...((account['pendingTransactions'] as List?) ?? const []),
+        ];
+        if ((_loadedPendingVault != id && previousOwned.isNotEmpty) ||
+            (_loadedPendingVault == id &&
+                jsonEncode(previousOwned) != _loadedPendingJson)) {
+          throw StateError(
+            'Pending transactions changed. Unlock the wallet again.',
+          );
+        }
+        final owned = snapshot.where((tx) => tx.vaultId == id).toList();
+        for (final account in records) {
+          account.remove('pendingTransactions');
+        }
+        // Store the vault-level collection once in the existing account-list payload.
+        records.first['pendingTransactions'] = [
+          for (final tx in owned) tx.toJson()..remove('vaultId'),
+        ];
+        final device = await AppStorage.getOrGenerateDeviceSecret();
+        final clear = jsonEncode(records);
+        final blob = await _runVaultEncrypt(password, clear, device);
+        if (blob.length > 5 * 1024 * 1024) {
+          throw StateError('Wallet vault exceeds size limit.');
+        }
+        if (_activeVaultId != id || _vaultSessionPassword != password) {
+          throw StateError('Wallet changed.');
+        }
+        final entry = _vaultEntry(id);
+        if (entry == null || AppStorage.activeVaultEntry?.id != id) {
+          throw StateError('Wallet changed.');
+        }
+        final file = File(entry.file);
+        (await atomicWrite(file, blob)).getOrThrow();
+        final persisted = await AppStorage.readVaultAt(entry.file);
+        if (persisted == null ||
+            await _runVaultDecrypt(password, persisted, device) != clear) {
+          throw StateError('Pending transaction verification failed.');
+        }
+        if (_activeVaultId != id || _vaultSessionPassword != password) {
+          throw StateError('Wallet changed.');
+        }
+        _loadedPendingVault = id;
+        _loadedPendingJson = jsonEncode(records.first['pendingTransactions']);
+        final remaining = jsonEncode([
+          for (final tx in snapshot)
+            if (tx.vaultId != id) tx.toJson(),
+        ]);
+        if (remaining != (AppStorage.getPendingTxsJson() ?? '[]')) {
+          await AppStorage.setPendingTxsJson(remaining);
+        }
+      });
+    } else {
+      if (AppStorage.metadataUnlocked &&
+          id != null &&
+          snapshot.any((tx) => tx.vaultId == id)) {
+        throw StateError(
+          'Unlock the owning wallet to change pending transactions.',
+        );
+      }
+      await AppStorage.setPendingTxsJson(
+        jsonEncode([for (final t in snapshot) t.toJson()]),
+      );
+    }
     notifyListeners();
   }
 
@@ -2342,6 +2526,14 @@ class AppState extends ChangeNotifier {
     _activeVaultId = id;
     _vaultExists = true;
     _vaultSessionPassword = password;
+    if (AppStorage.metadataUnlocked) {
+      try {
+        await _pendingLock.synchronized(() => _loadOwnedPending(password));
+      } catch (_) {
+        lockVaultSession();
+        rethrow;
+      }
+    }
     _vaultAccountsCache = accounts;
     _vaultKnownAddresses = {
       for (final account in accounts) account.address.toLowerCase(),
@@ -2457,7 +2649,12 @@ class AppState extends ChangeNotifier {
       rpc.setExplorerKey('ethereum', null);
       rpc.setCustomTokens(_customTokens);
       rpc.clearStory();
-      await rpc.privacyChanged();
+      if (AppStorage.metadataLocked) {
+        NetworkGate.enterCold();
+        rpc.setOffline(true);
+      } else {
+        await rpc.privacyChanged();
+      }
       rpc.note(
         'Everything stored on this device was erased. The wallet starts clean.',
         kind: RpcStoryKind.info,
