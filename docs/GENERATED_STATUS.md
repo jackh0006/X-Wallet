@@ -60,6 +60,7 @@ A declaration count is not a pass count. Pass/fail evidence comes only from a co
 |  | f5aa484123fc5dfb4b050bbbe12be378cbe56495a2733d3cd9ff64201f4da2a9 | no | NO |
 |  | f74474477380abe71b6a6a8c43f96c4262d2a34b076fb800d3b76d73db97c92e | yes | yes |
 |  | a763f3020eaeac366f4e5ff3cfe85f9dffdd256e3403204b3480fbdf195e15c2 | yes | yes |
+|  | 5d3bdebc155395815150ea538665783f015ae87a4a5170613ad596f70c53a977 | no | NO |
 
 ## Android signing incident
 

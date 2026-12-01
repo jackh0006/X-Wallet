@@ -1,5 +1,5 @@
 {
-  "artifactPathRecord": "x-wallet-1.6.2-amd64.deb; x-wallet-1.6.2-android-arm64.apk; x-wallet-1.6.2-android-universal.apk; SBOM.json; SHA256SUMS.asc",
+  "artifactPathRecord": "x-wallet-1.6.2-amd64.deb; x-wallet-1.6.2-android-arm64.apk; x-wallet-1.6.2-android-universal.apk; x-wallet-1.6.2-source.tar.gz; SBOM.json; SHA256SUMS.asc",
   "artifactProvenance": "The .deb was built by scripts/build-deb.sh from 6414b90 with --dart-define=XWALLET_TESTNET_ONLY=true. It is UNSIGNED: the owner performs the signing ceremony in their own terminal and the AI never receives the key or its password.",
   "artifactSha256": "650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710",
   "artifactSigned": true,
@@ -32,6 +32,13 @@
       "sha256": "a763f3020eaeac366f4e5ff3cfe85f9dffdd256e3403204b3480fbdf195e15c2",
       "signatureVerified": true,
       "signed": true
+    },
+    {
+      "kind": "source",
+      "name": "x-wallet-1.6.2-source.tar.gz",
+      "sha256": "5d3bdebc155395815150ea538665783f015ae87a4a5170613ad596f70c53a977",
+      "signatureVerified": false,
+      "signed": false
     }
   ],
   "checks": [
@@ -446,11 +453,12 @@
   "schemaVersion": 1,
   "signature": {
     "algorithm": "EdDSA",
-    "covers": "SHA256SUMS with the .deb, both APKs and SBOM.json",
+    "covers": "SHA256SUMS with the .deb, both APKs, the source archive and SBOM.json",
+    "detachedPerArtifact": true,
     "file": "SHA256SUMS.asc",
     "fingerprint": "CC819EF5E109A1518E840379D8C0CEC84BCCE06B",
     "keyId": "D8C0CEC84BCCE06B",
-    "sha256Signature": "06bb4f29b0e5edc50425305f6e58d1ba3b9d1cb0a994e6a16134e1f766434d3f",
+    "sha256Signature": "de02b9cd8a19b81882277936c63f340c6c874d0f96632304082baca8cd21309d",
     "verifiedBy": "scripts/verify-release-signature.sh on the Linux development host"
   },
   "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
