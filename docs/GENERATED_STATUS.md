@@ -43,16 +43,17 @@ A declaration count is not a pass count. Pass/fail evidence comes only from a co
 | test-inventory | 0 | 0.233 | yes | 7e1285c45d9a0a33 |
 | release-evidence | 0 | 0.058 | yes | 3994d518c6a20854 |
 | license-inventory | 0 | 0.604 | yes | ab9b22cbedaa80d3 |
-| deb-build | 0 | 32.669 | yes | ac8474851dbe99bb |
+| deb-build | 0 | 35.275 | yes | 4f36eace08ced79d |
 | reproducibility | 0 | 257.63 | yes | bd6acee4a659d17b |
 | mutation-targeted | 0 | 93.522 | yes | 568e2fbae231f519 |
 | anvil-integration | 0 | 38.904 | yes | 1d7130e5c760ea3d |
+| install-smoke | 0 | 330.422 | yes | a8f39b60e9019af5 |
 
 ## Artifacts
 
 | Artifact | SHA-256 | Signed | Signature verified |
 |---|---|---|---|
-|  | c8a4866dd516452d997299e8bd3c8dc2c37a0ebb75c1fc379e63f8c3d2171d8e | no | NO |
+|  | 650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710 | no | NO |
 |  | f5aa484123fc5dfb4b050bbbe12be378cbe56495a2733d3cd9ff64201f4da2a9 | no | NO |
 
 ## Android signing incident
@@ -106,8 +107,7 @@ Measured on: architecture=x86_64, cpuCount=2, dart=3.13.5, flutter=3.47.6 stable
 ## Open gate problems
 
 - No independent professional audit.
-- Install/launch/upgrade evidence for this package is NOT AVAILABLE for this commit.
-- Candidate package is unsigned.
+- Candidate package is unsigned until the owner's ceremony.
 - No physical Android device, screen-reader session or two-device signing trial.
 - Token-unit and cumulative spending limits are not enforced.
 - Findings F1 (vault key hierarchy) and F4 (network isolation) remain open.

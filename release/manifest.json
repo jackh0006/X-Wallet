@@ -7,8 +7,8 @@
   },
   "evidenceBundle": {
     "path": "release/evidence.json",
-    "sha256": "84813fbbf7c625f6307388ba424e9fb2c90b80c0d94d7a5310ca46dd62ab7403",
-    "sourceCommit": "6414b909ccd051de3884c1eee1a53dec10a0f17b"
+    "sha256": "70eb7f6d0b70f8253e34a0592c39513a40a9b804584fbd7314ed1209be6e3b42",
+    "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d"
   },
   "generatedFrom": "working-tree source facts; the exact commit is bound by release/evidence.json",
   "knownLimitations": "docs/KNOWN_LIMITATIONS.md",

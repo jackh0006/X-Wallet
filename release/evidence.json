@@ -1,14 +1,14 @@
 {
   "artifactPathRecord": "x-wallet-1.6.2-amd64.deb (unsigned candidate), SBOM; no Android artifacts",
   "artifactProvenance": "The .deb was built by scripts/build-deb.sh from 6414b90 with --dart-define=XWALLET_TESTNET_ONLY=true. It is UNSIGNED: the owner performs the signing ceremony in their own terminal and the AI never receives the key or its password.",
-  "artifactSha256": "c8a4866dd516452d997299e8bd3c8dc2c37a0ebb75c1fc379e63f8c3d2171d8e",
+  "artifactSha256": "650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710",
   "artifactSigned": false,
-  "artifactSourceCommit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
+  "artifactSourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
   "artifacts": [
     {
       "kind": "linux",
       "name": "x-wallet-1.6.2-amd64.deb",
-      "sha256": "c8a4866dd516452d997299e8bd3c8dc2c37a0ebb75c1fc379e63f8c3d2171d8e",
+      "sha256": "650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710",
       "signatureVerified": false,
       "signed": false
     },
@@ -229,14 +229,14 @@
       }
     },
     {
-      "command": "env BNB_OUTDIR=/tmp/opencode/dist bash scripts/build-deb.sh",
-      "commit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
-      "durationSeconds": 32.669,
+      "command": "bash scripts/build-deb.sh",
+      "commit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
+      "durationSeconds": 35.275,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:41:30.563495Z",
+      "finishedAt": "2026-12-01T03:17:34.781342Z",
       "id": "deb-build",
       "log": "/tmp/opencode/evidence-1.6.2/deb-build.log",
-      "logSha256": "ac8474851dbe99bb7b9f19245d1f41e35db1516fab7bb0b08072489d5cefaf9a",
+      "logSha256": "4f36eace08ced79da13f643afc51a822b7cbcb54f58047068732d1a62019643f",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -245,7 +245,7 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:40:57.894246Z",
+      "startedAt": "2026-12-01T03:16:59.506269Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
@@ -319,38 +319,57 @@
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
+    },
+    {
+      "command": "bash scripts/package-smoke-proot.sh --deb /tmp/opencode/dist/x-wallet-1.6.2-amd64.deb --seconds 20",
+      "commit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
+      "durationSeconds": 330.422,
+      "exitCode": 0,
+      "finishedAt": "2026-12-01T03:23:20.279985Z",
+      "id": "install-smoke",
+      "log": "/tmp/opencode/evidence-1.6.2/install-smoke.log",
+      "logSha256": "a8f39b60e9019af53169c92fe02acb668e58ae396bcc933a0c203f753749c92d",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-01T03:17:49.857827Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
     }
   ],
-  "checksCommit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
+  "checksCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
   "notes": [
     "1.6.2 makes the testnet-only policy enforceable and moves the spending policy, session and signer-identity checks into the signing services.",
     "The full suite executed 78 files with 0 failures, 0 skips and 0 timeouts.",
+    "The package was installed, launched, removed and reinstalled in a disposable Ubuntu 24.04 rootfs; that run found and closed a missing libegl1/libgles2 dependency.",
     "Reproducibility was compared at one fixed path on one host; an independent machine rebuild is still required."
   ],
   "pendingReleaseChecks": [
     {
-      "id": "install-smoke",
-      "reason": "No disposable host was reachable. The configured Docker daemon proxy (127.0.0.1:10809) refused connections, so no image could be pulled. The candidate was NOT installed on the owner's working machine, and Xvfb is not installed on the host."
-    },
-    {
       "id": "deb-signature",
-      "reason": "Candidate is unsigned. scripts/sign-release.sh requires the owner's GPG passphrase; the AI does not run it. See docs/OWNER_SIGNING_RUNBOOK.md."
+      "reason": "Candidate is unsigned. scripts/sign-release.sh needs the owner's GPG passphrase; the AI does not run it. See docs/OWNER_SIGNING_RUNBOOK.md."
     },
     {
       "id": "android-artifact",
-      "reason": "Android release artifacts require the owner-managed keystore and the incident approval flag. Not built here."
+      "reason": "Android release artifacts require the owner-managed keystore, BNB_RELEASE_OWNER_APPROVED=1 and the incident record. Not built here."
     }
   ],
   "problems": [
     "No independent professional audit.",
-    "Install/launch/upgrade evidence for this package is NOT AVAILABLE for this commit.",
-    "Candidate package is unsigned.",
+    "Candidate package is unsigned until the owner's ceremony.",
     "No physical Android device, screen-reader session or two-device signing trial.",
     "Token-unit and cumulative spending limits are not enforced.",
     "Findings F1 (vault key hierarchy) and F4 (network isolation) remain open."
   ],
   "schemaVersion": 1,
-  "sourceCommit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
+  "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
   "status": "PARTIALLY VERIFIED",
   "version": "1.6.2+20"
 }

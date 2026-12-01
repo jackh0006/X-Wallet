@@ -24,16 +24,24 @@ Machine-readable rows, log hashes, durations and machine data are in
 | SBOM | `python3 scripts/sbom.py --out docs/SBOM.json` | PASS — 116 packages, version 1.6.2 |
 | Test inventory | `python3 scripts/test_inventory.py --check` | PASS — 79 files, 480 declarations |
 | Release evidence | `python3 scripts/check_release_evidence.py` | PASS |
-| `.deb` build | `bash scripts/build-deb.sh` (unsigned) | PASS — `c8a4866d…1d8e` |
+| `.deb` build | `bash scripts/build-deb.sh` (unsigned) | PASS — `650483f0…a710` |
 | Reproducibility | `bash scripts/reproducibility-check.sh` at one fixed path | PASS (fixed path) — archive `d0e5dd2d…5d98`, identical file manifests, 258 s |
-| Install / launch / upgrade | `scripts/package-smoke.sh` | **NOT RUN** — no disposable host; see `release/package-smoke.json` |
+| Install / launch / uninstall / reinstall | `scripts/package-smoke-proot.sh` in a fresh Ubuntu 24.04.5 rootfs | PASS — install, 20 s launch, uninstall, reinstall (330 s) |
 | Package signature | `scripts/sign-release.sh` | **NOT RUN** — owner ceremony, see `docs/OWNER_SIGNING_RUNBOOK.md` |
 | Android APK | `scripts/build-apk.sh` | **NOT AVAILABLE** — owner keystore and incident approval required |
 
-The install/launch attempt failed for an environmental reason, not a product
-failure: the Docker daemon's configured proxy `127.0.0.1:10809` refused the
-connection, so no Ubuntu image could be pulled, and the host has no Xvfb. The
-candidate was deliberately **not** installed on the owner's working machine.
+The package smoke runs inside a disposable rootfs: `proot` executes the real
+`scripts/package-smoke.sh` in a freshly extracted `ubuntu-base-24.04.5` tree, so
+nothing is installed on the owner's working machine and Docker/root are not
+required. The first attempt (Docker) failed because the daemon's configured
+proxy `127.0.0.1:10809` refused the connection; that is recorded in
+`release/package-smoke.json` history.
+
+**That run found a real defect.** The `.deb` declared neither `libegl1` nor
+`libgles2`, which the Flutter engine loads at runtime, so the app aborted with
+`Couldn't open libEGL.so.1` on a clean system. `scripts/build-deb.sh` now
+declares both, and the recorded package smoke is the fresh-rootfs run of the
+rebuilt package that installs only declared dependencies.
 
 The new direct-entry tests are `test/signing_boundary_test.dart` (11) and
 `test/chain_policy_test.dart` (5). They call `ColdWalletService` and
