@@ -58,6 +58,43 @@ scripts/verify-release-signature.sh \
   --fingerprint <FULL_40_HEX_FINGERPRINT>
 ```
 
+### Record the signature and close the gate
+
+Verification needs no secret, so it can be recorded by anyone:
+
+```sh
+python3 scripts/record_check.py --id deb-signature \
+  --log /tmp/opencode/evidence-1.6.2/deb-signature.log -- \
+  scripts/verify-release-signature.sh \
+  --deb "$HOME/Downloads/X Wallet/x-wallet-1.6.2-amd64.deb" \
+  --sums "$HOME/Downloads/X Wallet/SHA256SUMS" \
+  --sig "$HOME/Downloads/X Wallet/SHA256SUMS.asc" \
+  --fingerprint <FULL_40_HEX_FINGERPRINT>
+```
+
+Then update `release/evidence.json` by hand (never invent values):
+
+- `deb-signature` row added to `checks` (the recorded row, unedited);
+- `artifactSigned`: `true`;
+- the linux artifact's `signed` and `signatureVerified`: `true`;
+- a `signature` object with `algorithm`, `file` (`SHA256SUMS.asc`),
+  `fingerprint`, `keyId` and `sha256Signature` (the SHA-256 of the `.asc`);
+- remove `deb-signature` from `pendingReleaseChecks`;
+- `status`: `VERIFIED FOR TESTING` (not `RELEASE APPROVED` before the
+  independent audit).
+
+Regenerate and re-run, then commit:
+
+```sh
+python3 scripts/release_manifest.py
+python3 scripts/generate_docs.py
+python3 scripts/check_release_identity.py
+python3 scripts/release-gate.py --require-verified \
+  --artifacts-dir "$HOME/Downloads/X Wallet"
+```
+
+Expected after signing: identity PASS, release gate `VERIFIED`.
+
 `sign-release.sh` refuses to continue if the key is missing or ambiguous. It
 never generates or imports a key.
 
