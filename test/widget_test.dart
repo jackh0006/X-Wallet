@@ -41,7 +41,10 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('knocked on example-door.org'), findsOneWidget);
-    expect(find.textContaining('end-to-end encrypted'), findsOneWidget);
+    expect(
+      find.textContaining('Direct HTTPS — encrypted in transit'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('app lock screen shows when PIN is enabled', (tester) async {

@@ -1,5 +1,7 @@
 import 'package:bnb_wallet_gui/models.dart';
+import 'package:bnb_wallet_gui/app_state.dart';
 import 'package:bnb_wallet_gui/screens/privacy_dialogs.dart';
+import 'package:bnb_wallet_gui/screens/common.dart';
 import 'package:bnb_wallet_gui/storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,61 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('cold mode refuses external network links', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppStorage.init();
+    await appState.setWalletMode(1);
+    addTearDown(() async => appState.setWalletMode(0));
+    bool? allowed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => allowed = allowExternalNetwork(context),
+              child: const Text('Try link'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Try link'));
+    await tester.pumpAndSettle();
+    expect(allowed, isFalse);
+    expect(find.textContaining('blocks opening network links'), findsOneWidget);
+  });
+
+  testWidgets('external explorer warning can be cancelled or accepted', (
+    tester,
+  ) async {
+    bool? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  result = await confirmExternalExplorer(context),
+              child: const Text('Show warning'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Show warning'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('proxy or Tor settings'), findsOneWidget);
+    expect(find.textContaining('IP address'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(result, isFalse);
+    await tester.tap(find.text('Show warning'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
 
   Future<void> bootstrap(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});

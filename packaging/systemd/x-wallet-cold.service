@@ -1,0 +1,26 @@
+[Unit]
+Description=X Wallet isolated cold signer
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/x-wallet
+UMask=0077
+NoNewPrivileges=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+StateDirectory=x-wallet-cold
+Environment=XDG_DATA_HOME=%S/x-wallet-cold/data
+Environment=XDG_CONFIG_HOME=%S/x-wallet-cold/config
+Environment=XDG_CACHE_HOME=%S/x-wallet-cold/cache
+BindPaths=%S/x-wallet-cold
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

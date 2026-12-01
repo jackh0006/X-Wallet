@@ -102,16 +102,14 @@ void main() {
       expect(await ReceiptStore.decode(key, base64Encode([1, 2, 3])), isNull);
     });
 
-    test('the list is capped so the file can never grow unbounded', () async {
+    test('more than 200 receipts retain their full history', () async {
       final key = await ReceiptStore.deriveKey(_privateKey(1), 'device-secret');
-      final many = [
-        for (var i = 0; i < ReceiptStore.maxReceipts + 25; i++)
-          _receipt(hash: '0x$i'),
-      ];
+      final many = [for (var i = 0; i < 225; i++) _receipt(hash: '0x$i')];
       final encoded = await ReceiptStore.encode(key, many);
       final decoded = await ReceiptStore.decode(key, encoded);
-      expect(decoded, hasLength(ReceiptStore.maxReceipts));
+      expect(decoded, hasLength(225));
       expect(decoded!.first.hash, '0x0');
+      expect(decoded.last.hash, '0x224');
     });
   });
 

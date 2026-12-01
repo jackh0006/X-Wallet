@@ -5,9 +5,9 @@ Regenerate with `python3 scripts/generate_docs.py`.
 
 ## Release status
 
-- Version: `1.6.0+18`
+- Version: `1.6.2+20`
 - Exact source commit: recorded in `release/evidence.json` when a release bundle is published. It is deliberately not embedded here, because a document cannot contain the hash of the commit that contains it.
-- Status: **RELEASE APPROVED**
+- Status: **VERIFIED FOR TESTING**
 
 Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY VERIFIED` means source checks passed but a release-only check is missing; `INCOMPLETE` means a required result is absent; `FAILED` means a recorded check or artifact failed.
 
@@ -17,14 +17,14 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 |---|---|
 | Flutter | Flutter 3.47.6 • channel stable • https://github.com/flutter/flutter.git |
 | Dart | Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on "linux_x64" |
-| pubspec.lock SHA-256 | c1c31c95438e44de4172d2b27a759bda13fd305981a0bf0dbac32d2868d49e24 |
+| pubspec.lock SHA-256 | 396db5b244cf998baa31c931a0909d2a7ab5d0f4a2fe984e05523e9cfdb98232 |
 | verification/package-lock.json SHA-256 | ad659384d423e91d21aab1d3f7b32d73eb78f6019effa9f6c6b638031363e5e7 |
-| SBOM SHA-256 | b561c6680ae3618023fc060fd5ae8c529e68c002364fb53b1ca842624b4a533d |
+| SBOM SHA-256 | f5aa484123fc5dfb4b050bbbe12be378cbe56495a2733d3cd9ff64201f4da2a9 |
 
 ## Test inventory
 
-- Test files: **73**
-- Test/testWidgets declarations: **415**
+- Test files: **79**
+- Test/testWidgets declarations: **480**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 
@@ -34,29 +34,33 @@ A declaration count is not a pass count. Pass/fail evidence comes only from a co
 
 | Check | Exit | Duration (s) | Required | Log SHA-256 |
 |---|---|---|---|---|
-| cold-signature | 0 | 6.091 | yes | 5575c271e9b604d3 |
-| deb-build | 0 | 17.512 | yes | 23dcf8eeac3f5dab |
-| deb-signature | 0 | 0.112 | yes | f1ce2d2116953833 |
-| dependency-audit | 0 | 4.324 | yes | 531db7f60a49620c |
-| full-test-suite | 0 | 276.279 | yes | 2689d6d7394e227b |
-| install-smoke | 0 | 13.453 | yes | 2d0a18668930212e |
-| license-inventory | 0 | 0.061 | yes | cc8e41a55e00cdea |
-| release-evidence | 0 | 0.053 | yes | 3beab56311d33e80 |
-| reproducibility | 0 | 420 | yes | 99f8d0d69376f19f |
-| sbom | 0 | 0.127 | yes | 2eae3b70d7706078 |
-| secret-scan | 0 | 4.942 | yes | 7ff728a5877b4846 |
-| static-analysis | 0 | 18.603 | yes | 8fe365348f7141b3 |
-| test-inventory | 0 | 0.106 | yes | 0f59b7dd55eabbaa |
+| static-analysis | 0 | 4.834 | yes | b0bda16800606de4 |
+| full-test-suite | 0 | 912.888 | yes | e091fddb01c17961 |
+| secret-scan | 0 | 4.304 | yes | 7ff728a5877b4846 |
+| cold-signature | 0 | 6.771 | yes | 5575c271e9b604d3 |
+| dependency-audit | 0 | 6.026 | yes | 531db7f60a49620c |
+| sbom | 0 | 0.138 | yes | 2eae3b70d7706078 |
+| test-inventory | 0 | 0.233 | yes | 7e1285c45d9a0a33 |
+| release-evidence | 0 | 0.058 | yes | 3994d518c6a20854 |
+| license-inventory | 0 | 0.604 | yes | ab9b22cbedaa80d3 |
+| deb-build | 0 | 35.275 | yes | 4f36eace08ced79d |
+| reproducibility | 0 | 257.63 | yes | bd6acee4a659d17b |
+| mutation-targeted | 0 | 93.522 | yes | 568e2fbae231f519 |
+| anvil-integration | 0 | 38.904 | yes | 1d7130e5c760ea3d |
+| install-smoke | 0 | 330.422 | yes | a8f39b60e9019af5 |
+| install-upgrade | 0 | 327.255 | yes | 9fafa74a7f4f0a0d |
+| deb-signature | 0 | 0.133 | yes | b3f0fc34c4053b48 |
+| android-signer | 0 | 5.437 | yes | ec23f660826c2df6 |
 
 ## Artifacts
 
 | Artifact | SHA-256 | Signed | Signature verified |
 |---|---|---|---|
-|  | b55d1f037c3bf71557878329252a57142c782d54aa870d674be0d8e78f6688ef | yes | yes |
-|  | 35fd8243140b867acd6a105b664de35cd0adbaaf95025d4219a68013a9eb1156 | yes | yes |
-|  | cd55737cdb4be2c04a52cbfb1c67a79318a4345184d8df559f5970bee7e70628 | yes | yes |
-|  | cd09963aa5d5dc56cdaf06a6154fc4ac549ba539e7f4b3ac08626de3163471c9 | no | NO |
-|  | b561c6680ae3618023fc060fd5ae8c529e68c002364fb53b1ca842624b4a533d | no | NO |
+|  | 650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710 | yes | yes |
+|  | f5aa484123fc5dfb4b050bbbe12be378cbe56495a2733d3cd9ff64201f4da2a9 | no | NO |
+|  | f74474477380abe71b6a6a8c43f96c4262d2a34b076fb800d3b76d73db97c92e | yes | yes |
+|  | a763f3020eaeac366f4e5ff3cfe85f9dffdd256e3403204b3480fbdf195e15c2 | yes | yes |
+|  | 5d3bdebc155395815150ea538665783f015ae87a4a5170613ad596f70c53a977 | no | NO |
 
 ## Android signing incident
 
@@ -109,10 +113,6 @@ Measured on: architecture=x86_64, cpuCount=2, dart=3.13.5, flutter=3.47.6 stable
 ## Open gate problems
 
 - No independent professional audit.
-- No independent-machine rebuild.
-- No live Ethereum node round-trip or physical Android run.
-- No two-device cold-signing test.
-- No real screen-reader session.
-- Hardware-wallet and multisig custody are not implemented.
-- Cold path supports EIP-1559 type-2 only; hot path also supports legacy fees.
-- Price/explorer providers still see source IP and queried public addresses.
+- No physical Android device, screen-reader session or two-device signing trial.
+- Token-unit and cumulative spending limits are not enforced.
+- Findings F1 (vault key hierarchy) and F4 (network isolation) remain open.

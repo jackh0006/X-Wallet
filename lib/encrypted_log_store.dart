@@ -81,8 +81,11 @@ class EncryptedLogStore {
             )).split('\n').where((l) => l.isNotEmpty).toList();
           }
         } catch (_) {
-          // Corrupt logs are noncritical. Do not follow a path or fail the app.
-          lines = [];
+          // An unreadable archive may belong to another wallet or be damaged.
+          // Never replace it with a new empty archive.
+          throw StateError(
+            'Existing activity log could not be read; not overwritten.',
+          );
         }
 
         // Add new entry with timestamp

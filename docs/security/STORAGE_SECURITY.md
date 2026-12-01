@@ -114,18 +114,13 @@ Single AEAD box: nonce || ciphertext || MAC, keyed by Argon2id(password, salt)
 
 ---
 
-## SharedPreferences Contents (PUBLIC CONFIG ONLY)
+## Device metadata and legacy preferences
 
-| Category | Keys | Secrets? |
-|----------|------|----------|
-| Network | `network`, `rpc`, `nodes`, `tor_enabled`, `tor_host`, `tor_port` | ❌ |
-| Wallet | `wallet_mode`, `watch_address`, `profiles`, `active_profile` | ❌ |
-| Tokens | `tokens`, `token_sources`, `token_sources_notice` | ❌ |
-| UI | `theme_mode`, `locale`, `lite_mode`, `auto_lock_seconds` | ❌ |
-| Cold Wallet | `cold_pairing_v1`, `cold_pending_requests_v1`, `cold_signed_responses_v1`, `cold_signed_request_ids_v1`, `cold_broadcast_hashes_v1` | ❌ (public only) |
-| Pending TX | `pending_txs` | ❌ (public status) |
-
-**No secrets ever in SharedPreferences.**
+Settings, watch-only data, pairing and replay records are stored in the
+password-protected metadata vault. Known-owner pending transactions move to
+their wallet vault when it is unlocked. Unknown-owner records stay in metadata.
+Migration verifies the encrypted copy before removing legacy preference keys.
+Old blocks, snapshots, backups and legacy directory copies may retain plaintext.
 
 ---
 
@@ -161,7 +156,8 @@ Single AEAD box: nonce || ciphertext || MAC, keyed by Argon2id(password, salt)
 
 - **Envelope**: `BNBRCPT1` magic + version + AEAD
 - **Key**: Derived from wallet key + device drawer secret
-- **Cap**: 200 entries (oldest evicted)
+- **Limit**: Encoded file limited to 5 MiB; oversized writes are refused
+  without replacing the existing archive. No receipt-count eviction.
 - **Receipt fields**: Hash, status, from/to, asset/amount, nonce, gas, fee, confirmations, finality, node/transport, block hash/index, tx type, balances, decoded calldata, decoded Transfer logs
 - **Double-check**: Independent node verification badge ("2 nodes ✓" / "1 node only")
 

@@ -1,4 +1,18 @@
-# Builder and AI No-Access Guarantee — X Wallet 1.5.0
+# Historical builder and AI access assessment — X Wallet 1.5.0
+
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
+> **2026-11-28 correction:** The historical statements below use “guarantee”
+> too broadly. Scans and a startup trace cannot prove the absence of every
+> access path or establish the behavior of other versions, dependencies,
+> browsers, operating systems, or compromised devices. Treat this as an
+> internal assessment of the stated historical artifacts, not a guarantee or
+> an independent audit. RPC and other configured services receive data needed
+> for their requests; external applications have their own network behavior.
 
 **Guarantee:** the X Wallet Linux and Android applications contain no channel
 that lets DeepSeek, the AI assistant, or the builder read, copy, receive, or

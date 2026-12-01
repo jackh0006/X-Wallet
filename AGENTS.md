@@ -142,7 +142,7 @@ came from repeated full-suite runs. Follow the playbook to avoid that cost.
 
 1. **Single choke point**: All outbound via `lib/net/privacy_client.dart` → `RpcService`
 2. **Supported transports**: Direct HTTPS, HTTP/HTTPS proxy (CONNECT), SOCKS5 (with auth), Tor (system daemon), Tor bridges
-3. **DNS leak prevention**: SOCKS5h / Tor remote resolution; no local DNS before proxy
+3. **DNS privacy**: SOCKS5/Tor send destination names to the proxy; named proxy endpoints can require local bootstrap DNS
 4. **Certificate validation never disabled**: Even with pins, standard validation runs first
 5. **HTTP CONNECT with pins**: Refused before socket opens (not silently downgraded)
 6. **No identifying headers**: `User-Agent` scrubbed; only `Content-Type`/`Accept`
@@ -154,7 +154,7 @@ came from repeated full-suite runs. Follow the playbook to avoid that cost.
 2. **Vault format**: `BNBVL004` (v2) — double AEAD, authenticated header, atomic write (tmp→rename), 0600 perms
 3. **Legacy v1 (`BNBVL003`)**: Read-only migration on next save
 4. **Secrets only in secure storage**: `device_secret_v2`, `app_lock_pin_hash`, `app_lock_backoff`, `bscscan_api_key`
-5. **Preferences only public config**: Network, RPC nodes, tokens, profiles, auto-lock, Tor settings
+5. **Encrypted device metadata**: Network, RPC nodes, tokens, profiles, auto-lock, Tor settings and cold-wallet records
 6. **Activity logs encrypted at rest**: `BNBLOG01` envelope, wallet key + device secret
 7. **Receipts encrypted at rest**: `BNBRCPT1` envelope, capped at 200 entries
 8. **Erase all data**: Crypto-erasure (delete device secret) + best-effort overwrite + preference wipe

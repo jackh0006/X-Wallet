@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bnb_wallet_gui/cold_wallet.dart';
 import 'package:bnb_wallet_gui/cold_wallet_protocol.dart';
 import 'package:bnb_wallet_gui/cold_wallet_service.dart';
+import 'package:bnb_wallet_gui/signing_authority.dart';
 import 'package:bnb_wallet_gui/storage.dart';
 import 'package:bnb_wallet_gui/wallet_core.dart';
 
@@ -23,6 +24,8 @@ void main() {
   });
 
   setUp(() async {
+    SigningAuthority.debugBindOpenSession();
+    addTearDown(SigningAuthority.debugReset);
     await ColdWalletService.resetForTests();
   });
 

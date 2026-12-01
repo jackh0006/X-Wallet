@@ -73,10 +73,10 @@
 | Desktop: device secret in owner-only drawer file (0600) | **TESTED** | `lib/storage.dart::atomicWrite` for drawer; staged `.deb` first-run |
 | Erase-all removes every vault, log, temp and the device secret; a retained vault copy plus the password is still decryptable | **TESTED** | `lib/storage.dart`, `test/erase_flow_test.dart` |
 | Best-effort overwrite before unlink | **TESTED** | `lib/storage.dart::_shredAndUnlink`, `test/filesystem_security_test.dart` |
-| Preferences: public config only (no secrets) | **TESTED** | `lib/storage.dart` (SharedPreferences) |
-| Secure storage: only device_secret, PIN hash, backoff, BscScan key | **TESTED** | `lib/storage.dart` |
+| Device metadata uses an encrypted vault after migration | **TESTED** | `lib/metadata_vault.dart`, `test/metadata_vault_test.dart` |
+| Secure storage also holds credential material | **IMPLEMENTED** | `lib/storage.dart` |
 | Activity logs encrypted at rest (BNBLOG01) | **TESTED** | `lib/encrypted_log_store.dart`, `test/encrypted_log_store_test.dart` |
-| Receipts encrypted at rest (BNBRCPT1, capped 200) | **TESTED** | `lib/receipt_store.dart`, `test/receipt_store_test.dart` |
+| Receipts encrypted at rest (BNBRCPT1, bounded archive) | **TESTED** | `lib/receipt_store.dart`, `test/receipt_store_test.dart` |
 | No cloud sync, no telemetry, no analytics | **IMPLEMENTED** | No network calls for these features |
 
 ---

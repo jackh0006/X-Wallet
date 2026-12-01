@@ -18,7 +18,7 @@ the release.
 | Vault encryption | RFC 9106 Argon2id conservative profile — 64 MiB, t=3, p=4, 32-byte tag; HKDF-SHA256 per RFC 5869; XChaCha20-Poly1305 AEAD per CFRG draft | Byte level spec in docs/CRYPTO.md (this exact layout is what your file contains); round-trip, tamper, parameter-downgrade, and "file without device key is inert" tests. |
 | Vault storage | POSIX atomicity via write-tmp → `rename()`; 0600 permissions | Design described and applied in `AppStorage.writeVaultAtomic`; crash before rename keeps the previous good vault. |
 | App-lock PIN | Argon2id (same 64 MiB profile), constant-time compare, exponential backoff `min(2^(n−1), 900) s` persisted across restarts | PIN/backoff behavior verified in code paths; legacy SHA-256 records are refused and re-created under the new scheme. |
-| Transport | HTTPS-only; SOCKS5 CONNECT per RFC 1928, DNS resolved inside the tunnel; fail-closed | Plain-HTTP through the proxy is refused by construction; dead proxy = visible failure, never a silent direct fallback; SOCKS5 comes from the published `socks5_proxy` package, not hand-rolled code. |
+| Transport | HTTPS-only; SOCKS5 CONNECT per RFC 1928, DNS resolved inside the tunnel; fail-closed | The wallet routes through a locally patched SOCKS5 TCP client. A dead proxy or domain-form bound reply fails the connection. A named proxy can require bootstrap DNS. |
 | Permissions | Least privilege on every platform | Android build (initial 1.0.5 set) declares only `INTERNET` (`aapt dump permissions` on the artifact) — no camera, contacts, SMS, phone state, storage, or location; the Linux package runs unprivileged and installs no daemon. |
 | Node book | Multi-network node list with add / edit / remove / activate / test — capability parity with the v1 terminal wallet | `test/nodes_test.dart` — CRUD, duplicate rejection, per-side filtering, official-defaults reset. |
 | Code hygiene | `flutter analyze`: 0 errors, 0 warnings; every new feature carries its test | Re-run on this machine at build time; output kept in the release notes below. |
@@ -41,7 +41,7 @@ the release.
 ## Cryptographic building blocks — reviewed inputs, pinned versions
 
 - `cryptography` ^2.9.0 — Argon2id, HKDF, XChaCha20-Poly1305 (pure Dart, no C bindings, no hidden syscalls).
-- `socks5_proxy` ^2.1.1 — SOCKS5 client used for Tor routing.
+- `socks5_proxy` 2.1.2+xwallet.1 — vendored TCP client used for SOCKS5 and Tor routing.
 - `bip39_mnemonic`, `bip32_plus`, `web3dart` 3.0.3 — BIP-39/32/44 and transaction formation.
 - No hand-written cipher, hash, or padding anywhere in this repository.
 

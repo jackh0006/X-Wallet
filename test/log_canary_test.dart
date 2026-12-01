@@ -50,6 +50,17 @@ void main() {
   });
 
   group('log canary (spec §8: no secret reaches the log sink)', () {
+    test('an unreadable log is preserved when appending', () async {
+      await EncryptedLogStore.flush();
+      final file = File('${tmp.path}/bnb-wallet-log.bin');
+      const original = 'corrupted encrypted archive';
+      await file.writeAsString(original);
+      await expectLater(
+        EncryptedLogStore.append({'category': 'security', 'msg': 'new event'}),
+        throwsStateError,
+      );
+      expect(await file.readAsString(), original);
+    });
     test('a canary in a message is readable only after decryption', () async {
       await EncryptedLogStore.append({
         'category': 'security',

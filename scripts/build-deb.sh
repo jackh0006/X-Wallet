@@ -24,8 +24,11 @@ mkdir -p "$OUTDIR"
 
 echo "[1/5] Building Linux release bundle ..."
 cd "$ROOT"
+# The candidate is testnet-only. The chain allowlist is compiled into the
+# binary so a restored configuration cannot revive a mainnet chain.
+DART_DEFINES=(--dart-define=XWALLET_TESTNET_ONLY=true)
 if [ "${SKIP_FLUTTER_BUILD:-0}" != "1" ]; then
-  flutter build linux --release
+  flutter build linux --release "${DART_DEFINES[@]}"
 else
   echo "Using existing release bundle (SKIP_FLUTTER_BUILD=1)."
 fi
@@ -120,7 +123,7 @@ Section: finance
 Priority: optional
 Architecture: amd64
 Maintainer: jackh0006 <jackh109867@gmail.com>
-Depends: libgtk-3-0, libsecret-1-0, liblzma5, libstdc++6, libc6, util-linux
+Depends: libgtk-3-0, libegl1, libgles2, libsecret-1-0, liblzma5, libstdc++6, libc6, util-linux
 Description: X Wallet — local, non-custodial EVM wallet
  GUI port of the v1 terminal wallet. Local, non-custodial: create or
  import BIP-39 wallets, manage native and EVM tokens, send with live EIP-1559

@@ -22,9 +22,15 @@ plain-language list of what is and is not protected, see docs/THREAT_MODEL.md.
   (`bnb-wallet-receipts.bin`, envelope `BNBRCPT1`) and the activity log
   (`bnb-wallet-log.bin`, envelope `BNBLOG01`) are encrypted at rest with
   keys derived from the wallet key plus the device drawer secret, and are
-  capped (200 entries / 5 MB). The pending-tx status list is plain public
-  data in preferences.
-- Preferences hold only public configuration, no secrets.
+  bounded (5 MiB per file; log entries may be evicted). Oversized receipt
+  writes are refused rather than evicting older entries.
+- Pending transactions with a known owner are stored in the owning wallet
+  vault after unlock. They are staged in the encrypted metadata vault until
+  then. Records without a known owner stay in the metadata vault.
+- Device settings, watch-only data and cold-pairing records use the separate
+  password-protected metadata vault. Legacy preference keys are removed after
+  the encrypted copy is verified. Backups, old blocks and legacy copies can
+  retain plaintext.
 
 ## App lock
 
@@ -118,7 +124,9 @@ Funds are recoverable ONLY with the 24-word backup phrase.
 - Host and port are configurable (Orbot or a system `tor` daemon both work;
   bridges are configured inside Orbot/tor itself, the wallet just speaks
   SOCKS5 to localhost).
-- FQDN CONNECT: hostnames are resolved inside the tunnel; DNS never leaks.
+- SOCKS CONNECT carries the destination hostname to the proxy. A named proxy
+  endpoint can require local bootstrap DNS; other applications have separate
+  network paths.
 - Fail closed: if the SOCKS port is unreachable, requests fail. There is no
   silent direct-connection fallback.
 - HTTPS-only through the proxy; plain HTTP requests are refused outright.

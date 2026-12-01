@@ -1,5 +1,11 @@
 # SPEC-COMPLIANCE.md — line-by-line audit of `bnb-wallet-agent-spec.md`
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
 Statuses: ✅ done and verifiable · 🟡 partial (gap stated) · ❌ not done
 (deviation stated) · 🔒 blocked by an external decision/constraint.
 
@@ -233,7 +239,7 @@ Unmet items, all honestly named:
 
 1. 🔒 Independent third-party audit — external decision.
 2. 🔒 Testnet integration sends (BNB + USDT + USDC + custom token) — needs
-   a funded testnet key and explicit consent for a small mainnet transfer.
+   a testnet-only key and testnet assets.
 3. 🔒 2 GB Android 8/9 device battery of checks — deb-only decision keeps
    APKs out of scope; a Linux-equivalent check is ours (done).
 4. 🟡 R4/R5/R7 remain partially open: node HTTP auth/custom headers,

@@ -141,6 +141,7 @@ Future<String?> promptText(
   String? Function(String)? validator,
   int? maxLines,
   String? hintText,
+  bool trim = true,
 }) {
   final controller = TextEditingController(text: initialValue);
   String? error;
@@ -173,7 +174,7 @@ Future<String?> promptText(
           ),
           FilledButton(
             onPressed: () {
-              final value = controller.text.trim();
+              final value = trim ? controller.text.trim() : controller.text;
               if (validator != null) {
                 final result = validator(value);
                 if (result != null) {
@@ -215,6 +216,27 @@ Future<bool> confirmDialog(
     ),
   );
   return result ?? false;
+}
+
+/// Ask before handing a transaction link to an external browser, whose
+/// connection may not follow the wallet's network settings.
+Future<bool> confirmExternalExplorer(BuildContext context) => confirmDialog(
+  context,
+  title: 'Open the block explorer?',
+  message:
+      'The explorer is a third-party website. Your browser may reveal your '
+      'IP address and the transaction you are viewing. It may not use the '
+      'wallet’s proxy or Tor settings.',
+  confirmLabel: 'Open',
+);
+
+/// Prevent the wallet from launching network URLs while acting as a cold signer.
+bool allowExternalNetwork(BuildContext context) {
+  if (appState.coldMode || appState.rpc.offline) {
+    showInfo(context, 'Cold-signer mode blocks opening network links.');
+    return false;
+  }
+  return true;
 }
 
 Future<void> showMessage(BuildContext context, String title, String message) {

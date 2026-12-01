@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bip39_mnemonic/bip39_mnemonic.dart';
 
 import 'package:bnb_wallet_gui/cold_wallet.dart';
+import 'package:bnb_wallet_gui/cold_wallet_protocol.dart';
 import 'package:bnb_wallet_gui/security.dart';
 import 'package:bnb_wallet_gui/send_intent.dart';
 import 'package:bnb_wallet_gui/wallet_core.dart';
@@ -94,7 +95,7 @@ void main() {
       int reviewNonce = 7,
       int txNonce = 7,
       String from = '0x1111111111111111111111111111111111111111',
-      String txFrom = '0x1111111111111111111111111111111111111111',
+      String? txFrom = '0x1111111111111111111111111111111111111111',
     }) {
       SendIntent.verify(
         chainId: 56,
@@ -128,6 +129,9 @@ void main() {
     test('changed sender is refused', () {
       expect(() => verify(txFrom: other), throwsStateError);
     });
+    test('missing transaction sender is refused', () {
+      expect(() => verify(txFrom: null), throwsStateError);
+    });
   });
 
   group('cold pairing fingerprint', () {
@@ -156,8 +160,9 @@ void main() {
   group('cold ERC-20 contract binding', () {
     ColdTxRequest requestWith({
       required String token,
-      required String assetContract,
+      required String? assetContract,
       required String data,
+      String value = '0x0',
     }) {
       final now = DateTime.now().toUtc();
       return ColdTxRequest(
@@ -165,7 +170,7 @@ void main() {
         chainId: 56,
         from: '0x1111111111111111111111111111111111111111',
         to: token,
-        value: '0x0',
+        value: value,
         gasLimit: '0x5208',
         maxFeePerGas: '0x2',
         maxPriorityFeePerGas: '0x1',
@@ -189,6 +194,91 @@ void main() {
         '0x095ea7b3'
         '${spender.substring(2).padLeft(64, '0')}'
         '$amountWord';
+
+    test('token requests cannot conceal native value', () {
+      for (final payload in [
+        data,
+        data.replaceFirst('095ea7b3', '39509351'),
+        '0x23b872dd${spender.substring(2).padLeft(64, '0')}'
+            '${spender.substring(2).padLeft(64, '0')}$amountWord',
+      ]) {
+        final request = requestWith(
+          token: '0x4444444444444444444444444444444444444444',
+          assetContract: '0x4444444444444444444444444444444444444444',
+          data: payload,
+          value: '0x1',
+        );
+        expect(
+          () => ColdWalletProtocol.validateRequest(request),
+          throwsA(isA<ColdProtocolException>()),
+        );
+        expect(
+          () => WalletCore.decodeTxRequest(
+            request: request,
+            coldAddresses: const ['0x1111111111111111111111111111111111111111'],
+            knownTokens: const {},
+          ),
+          throwsArgumentError,
+        );
+      }
+    });
+
+    test('transferFrom exposes the token owner and recipient', () {
+      const owner = '0x6666666666666666666666666666666666666666';
+      final payload =
+          '0x23b872dd${owner.substring(2).padLeft(64, '0')}'
+          '${spender.substring(2).padLeft(64, '0')}$amountWord';
+      final result = WalletCore.decodeTxRequest(
+        request: requestWith(
+          token: '0x4444444444444444444444444444444444444444',
+          assetContract: '0x4444444444444444444444444444444444444444',
+          data: payload,
+        ),
+        coldAddresses: const ['0x1111111111111111111111111111111111111111'],
+        knownTokens: const {},
+      );
+      expect(result.decodedFrom?.toLowerCase(), owner);
+      expect(result.decodedTo?.toLowerCase(), spender.toLowerCase());
+    });
+
+    test('non-canonical token address padding is refused', () {
+      for (final selector in ['a9059cbb', '095ea7b3', '39509351']) {
+        final payload =
+            '0x$selector${'f' * 24}${spender.substring(2)}$amountWord';
+        expect(
+          () => WalletCore.decodeTxRequest(
+            request: requestWith(
+              token: '0x4444444444444444444444444444444444444444',
+              assetContract: '0x4444444444444444444444444444444444444444',
+              data: payload,
+            ),
+            coldAddresses: const ['0x1111111111111111111111111111111111111111'],
+            knownTokens: const {},
+          ),
+          throwsArgumentError,
+        );
+      }
+    });
+
+    test('token requests without a contract are refused', () {
+      final request = requestWith(
+        token: '0x4444444444444444444444444444444444444444',
+        assetContract: null,
+        data: data,
+      );
+      expect(
+        () => ColdWalletProtocol.validateRequest(request),
+        throwsA(isA<ColdProtocolException>()),
+      );
+      expect(
+        () => WalletCore.decodeTxRequest(
+          request: request,
+          coldAddresses: const ['0x1111111111111111111111111111111111111111'],
+          knownTokens: const {},
+        ),
+        throwsArgumentError,
+      );
+    });
 
     test('approve with a mismatched asset contract is refused', () {
       expect(

@@ -399,10 +399,10 @@ class WalletCore {
   /// address.
   static String _addressFromAbiWord(String word) {
     final body = _strip0x(word);
-    if (body.length < 40) {
-      throw ArgumentError('ERC-20 calldata has a truncated address word');
+    if (body.length != 64 || !body.startsWith('000000000000000000000000')) {
+      throw ArgumentError('ERC-20 calldata has a non-canonical address word');
     }
-    return '0x${body.substring(body.length - 40)}';
+    return '0x${body.substring(24)}';
   }
 
   /// A token call must target the contract the review claims it targets.
@@ -410,8 +410,7 @@ class WalletCore {
   /// canonical USDT metadata while the signed call targets another token.
   static void _requireTokenContract(ColdTxRequest request) {
     final contract = request.assetInfo.contractAddress?.toLowerCase();
-    if (contract == null) return;
-    if (contract != request.to.toLowerCase()) {
+    if (contract == null || contract != request.to.toLowerCase()) {
       throw ArgumentError(
         'Token contract does not match the transaction recipient',
       );
@@ -578,9 +577,13 @@ class WalletCore {
     }
 
     final fields = _fieldsFromRequest(request);
+    if (!request.assetInfo.isNative && fields.value != BigInt.zero) {
+      throw ArgumentError('Token request must not carry native currency');
+    }
     final dataHex = _strip0x(request.data).toLowerCase();
 
     String? functionName;
+    String? decodedFrom;
     String? decodedTo;
     BigInt? decodedValue;
     String? warning;
@@ -649,7 +652,10 @@ class WalletCore {
             'ERC-20 transferFrom calldata has the wrong length',
           );
         }
-        // transferFrom(from, to, amount): the recipient is word 2.
+        // transferFrom(from, to, amount): both addresses must be reviewed.
+        decodedFrom = checksumAddress(
+          _addressFromAbiWord(dataHex.substring(8, 72)),
+        );
         decodedTo = checksumAddress(
           _addressFromAbiWord(dataHex.substring(72, 136)),
         );
@@ -710,6 +716,7 @@ class WalletCore {
       nonce: request.nonce,
       data: request.data,
       functionName: functionName,
+      decodedFrom: decodedFrom,
       decodedTo: decodedTo,
       decodedValue: decodedValue,
       assetInfo: assetInfo,

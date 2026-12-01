@@ -1,5 +1,11 @@
 # Small-Amount Mainnet Test
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
 Use this only after the wallet is installed from a signed release and the
 address was checked independently. Use an amount you can afford to lose.
 

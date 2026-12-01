@@ -1,5 +1,11 @@
 # Self-audit — X Wallet 1.6.0
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](../releases/1.6.1.md).
+
+
 **This is a development self-audit. It is not an independent third-party
 audit and does not certify large-holding use.**
 
@@ -50,5 +56,5 @@ network and release paths they touch.
 
 ## Readiness
 
-`LIMITED REAL-WORLD USE` for small amounts after all automated gates pass.
+The historical assessment was superseded. The current candidate is testnet-only.
 **Not** `INDEPENDENTLY REVIEWED`, **not** `LARGE-HOLDING READINESS CANDIDATE`.

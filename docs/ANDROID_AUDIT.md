@@ -1,5 +1,11 @@
 # Android Audit — X Wallet
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
 **Date:** 2026-11-10
 **Audit baseline:** branch `release/1.4.3`, commit `9eac76d`
 **Audience:** project owner and the engineer/AI continuing the work

@@ -25,6 +25,11 @@ PATTERNS = [
 ]
 ALLOW = {
     "lib/tor_manager.dart",  # StreamSubscription, not a paid subscription
+    # Vendored SOCKS5 client: a Dart parameter named `subscription` and the
+    # phrase "multi-subscription socket stream" describe stream listeners, not
+    # a paid product.
+    "vendor/socks5_proxy/lib/src/mixin/stream_mixin.dart",
+    "vendor/socks5_proxy/lib/src/client/socks_client.dart",
     "scripts/check_free_product.py",  # this file contains the search terms
 }
 SKIP_DIRS = {".git", "build", ".dart_tool", "node_modules", ".gradle", "dist", "ephemeral"}

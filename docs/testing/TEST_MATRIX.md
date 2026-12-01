@@ -16,6 +16,13 @@
 
 ## Test Suite Inventory
 
+### Recent storage and transport checks
+
+| Test File | Tests | Tag | Status | Coverage |
+|-----------|-------|-----|--------|----------|
+| `metadata_vault_test.dart` | 2 | (light) | PASS | Metadata migration, authentication, cleanup and tamper |
+| `socks_reply_test.dart` | 1 | (light) | PASS | SOCKS proxy reply address types |
+
 ### Core Cryptography
 
 | Test File | Tests | Tag | Status | Coverage |
@@ -41,12 +48,13 @@ paying for repeated 64 MiB derivations.
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
 | `hardening_regressions_test.dart` | 11 | (light) | ✅ PASS | Pending recovery state, cancel verification, approve spender, unlimited threshold, token spoofing, clipboard guard |
-| `multi_vault_test.dart` | 6 | (light) | ✅ PASS | Three vaults, create/switch/rename/delete, password change, pending isolation |
+| `multi_vault_test.dart` | 7 | (light) | ✅ PASS | Three vaults, create/switch/rename/delete, password change, pending isolation |
 | `portable_backup_test.dart` | 5 | (light) | ✅ PASS | Round-trip, wrong password, tamper, truncation, fresh-device restore |
 | `privacy_startup_test.dart` | 2 | (light) | ✅ PASS | Tor transport rebuilt after init, USD prices off by default |
 | `node_secret_storage_test.dart` | 3 | (light) | ✅ PASS | Node credentials absent from plain prefs, export strips them, PIN fails closed |
-| `audit_regressions_test.dart` | 12 | (light) | ✅ PASS | Official BIP-39 vector, EIP-55 input validation, PIN backoff overflow, cold ERC-20 contract binding |
+| `audit_regressions_test.dart` | 17 | (light) | Local PASS | BIP-39, EIP-55, PIN backoff, sender binding and cold token validation |
 | `erase_all_appstate_test.dart` | 1 | (light) | ✅ PASS | AppState.eraseAll completes without the process-lock deadlock and removes vault/log/drawer |
+| `archive_preservation_test.dart` | 5 | sequential | Local PASS | Corrupt and cross-wallet archive preservation, concurrent receipt writes |
 
 ### Real EVM Integration (tag: `integration`)
 
@@ -63,7 +71,8 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `cold_tx_codec_test.dart` | 6 | (light) | ✅ PASS | Canonical payload, digest, signed tx parsing, field validation |
 | `cold_wallet_protocol_test.dart` | 15 | (light) | ✅ PASS | Pairing/request/signature envelopes, checksums, expiry, substitutions |
-| `cold_wallet_service_test.dart` | 15 | (light) | ✅ PASS | Persistence, replay, signing, verification, broadcast, burn list |
+| `cold_wallet_service_test.dart` | 23 | (light) | Local PASS | Replay reservations, authorization, migration, signing and broadcast |
+| `cold_review_regression_test.dart` | 7 cases | (light) | Local PASS | Pairing, session locking, transfer-from owner, and chain-specific review |
 | `cold_wallet_test.dart` | 8 | (light) | ✅ PASS | Existing cold wallet tests |
 
 ### Network & Privacy
@@ -71,11 +80,11 @@ These tests are excluded from the default 47-file suite and run in the
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
 | `tls_pinning_test.dart` | 7 | (light) | ✅ PASS | Standard validation + pin, pin cannot bypass CA/hostname, CONNECT refused |
-| `privacy_dialogs_test.dart` | 2 | (light) | ✅ PASS | Proxy/Tor dialog options, URL parsing |
+| `privacy_dialogs_test.dart` | 4 | (light) | Local PASS | Proxy/Tor options and external link warnings and cold-mode guard |
 | `nodes_test.dart` | 6 | (light) | ✅ PASS | Node book CRUD, enable/disable, reset, test checklist |
 | `node_manager_test.dart` | 17 | (light) | ✅ PASS | Pool selection, strict mode, import/export |
-| `ua_scrub_test.dart` | 1 | (light) | ✅ PASS | User-Agent scrubbing on all transports |
-| `rpc_adversarial_test.dart` | 6 | (light) | ✅ PASS | Wrong chain, non-JSON/HTML RPC, oversized/malformed balance, network-switch mismatch, URL policy |
+| `ua_scrub_test.dart` | 5 | (light) | Local PASS | User-Agent scrub, cold-mode HTTP guard and in-flight cancellation |
+| `rpc_adversarial_test.dart` | 7 | (light) | Local PASS | Signing authorization, wrong chain, malformed RPC and URL policy |
 | `price_service_test.dart` | 5 | (light) | ✅ PASS | USD conversion, missing price, labels, CoinMarketCap and CoinGecko parsing |
 
 ### Transaction & Fees
@@ -85,13 +94,13 @@ These tests are excluded from the default 47-file suite and run in the
 | `fee_engine_test.dart` | 12 | (light) | ✅ PASS | Fee math, EIP-1559/legacy, multi-node merge, sanity clamp |
 | `fee_parity_test.dart` | 4 | (light) | ✅ PASS | Terminal v1 parity, terminal arithmetic |
 | `send_intent_test.dart` | 19 | (light) | ✅ PASS | Send flow validation, rehearsal, signing, broadcast |
-| `tx_lifecycle_test.dart` | 20 | (light) | ✅ PASS | Journey stages, pending, receipt, narration |
+| `tx_lifecycle_test.dart` | 25 | (light) | ✅ PASS | Journey stages, pending, receipt, narration |
 
 ### Storage & Security
 
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
-| `encrypted_log_store_test.dart` | 4 | (light) | ✅ PASS | BNBLOG01 envelope, encryption, cap |
+| `encrypted_log_store_test.dart` | 4 | (light) | Local PASS | Real encrypted log round-trip, empty archive and JSON export |
 | `receipt_store_test.dart` | 8 | (light) | ✅ PASS | BNBRCPT1 envelope, encryption, cap, tamper detection |
 | `erase_flow_test.dart` | 1 | (light) | ✅ PASS | Crypto-erasure, overwrite, preference wipe |
 | `clipboard_guard_test.dart` | 4 | (light) | ✅ PASS | Secret detection (mnemonic, hex key), auto-clear |
@@ -111,9 +120,11 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `widget_test.dart` | 3 | (light) | ✅ PASS | App launch, home tab, app lock |
 | `navigation_flow_test.dart` | 3 | (light) | ✅ PASS | Unlock→send, unlock→wallet, no save dialogs |
-| `settings_state_test.dart` | 1 | (light) | ✅ PASS | Settings rebuilds when network and toggles change |
+| `settings_state_test.dart` | 5 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
-| `spending_policy_test.dart` | 5 | (light) | ✅ PASS | Frozen signing, allowlist, and native per-transaction limit |
+| `spending_policy_test.dart` | 7 | (light) | Local PASS | Frozen signing, allowlist, native limit and cancellation value |
+| `signing_boundary_test.dart` | 11 | (light) | Local PASS | Service-entry enforcement: frozen, limit, allowlist, unreadable allowlist, session, signer mismatch, chain allowlist, hot signer |
+| `chain_policy_test.dart` | 5 | (light) | Local PASS | Testnet-only build refuses mainnet/unknown chains and coerces restored preferences |
 | `data_boundary_test.dart` | 5 | (light) | ✅ PASS | No telemetry/ads/AI SDK, no network in key modules, single HTTP choke point |
 | `password_strength_test.dart` | 5 | (light) | ✅ PASS | Very weak → Very strong scoring; any length is accepted |
 | `security_policy_test.dart` | 2 | (light) | ✅ PASS | 6-digit PIN policy, trivial PIN rejection, strong PIN acceptance |
@@ -143,9 +154,9 @@ These tests are excluded from the default 47-file suite and run in the
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
 | `log_presenter_test.dart` | 3 | (light) | ✅ PASS | Simple/Expert modes, category/level mapping |
-| `log_canary_test.dart` | 3 | (light) | ✅ PASS | Log canary integrity |
-| `story_test.dart` | 7 | (light) | ✅ PASS | Narration, debounce, budget, cascade cut |
-| `privacy_config_test.dart` | 12 | (light) | ✅ PASS | Proxy/Tor config persistence |
+| `log_canary_test.dart` | 4 | sequential | Local PASS | Log canary integrity and unreadable-archive preservation |
+| `story_test.dart` | 10 | (light) | Local PASS | Narration and accurate route descriptions including invalid proxy and HTTP nodes |
+| `privacy_config_test.dart` | 13 | (light) | Local PASS | Proxy/Tor config and cold-transition startup guard |
 | `receipt_image_test.dart` | 1 | (light) | ✅ PASS | PNG rendering |
 
 ---
