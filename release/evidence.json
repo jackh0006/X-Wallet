@@ -2,15 +2,15 @@
   "artifactPathRecord": "x-wallet-1.6.2-amd64.deb (unsigned candidate), SBOM; no Android artifacts",
   "artifactProvenance": "The .deb was built by scripts/build-deb.sh from 6414b90 with --dart-define=XWALLET_TESTNET_ONLY=true. It is UNSIGNED: the owner performs the signing ceremony in their own terminal and the AI never receives the key or its password.",
   "artifactSha256": "650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710",
-  "artifactSigned": false,
+  "artifactSigned": true,
   "artifactSourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
   "artifacts": [
     {
       "kind": "linux",
       "name": "x-wallet-1.6.2-amd64.deb",
       "sha256": "650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710",
-      "signatureVerified": false,
-      "signed": false
+      "signatureVerified": true,
+      "signed": true
     },
     {
       "kind": "sbom",
@@ -365,6 +365,29 @@
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
+    },
+    {
+      "command": "scripts/verify-release-signature.sh --deb /home/mhh06/Downloads/X Wallet/x-wallet-1.6.2-amd64.deb --sums /home/mhh06/Downloads/X Wallet/SHA256SUMS --sig /home/mhh06/Downloads/X Wallet/SHA256SUMS.asc --fingerprint CC819EF5E109A1518E840379D8C0CEC84BCCE06B",
+      "commit": "951d24bfa2d683b8855fbaf8aed913840fd824fc",
+      "durationSeconds": 0.133,
+      "exitCode": 0,
+      "finishedAt": "2026-12-01T03:45:31.483885Z",
+      "id": "deb-signature",
+      "log": "/tmp/opencode/evidence-1.6.2/deb-signature.log",
+      "logSha256": "b3f0fc34c4053b487fa13daebf16082b5179c2b889f252aa03440eeb1b150d52",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-01T03:45:31.350904Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
     }
   ],
   "checksCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
@@ -377,23 +400,27 @@
   ],
   "pendingReleaseChecks": [
     {
-      "id": "deb-signature",
-      "reason": "Candidate is unsigned. scripts/sign-release.sh needs the owner's GPG passphrase; the AI does not run it. See docs/OWNER_SIGNING_RUNBOOK.md."
-    },
-    {
       "id": "android-artifact",
       "reason": "Android release artifacts require the owner-managed keystore, BNB_RELEASE_OWNER_APPROVED=1 and the incident record. Not built here."
     }
   ],
   "problems": [
     "No independent professional audit.",
-    "Candidate package is unsigned until the owner's ceremony.",
     "No physical Android device, screen-reader session or two-device signing trial.",
     "Token-unit and cumulative spending limits are not enforced.",
-    "Findings F1 (vault key hierarchy) and F4 (network isolation) remain open."
+    "Findings F1 (vault key hierarchy) and F4 (network isolation) remain open.",
+    "Android artifacts are not part of this release."
   ],
   "schemaVersion": 1,
+  "signature": {
+    "algorithm": "EdDSA",
+    "file": "SHA256SUMS.asc",
+    "fingerprint": "CC819EF5E109A1518E840379D8C0CEC84BCCE06B",
+    "keyId": "D8C0CEC84BCCE06B",
+    "sha256Signature": "4f74ffeb82fdb7d5aa2b16189a173afee9df40e7ff6d8206224c435d772a243f",
+    "verifiedBy": "scripts/verify-release-signature.sh on the Linux development host"
+  },
   "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
-  "status": "PARTIALLY VERIFIED",
+  "status": "VERIFIED FOR TESTING",
   "version": "1.6.2+20"
 }
