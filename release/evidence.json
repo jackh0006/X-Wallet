@@ -441,7 +441,8 @@
     "The package was installed, launched, removed and reinstalled in a disposable Ubuntu 24.04 rootfs; that run found and closed a missing libegl1/libgles2 dependency.",
     "Reproducibility was compared at one fixed path on one host; an independent machine rebuild is still required.",
     "The upgrade path was exercised from the published v1.6.0 package after its recorded sha256 (b55d1f03...) matched: install 1.6.0, install 1.6.2 over it, confirm the user-data marker survives, launch, uninstall and reinstall.",
-    "Android arm64 and universal APKs were built with the testnet-only define, signed with the approved identity 2a96a384... (alias x-wallet in android-x-wallet-1.5.3.jks), verified for versionCode 20 / versionName 1.6.2 and checked against the signer denylist."
+    "Android arm64 and universal APKs were built with the testnet-only define, signed with the approved identity 2a96a384... (alias x-wallet in android-x-wallet-1.5.3.jks), verified for versionCode 20 / versionName 1.6.2 and checked against the signer denylist.",
+    "Published as a GitHub pre-release; every asset was downloaded again and re-verified (sha256sum -c, gpg, apksigner)."
   ],
   "pendingReleaseChecks": [],
   "problems": [
@@ -450,6 +451,22 @@
     "Token-unit and cumulative spending limits are not enforced.",
     "Findings F1 (vault key hierarchy) and F4 (network isolation) remain open."
   ],
+  "releaseAssets": [
+    "RELEASE_NOTES.md",
+    "RISKS.md",
+    "SBOM.json",
+    "SHA256SUMS",
+    "SHA256SUMS.asc",
+    "x-wallet-1.6.2-amd64.deb",
+    "x-wallet-1.6.2-amd64.deb.asc",
+    "x-wallet-1.6.2-android-arm64.apk",
+    "x-wallet-1.6.2-android-arm64.apk.asc",
+    "x-wallet-1.6.2-android-universal.apk",
+    "x-wallet-1.6.2-android-universal.apk.asc",
+    "x-wallet-1.6.2-source.tar.gz",
+    "x-wallet-1.6.2-source.tar.gz.asc"
+  ],
+  "releaseUrl": "https://github.com/jackh0006/X-Wallet/releases/tag/v1.6.2",
   "schemaVersion": 1,
   "signature": {
     "algorithm": "EdDSA",
