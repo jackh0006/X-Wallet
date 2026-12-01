@@ -442,7 +442,7 @@
     "Reproducibility was compared at one fixed path on one host; an independent machine rebuild is still required.",
     "The upgrade path was exercised from the published v1.6.0 package after its recorded sha256 (b55d1f03...) matched: install 1.6.0, install 1.6.2 over it, confirm the user-data marker survives, launch, uninstall and reinstall.",
     "Android arm64 and universal APKs were built with the testnet-only define, signed with the approved identity 2a96a384... (alias x-wallet in android-x-wallet-1.5.3.jks), verified for versionCode 20 / versionName 1.6.2 and checked against the signer denylist.",
-    "Published as a GitHub pre-release; every asset was downloaded again and re-verified (sha256sum -c, gpg, apksigner)."
+    "Published as the latest GitHub release; every asset was downloaded again and re-verified (sha256sum -c, gpg, apksigner)."
   ],
   "pendingReleaseChecks": [],
   "problems": [
@@ -466,6 +466,7 @@
     "x-wallet-1.6.2-source.tar.gz",
     "x-wallet-1.6.2-source.tar.gz.asc"
   ],
+  "releaseLatest": true,
   "releaseUrl": "https://github.com/jackh0006/X-Wallet/releases/tag/v1.6.2",
   "schemaVersion": 1,
   "signature": {
