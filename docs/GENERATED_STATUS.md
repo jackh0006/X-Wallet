@@ -48,6 +48,7 @@ A declaration count is not a pass count. Pass/fail evidence comes only from a co
 | mutation-targeted | 0 | 93.522 | yes | 568e2fbae231f519 |
 | anvil-integration | 0 | 38.904 | yes | 1d7130e5c760ea3d |
 | install-smoke | 0 | 330.422 | yes | a8f39b60e9019af5 |
+| install-upgrade | 0 | 327.255 | yes | 9fafa74a7f4f0a0d |
 
 ## Artifacts
 

@@ -342,6 +342,29 @@
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
+    },
+    {
+      "command": "bash scripts/package-smoke-proot.sh --deb /tmp/opencode/dist/x-wallet-1.6.2-amd64.deb --previous /tmp/opencode/prev/x-wallet-1.6.0-amd64.deb --seconds 20",
+      "commit": "f97de35d4ccf7298c90cb6d4ce862908806f82aa",
+      "durationSeconds": 327.255,
+      "exitCode": 0,
+      "finishedAt": "2026-12-01T03:33:28.652808Z",
+      "id": "install-upgrade",
+      "log": "/tmp/opencode/evidence-1.6.2/install-upgrade.log",
+      "logSha256": "9fafa74a7f4f0a0d480cb09c3b6b7bd43eacf3cb2b9d4736cf803303be61da97",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-01T03:28:01.397308Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
     }
   ],
   "checksCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
@@ -349,7 +372,8 @@
     "1.6.2 makes the testnet-only policy enforceable and moves the spending policy, session and signer-identity checks into the signing services.",
     "The full suite executed 78 files with 0 failures, 0 skips and 0 timeouts.",
     "The package was installed, launched, removed and reinstalled in a disposable Ubuntu 24.04 rootfs; that run found and closed a missing libegl1/libgles2 dependency.",
-    "Reproducibility was compared at one fixed path on one host; an independent machine rebuild is still required."
+    "Reproducibility was compared at one fixed path on one host; an independent machine rebuild is still required.",
+    "The upgrade path was exercised from the published v1.6.0 package after its recorded sha256 (b55d1f03...) matched: install 1.6.0, install 1.6.2 over it, confirm the user-data marker survives, launch, uninstall and reinstall."
   ],
   "pendingReleaseChecks": [
     {

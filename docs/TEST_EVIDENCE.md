@@ -27,6 +27,7 @@ Machine-readable rows, log hashes, durations and machine data are in
 | `.deb` build | `bash scripts/build-deb.sh` (unsigned) | PASS — `650483f0…a710` |
 | Reproducibility | `bash scripts/reproducibility-check.sh` at one fixed path | PASS (fixed path) — archive `d0e5dd2d…5d98`, identical file manifests, 258 s |
 | Install / launch / uninstall / reinstall | `scripts/package-smoke-proot.sh` in a fresh Ubuntu 24.04.5 rootfs | PASS — install, 20 s launch, uninstall, reinstall (330 s) |
+| Upgrade from the published 1.6.0 | same harness with `--previous x-wallet-1.6.0-amd64.deb` (digest `b55d1f03…` verified) | PASS — 1.6.0 → 1.6.2, user-data marker preserved, launch, uninstall, reinstall (327 s) |
 | Package signature | `scripts/sign-release.sh` | **NOT RUN** — owner ceremony, see `docs/OWNER_SIGNING_RUNBOOK.md` |
 | Android APK | `scripts/build-apk.sh` | **NOT AVAILABLE** — owner keystore and incident approval required |
 

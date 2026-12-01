@@ -107,6 +107,7 @@ SQUASH_ALLOWED_PATHS = {
     "scripts/test_release_identity.py",
     "scripts/test-suite-fast.sh",
     "scripts/package-launch-smoke.sh",
+    "scripts/package-smoke-proot.sh",
 }
 
 

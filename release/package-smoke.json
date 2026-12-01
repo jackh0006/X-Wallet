@@ -31,5 +31,19 @@
     "prerequisites": "PASS - xvfb, xauth, ca-certificates, curl installed inside the rootfs",
     "reinstall": "PASS",
     "uninstall": "PASS - binary absent afterwards"
+  },
+  "upgradeRun": {
+    "durationSeconds": 327,
+    "log": "/tmp/opencode/evidence-1.6.2/install-upgrade.log",
+    "previous": "x-wallet-1.6.0-amd64.deb (sha256 b55d1f037c3bf71557878329252a57142c782d54aa870d674be0d8e78f6688ef, verified against the published release)",
+    "status": "PASS",
+    "steps": {
+      "dataMarkerPreserved": "PASS",
+      "installPrevious": "PASS - 1.6.0 installed in the fresh rootfs",
+      "launchXvfb20s": "PASS",
+      "reinstall": "PASS",
+      "uninstall": "PASS",
+      "upgrade": "PASS - 1.6.2 replaced 1.6.0"
+    }
   }
 }

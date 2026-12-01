@@ -7,7 +7,7 @@
   },
   "evidenceBundle": {
     "path": "release/evidence.json",
-    "sha256": "70eb7f6d0b70f8253e34a0592c39513a40a9b804584fbd7314ed1209be6e3b42",
+    "sha256": "2bb786c89e8818e2b238f66379816bdaff1074e484dc3adc3ec71b5bf519c76a",
     "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d"
   },
   "generatedFrom": "working-tree source facts; the exact commit is bound by release/evidence.json",

@@ -143,6 +143,7 @@ RELEASE_TOOLING_PATHS = {
     "scripts/test_release_identity.py",
     "scripts/test-suite-fast.sh",
     "scripts/package-launch-smoke.sh",
+    "scripts/package-smoke-proot.sh",
     "scripts/build_review_bundle.py",
     "scripts/verify-release-assets.sh",
     ".github/workflows/release-verify.yml",
