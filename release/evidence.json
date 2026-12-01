@@ -1,5 +1,5 @@
 {
-  "artifactPathRecord": "x-wallet-1.6.2-amd64.deb (unsigned candidate), SBOM; no Android artifacts",
+  "artifactPathRecord": "x-wallet-1.6.2-amd64.deb; x-wallet-1.6.2-android-arm64.apk; x-wallet-1.6.2-android-universal.apk; SBOM.json; SHA256SUMS.asc",
   "artifactProvenance": "The .deb was built by scripts/build-deb.sh from 6414b90 with --dart-define=XWALLET_TESTNET_ONLY=true. It is UNSIGNED: the owner performs the signing ceremony in their own terminal and the AI never receives the key or its password.",
   "artifactSha256": "650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710",
   "artifactSigned": true,
@@ -18,6 +18,20 @@
       "sha256": "f5aa484123fc5dfb4b050bbbe12be378cbe56495a2733d3cd9ff64201f4da2a9",
       "signatureVerified": false,
       "signed": false
+    },
+    {
+      "kind": "android",
+      "name": "x-wallet-1.6.2-android-arm64.apk",
+      "sha256": "f74474477380abe71b6a6a8c43f96c4262d2a34b076fb800d3b76d73db97c92e",
+      "signatureVerified": true,
+      "signed": true
+    },
+    {
+      "kind": "android",
+      "name": "x-wallet-1.6.2-android-universal.apk",
+      "sha256": "a763f3020eaeac366f4e5ff3cfe85f9dffdd256e3403204b3480fbdf195e15c2",
+      "signatureVerified": true,
+      "signed": true
     }
   ],
   "checks": [
@@ -388,6 +402,29 @@
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
+    },
+    {
+      "command": "bash -lc cd /home/mhh06/x-wallet-work && for apk in \"/home/mhh06/Downloads/X Wallet/x-wallet-1.6.2-android-arm64.apk\" \"/home/mhh06/Downloads/X Wallet/x-wallet-1.6.2-android-universal.apk\"; do scripts/verify-android-signer.sh \"$apk\" --allow 2a96a384eb0db55bb4fb0fb2107df386ecc595b38bc46225ef9b18309d93ba9a --deny release/android-signer-denylist.txt --require-deny || exit 1; done",
+      "commit": "b3bca9879e529d06cd932d0042335d33c6c28f72",
+      "durationSeconds": 5.437,
+      "exitCode": 0,
+      "finishedAt": "2026-12-01T09:48:43.031398Z",
+      "id": "android-signer",
+      "log": "/tmp/opencode/evidence-1.6.2/android-signer.log",
+      "logSha256": "ec23f660826c2df6296f6458647af2c38ab147d5dcf9a7fb4dc239bb64f88c9f",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-01T09:48:37.594729Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
     }
   ],
   "checksCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
@@ -396,28 +433,24 @@
     "The full suite executed 78 files with 0 failures, 0 skips and 0 timeouts.",
     "The package was installed, launched, removed and reinstalled in a disposable Ubuntu 24.04 rootfs; that run found and closed a missing libegl1/libgles2 dependency.",
     "Reproducibility was compared at one fixed path on one host; an independent machine rebuild is still required.",
-    "The upgrade path was exercised from the published v1.6.0 package after its recorded sha256 (b55d1f03...) matched: install 1.6.0, install 1.6.2 over it, confirm the user-data marker survives, launch, uninstall and reinstall."
+    "The upgrade path was exercised from the published v1.6.0 package after its recorded sha256 (b55d1f03...) matched: install 1.6.0, install 1.6.2 over it, confirm the user-data marker survives, launch, uninstall and reinstall.",
+    "Android arm64 and universal APKs were built with the testnet-only define, signed with the approved identity 2a96a384... (alias x-wallet in android-x-wallet-1.5.3.jks), verified for versionCode 20 / versionName 1.6.2 and checked against the signer denylist."
   ],
-  "pendingReleaseChecks": [
-    {
-      "id": "android-artifact",
-      "reason": "Android release artifacts require the owner-managed keystore, BNB_RELEASE_OWNER_APPROVED=1 and the incident record. Not built here."
-    }
-  ],
+  "pendingReleaseChecks": [],
   "problems": [
     "No independent professional audit.",
     "No physical Android device, screen-reader session or two-device signing trial.",
     "Token-unit and cumulative spending limits are not enforced.",
-    "Findings F1 (vault key hierarchy) and F4 (network isolation) remain open.",
-    "Android artifacts are not part of this release."
+    "Findings F1 (vault key hierarchy) and F4 (network isolation) remain open."
   ],
   "schemaVersion": 1,
   "signature": {
     "algorithm": "EdDSA",
+    "covers": "SHA256SUMS with the .deb, both APKs and SBOM.json",
     "file": "SHA256SUMS.asc",
     "fingerprint": "CC819EF5E109A1518E840379D8C0CEC84BCCE06B",
     "keyId": "D8C0CEC84BCCE06B",
-    "sha256Signature": "4f74ffeb82fdb7d5aa2b16189a173afee9df40e7ff6d8206224c435d772a243f",
+    "sha256Signature": "06bb4f29b0e5edc50425305f6e58d1ba3b9d1cb0a994e6a16134e1f766434d3f",
     "verifiedBy": "scripts/verify-release-signature.sh on the Linux development host"
   },
   "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",

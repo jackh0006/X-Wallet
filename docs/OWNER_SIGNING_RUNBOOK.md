@@ -103,20 +103,22 @@ never generates or imports a key.
 Run this yourself in your own terminal. Exporting the passwords into a command
 the AI runs would put them in that process's environment and shell history.
 
-The approved release keystore on this machine is:
+The approved release keystore on this machine is reachable at a stable path:
 
-    /home/mhh06/BNB-Wallet-GUI/keys/android-x-wallet-1.5.3.jks   alias: x-wallet
+    $HOME/.x-release/ANDROID-RELEASE-KEY.jks   alias: x-wallet
     certificate SHA-256:
     2A96A384EB0DB55BB4FB0FB2107DF386EEC595B38BC46225EF9B18309D93BA9A
     password: android-x-wallet-1.5.3.password.gpg (GPG-encrypted)
 
 `~/.x-release/x-release.jks` is a **different** identity (`E8169CCC…`). An APK
-signed with it cannot upgrade over a published install. Each keystore folder
-now carries a `RELEASE-KEY-INFO.txt` flag naming the real key.
+signed with it cannot upgrade over a published install. `ANDROID-RELEASE-KEY.jks`
+is a symlink to the real keystore; the `RELEASE-KEY-INFO.txt` flag beside each
+keystore records which is which. The password file is
+`android-x-wallet-1.5.3.password.gpg` next to the real keystore (GPG-encrypted).
 
 ```sh
 cd /home/mhh06/x-wallet-work
-export BNB_KEYSTORE=/home/mhh06/BNB-Wallet-GUI/keys/android-x-wallet-1.5.3.jks
+export BNB_KEYSTORE="$HOME/.x-release/ANDROID-RELEASE-KEY.jks"
 export BNB_KEY_ALIAS=x-wallet
 export BNB_STORE_PASS=<store password>
 export BNB_KEY_PASS=<key password>

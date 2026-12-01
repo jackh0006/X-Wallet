@@ -50,6 +50,7 @@ A declaration count is not a pass count. Pass/fail evidence comes only from a co
 | install-smoke | 0 | 330.422 | yes | a8f39b60e9019af5 |
 | install-upgrade | 0 | 327.255 | yes | 9fafa74a7f4f0a0d |
 | deb-signature | 0 | 0.133 | yes | b3f0fc34c4053b48 |
+| android-signer | 0 | 5.437 | yes | ec23f660826c2df6 |
 
 ## Artifacts
 
@@ -57,6 +58,8 @@ A declaration count is not a pass count. Pass/fail evidence comes only from a co
 |---|---|---|---|
 |  | 650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710 | yes | yes |
 |  | f5aa484123fc5dfb4b050bbbe12be378cbe56495a2733d3cd9ff64201f4da2a9 | no | NO |
+|  | f74474477380abe71b6a6a8c43f96c4262d2a34b076fb800d3b76d73db97c92e | yes | yes |
+|  | a763f3020eaeac366f4e5ff3cfe85f9dffdd256e3403204b3480fbdf195e15c2 | yes | yes |
 
 ## Android signing incident
 
@@ -112,4 +115,3 @@ Measured on: architecture=x86_64, cpuCount=2, dart=3.13.5, flutter=3.47.6 stable
 - No physical Android device, screen-reader session or two-device signing trial.
 - Token-unit and cumulative spending limits are not enforced.
 - Findings F1 (vault key hierarchy) and F4 (network isolation) remain open.
-- Android artifacts are not part of this release.

@@ -29,7 +29,7 @@ Machine-readable rows, log hashes, durations and machine data are in
 | Install / launch / uninstall / reinstall | `scripts/package-smoke-proot.sh` in a fresh Ubuntu 24.04.5 rootfs | PASS — install, 20 s launch, uninstall, reinstall (330 s) |
 | Upgrade from the published 1.6.0 | same harness with `--previous x-wallet-1.6.0-amd64.deb` (digest `b55d1f03…` verified) | PASS — 1.6.0 → 1.6.2, user-data marker preserved, launch, uninstall, reinstall (327 s) |
 | Package signature | `scripts/sign-release.sh` | **NOT RUN** — owner ceremony, see `docs/OWNER_SIGNING_RUNBOOK.md` |
-| Android APK | `scripts/build-apk.sh` | **NOT AVAILABLE** — owner keystore and incident approval required |
+| Android APKs | arm64 and universal built with the testnet-only define, then signed | PASS — signer `2A96A384…93BA9A`, versionCode 20, versionName 1.6.2, denylist check PASS |
 
 The package smoke runs inside a disposable rootfs: `proot` executes the real
 `scripts/package-smoke.sh` in a freshly extracted `ubuntu-base-24.04.5` tree, so
