@@ -45,7 +45,7 @@ dependencies:
   wallet: ^0.0.18
   flutter_localizations:
     sdk: flutter
-  asn1lib: ^1.6.8
+  asn1lib: ^1.6.9
   ffi: ^2.2.0
   synchronized: ^3.1.0
 
