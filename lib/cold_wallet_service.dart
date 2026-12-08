@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -6,15 +7,18 @@ import 'package:web3dart/web3dart.dart';
 
 import 'cold_wallet.dart';
 import 'cold_wallet_protocol.dart';
+import 'chain_policy.dart';
 import 'rpc_service.dart';
+import 'signing_authority.dart';
 import 'storage.dart';
 import 'wallet_core.dart';
 
 /// Stateful, persistent glue for the two halves of the cold-wallet workflow.
 ///
-/// Everything stored here is public: pairing addresses, unsigned requests and
-/// signed transactions. No seed, private key or passphrase ever enters this
-/// service. The actual signing remains in [WalletCore] and the online half
+/// Stored values include pairing addresses, unsigned requests, signed
+/// transactions and replay IDs. Signing methods receive a seed, private key
+/// or passphrase in memory, but do not store those values. The actual signing
+/// remains in [WalletCore] and the online half
 /// only ever receives a raw transaction whose signature was verified against
 /// the exact request it is about to broadcast.
 class ColdWalletService {
@@ -25,8 +29,11 @@ class ColdWalletService {
   static const String _pendingRequestsKey = 'cold_pending_requests_v1';
   static const String _signaturesKey = 'cold_signed_responses_v1';
   static const String _signedRequestIdsKey = 'cold_signed_request_ids_v1';
+  static const String _replayRegistryKey = 'cold_signed_request_ids_v2';
   static const String _broadcastHashesKey = 'cold_broadcast_hashes_v1';
   static const int _maxStored = 20;
+  static const int _maxReplayIds = 10000;
+  Future<void> _signTail = Future<void>.value();
 
   // ---------------------------------------------------------------- pairing --
 
@@ -72,6 +79,7 @@ class ColdWalletService {
     if (lifetime <= Duration.zero || lifetime > const Duration(hours: 24)) {
       throw const ColdProtocolException('Invalid request lifetime');
     }
+    ChainPolicy.requireChain(chainId, action: 'creating a signing request');
     final now = DateTime.now().toUtc();
     final id = _newRequestId();
     final request = ColdTxRequest(
@@ -182,7 +190,13 @@ class ColdWalletService {
     required String phrase,
     String passphrase = '',
     String path = WalletCore.defaultPath,
+    bool Function()? isAuthorized,
   }) async {
+    if (isAuthorized != null && !isAuthorized()) {
+      throw StateError(
+        'Cold signing was cancelled because the wallet or settings changed.',
+      );
+    }
     final addresses = WalletCore.deriveAddressList(
       phrase: phrase,
       passphrase: passphrase,
@@ -210,7 +224,7 @@ class ColdWalletService {
       passphrase: passphrase,
       path: signingPath,
     );
-    return _signWithKey(request: request, key: key);
+    return _signWithKey(request: request, key: key, isAuthorized: isAuthorized);
   }
 
   /// Signs a cold request with a raw private key (no recovery phrase).
@@ -221,32 +235,87 @@ class ColdWalletService {
   Future<ColdTxSignature> signRequestWithKey({
     required ColdTxRequest request,
     required EthPrivateKey key,
-  }) => _signWithKey(request: request, key: key);
+    bool Function()? isAuthorized,
+  }) => _signWithKey(request: request, key: key, isAuthorized: isAuthorized);
 
   Future<ColdTxSignature> _signWithKey({
     required ColdTxRequest request,
     required EthPrivateKey key,
+    bool Function()? isAuthorized,
   }) async {
+    final prior = _signTail;
+    final finished = Completer<void>();
+    _signTail = finished.future;
+    await prior;
+    try {
+      return await _signWithKeyLocked(
+        request: request,
+        key: key,
+        isAuthorized: isAuthorized,
+      );
+    } finally {
+      finished.complete();
+    }
+  }
+
+  Future<ColdTxSignature> _signWithKeyLocked({
+    required ColdTxRequest request,
+    required EthPrivateKey key,
+    bool Function()? isAuthorized,
+  }) async {
+    void requireAuthorization() {
+      if (isAuthorized != null && !isAuthorized()) {
+        throw StateError(
+          'Cold signing was cancelled because the wallet or settings changed.',
+        );
+      }
+    }
+
+    requireAuthorization();
     ColdWalletProtocol.validateRequest(request);
+    _requireAuthority(
+      request,
+      action: 'offline signing',
+      // The caller's veto is consulted at the documented points below; this
+      // early pass only applies the durable policy, session and chain checks.
+    );
     final id = request.id;
     if (id == null || id.isEmpty) {
       throw const ColdProtocolException('Request has no unique ID');
     }
     final expectedHash = ColdWalletProtocol.requestHash(request);
+    if (key.address.eip55With0x.toLowerCase() != request.from.toLowerCase()) {
+      throw const ColdProtocolException(
+        'The unlocked private key does not match the request "from" address',
+      );
+    }
     final existing = await signatureForRequest(id);
     if (existing != null) {
       if (existing.requestHash?.toLowerCase() == expectedHash.toLowerCase()) {
+        final checked = WalletCore.verifyColdSignatureDetailed(
+          request: request,
+          signature: existing,
+          expectedFrom: request.from,
+        );
+        if (!checked.ok) {
+          throw StateError('Stored signature failed verification.');
+        }
+        requireAuthorization();
         return existing;
       }
       throw const ColdProtocolException(
         'This request ID was already signed with different bytes',
       );
     }
-    if (key.address.eip55With0x.toLowerCase() != request.from.toLowerCase()) {
-      throw const ColdProtocolException(
-        'The unlocked private key does not match the request "from" address',
-      );
-    }
+    await _reserveRequestId(id);
+    requireAuthorization();
+    // Re-assert the authoritative checks immediately before the signature is
+    // produced: the reservation above awaited storage.
+    _requireAuthority(
+      request,
+      action: 'offline signing',
+      isAuthorized: isAuthorized,
+    );
 
     final signature = WalletCore.signTransactionWithKey(
       privateKey: key,
@@ -264,8 +333,57 @@ class ColdWalletService {
       );
     }
     await _appendSignature(signature);
-    await _appendUnique(_signedRequestIdsKey, id);
     return signature;
+  }
+
+  /// Reserve before signing to prevent reuse after a failed response write,
+  /// provided the preferences write survives. IDs are not evicted here.
+  Future<void> _reserveRequestId(String id) async {
+    final prefs = AppStorage.prefs;
+    final registry = prefs.getStringList(_replayRegistryKey);
+    // Older installations kept only the latest 20 IDs. Preserve all IDs still
+    // available there; IDs already evicted before upgrade cannot be recovered.
+    final legacy =
+        prefs.getStringList(_signedRequestIdsKey) ?? const <String>[];
+    final entries = <String>{...?registry, ...legacy};
+    if (registry == null) {
+      // A crash in the old write sequence could leave a saved response with
+      // no corresponding v1 ID. Preserve those IDs during first migration.
+      for (final envelope
+          in prefs.getStringList(_signaturesKey) ?? const <String>[]) {
+        try {
+          entries.add(
+            ColdWalletProtocol.decodeSignatureEnvelope(envelope).requestId,
+          );
+        } catch (_) {
+          throw StateError(
+            'Legacy cold signing responses are unreadable; migration refused.',
+          );
+        }
+      }
+    }
+    final validId = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
+    if (entries.any((entry) => !validId.hasMatch(entry))) {
+      throw StateError('Cold signing replay registry is corrupt.');
+    }
+    if (entries.contains(id)) {
+      throw const ColdProtocolException(
+        'This request ID was already signed or reserved; its response is unavailable.',
+      );
+    }
+    if (entries.length >= _maxReplayIds) {
+      throw StateError(
+        'Cold signing replay registry is full; signing is disabled.',
+      );
+    }
+    entries.add(id);
+    final saved = await prefs.setStringList(
+      _replayRegistryKey,
+      entries.toList(),
+    );
+    if (!saved) {
+      throw StateError('Could not persist the cold signing reservation.');
+    }
   }
 
   Future<ColdTxSignature?> signatureForRequest(String requestId) async {
@@ -296,10 +414,13 @@ class ColdWalletService {
   Future<void> _appendSignature(ColdTxSignature signature) async {
     final envelope = ColdWalletProtocol.encodeSignature(signature);
     final existing = AppStorage.prefs.getStringList(_signaturesKey) ?? const [];
-    await AppStorage.prefs.setStringList(
+    final saved = await AppStorage.prefs.setStringList(
       _signaturesKey,
       _bounded([envelope, ...existing]),
     );
+    if (!saved) {
+      throw StateError('Could not persist the cold signing response.');
+    }
   }
 
   // ---------------------------------------------------- online verification --
@@ -386,6 +507,9 @@ class ColdWalletService {
     if (!verified.ok) {
       throw StateError(verified.reason);
     }
+    // The companion needs the same policy and session checks before it hands
+    // signed bytes to a node, so a direct caller cannot broadcast around them.
+    _requireAuthority(request, action: 'broadcast');
     final raw = verified.rawSignedTx!;
     final expectedHash = verified.txHash!;
     final returned = await rpc.sendRawHex(raw);
@@ -409,9 +533,13 @@ class ColdWalletService {
   }
 
   Future<bool> isRequestSigned(String requestId) async {
-    final ids =
-        AppStorage.prefs.getStringList(_signedRequestIdsKey) ?? const [];
-    return ids.contains(requestId);
+    final prefs = AppStorage.prefs;
+    return (prefs.getStringList(_replayRegistryKey) ?? const []).contains(
+          requestId,
+        ) ||
+        (prefs.getStringList(_signedRequestIdsKey) ?? const []).contains(
+          requestId,
+        );
   }
 
   Future<void> _appendUnique(String key, String value) async {
@@ -423,6 +551,34 @@ class ColdWalletService {
   }
 
   // --------------------------------------------------------------- helpers --
+
+  /// The authoritative check shared with the hot signer. It is applied inside
+  /// the service so a direct call cannot skip the screen that normally runs it.
+  static void _requireAuthority(
+    ColdTxRequest request, {
+    required String action,
+    bool Function()? isAuthorized,
+  }) {
+    SigningAuthority.requireNativeTransfer(
+      action: action,
+      chainId: request.chainId,
+      from: request.from,
+      recipient: request.to,
+      valueWei: _quantity(request.value),
+      nativeSymbol: ChainPolicy.nativeSymbolFor(request.chainId) ?? 'ETH',
+      isAuthorized: isAuthorized,
+    );
+  }
+
+  static BigInt _quantity(String hex) {
+    final clean = hex.trim().toLowerCase().replaceFirst('0x', '');
+    if (clean.isEmpty) return BigInt.zero;
+    final parsed = BigInt.tryParse(clean, radix: 16);
+    if (parsed == null) {
+      throw const ColdProtocolException('Invalid request quantity');
+    }
+    return parsed;
+  }
 
   /// Even-length lowercase hex quantity. Protocol requests are JSON, so there
   /// is no RLP rule forcing the shortest integer representation here.
@@ -452,6 +608,7 @@ class ColdWalletService {
       _pendingRequestsKey,
       _signaturesKey,
       _signedRequestIdsKey,
+      _replayRegistryKey,
       _broadcastHashesKey,
     ]) {
       await AppStorage.prefs.remove(key);

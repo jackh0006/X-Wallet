@@ -1,8 +1,21 @@
 import 'package:bnb_wallet_gui/models.dart';
 import 'package:bnb_wallet_gui/tor_manager.dart';
+import 'package:bnb_wallet_gui/net/network_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('cold transition refuses managed Tor startup', () async {
+    NetworkGate.coldOrTransitioning = true;
+    addTearDown(() => NetworkGate.coldOrTransitioning = false);
+    await expectLater(
+      TorManager.instance.start(
+        port: 9050,
+        bridgeType: TorBridgeType.none,
+        bridgeLines: const [],
+      ),
+      throwsA(isA<TorStartException>()),
+    );
+  });
   group('GlobalProxyConfig.fromUrl', () {
     test('parses SOCKS5 and SOCKS5h with auth and default ports', () {
       final plain = GlobalProxyConfig.fromUrl('socks5://proxy.example');

@@ -60,13 +60,13 @@ shows a **one-time warning per node** before you add one, and offers
 - **Vault (encrypted):** `bnb-wallet-vault.bin` — seed/keys sealed with
   XChaCha20-Poly1305 under an Argon2id-derived key (64 MiB, t=3, p=4).
 - **Receipt archive (encrypted):** `bnb-wallet-receipts.bin`, key derived
-  from wallet secret + a device drawer secret, envelope `BNBRCPT1`, capped
-  at 200 entries.
-- **Plain preferences:** network choice, chosen RPC, phone book (public
-  node addresses + labels), custom token contracts, hidden-token keys, a
-  watch-only public address, Lite-mode flag, the pending-tx status list and
-  the state discussed above. Nothing secret is in there; the phone book and
-  user token links are shareable JSON.
+  from wallet secret + a device drawer secret, envelope `BNBRCPT1`. Writes
+  exceeding 5 MiB are refused rather than discarding older receipts.
+- **Encrypted device metadata:** settings, watch-only addresses, cold pairing
+  and replay records are protected by a separate password. Pending transactions
+  with known owners move into their wallet vault when it is unlocked. Unknown
+  owners remain in metadata. Legacy preferences are removed after verification,
+  but old blocks, snapshots and backups can retain plaintext.
 - **API keys** (optional BscScan key): secure on-device storage.
 - **Encrypted activity log:** `bnb-wallet-log.bin`, envelope `BNBLOG01`,
   XChaCha20-Poly1305 under a key derived from the wallet key and the device
@@ -75,8 +75,8 @@ shows a **one-time warning per node** before you add one, and offers
   views). Signed transactions and secret material are never written to it.
 - **Raw RPC panel:** the last 50 request/response pairs are kept in memory
   only for "View raw request", never on disk.
-- **Watch-only profile:** its public address is a plain preference; there is
-  no key or seed for it on this device.
+- **Watch-only profile:** its address is stored in encrypted device metadata.
+  There is no key or seed for it on this device.
 
 ## Backups
 

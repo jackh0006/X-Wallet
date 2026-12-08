@@ -2043,12 +2043,6 @@
       "version": "0.0.0"
     },
     {
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "a4b95506cbd962fa403e862777432671d36511230c4aedd125a28ddb922e6399"
-        }
-      ],
       "name": "socks5_proxy",
       "properties": [
         {
@@ -2057,13 +2051,13 @@
         },
         {
           "name": "download_source",
-          "value": "https://pub.dev"
+          "value": ""
         }
       ],
-      "purl": "pkg:dart/socks5_proxy@2.1.2",
+      "purl": "pkg:dart/socks5_proxy@2.1.2+xwallet.1",
       "scope": "required",
       "type": "library",
-      "version": "2.1.2"
+      "version": "2.1.2+xwallet.1"
     },
     {
       "hashes": [
@@ -2986,7 +2980,7 @@
       "description": "Local, non-custodial EVM wallet (deb).",
       "name": "bnb_wallet_gui",
       "type": "application",
-      "version": "1.6.0"
+      "version": "1.6.2"
     },
     "properties": [
       {

@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'models.dart';
+import 'net/network_gate.dart';
+import 'storage.dart';
 
 /// Result of looking for the Tor daemon and its pluggable transports.
 class TorProbe {
@@ -147,6 +149,11 @@ class TorManager extends ChangeNotifier {
     GlobalProxyConfig? upstream,
     int chainDepth = 1,
   }) async {
+    if (NetworkGate.coldOrTransitioning || AppStorage.walletModeIndex == 1) {
+      throw const TorStartException(
+        'Cold-signer mode blocks starting managed Tor.',
+      );
+    }
     if (!supported) {
       throw const TorStartException(
         'Managed Tor is only available on Linux. On Android use Orbot in '
@@ -173,6 +180,7 @@ class TorManager extends ChangeNotifier {
     }
     if (_process != null || _chainProcesses.isNotEmpty) await stop();
 
+    _intentionalStop = false;
     _starting = true;
     _ready = false;
     _bootstrapPercent = 0;
@@ -242,10 +250,23 @@ class TorManager extends ChangeNotifier {
         await configFile.writeAsString(config, flush: true);
         await _chmod(configFile.path, '600');
 
+        if (NetworkGate.coldOrTransitioning ||
+            AppStorage.walletModeIndex == 1) {
+          throw const TorStartException(
+            'Cold-signer mode blocks starting managed Tor.',
+          );
+        }
         final process = await Process.start(probe.torPath!, [
           '-f',
           configFile.path,
         ], runInShell: false);
+        if (NetworkGate.coldOrTransitioning ||
+            AppStorage.walletModeIndex == 1) {
+          process.kill(ProcessSignal.sigterm);
+          throw const TorStartException(
+            'Cold-signer mode blocks starting managed Tor.',
+          );
+        }
         final bootstrap = Completer<void>();
         final stdout = process.stdout
             .transform(utf8.decoder)
@@ -263,13 +284,21 @@ class TorManager extends ChangeNotifier {
           _stdout = stdout;
           _stderr = stderr;
           _exited = Completer<int>();
-          unawaited(process.exitCode.then(_handleExit));
+          unawaited(
+            process.exitCode.then((code) {
+              if (identical(_process, process)) _handleExit(code);
+            }),
+          );
         } else {
           _chainProcesses.add(process);
           _chainDirectories.add(directory);
           _chainSubscriptions.addAll([stdout, stderr]);
           unawaited(
-            process.exitCode.then((code) => _handleChainExit(hop, code)),
+            process.exitCode.then((code) {
+              if (_chainProcesses.contains(process)) {
+                _handleChainExit(hop, code);
+              }
+            }),
           );
         }
 

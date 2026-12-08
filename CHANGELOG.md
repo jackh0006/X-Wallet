@@ -3,11 +3,114 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.0.1 — 2026-12-08
+
+- Port the 1.6.1/1.6.2 security hardening into the 2.0 multi-chain line:
+  service-side signing authorization, encrypted device metadata, SOCKS5
+  hardening, cold-mode network gates, user-agent scrubbing, archive
+  preservation and safer replacement/cancellation broadcasting.
+- Keep the 2.0.x mainnet-capable build. Testnet-only packaging is now an
+  explicit `XWALLET_TESTNET_ONLY=1` build choice.
+- Make unlocking a saved wallet stop resetting the idle timer: keyboard
+  activity counts, a fresh unlock gets a grace period, and the default
+  auto-lock is five minutes instead of one.
+- Reduce background traffic: no automatic price refresh or RPC connection
+  while the window is not in use, and refresh only on demand or on resume.
+
 ## 2.0.0-rc.1 — 2026-11-13
 
 - Pre-release with BTC/LTC/DOGE transparent UTXO support.
 - Real regtest transactions and independent signature verification.
 - MWEB and PSBT are not included; see `RISKS.md`.
+
+## 1.6.2 — enforced testnet-only build, service-side signing policy
+
+Use newly created test keys and testnet assets only. This candidate accepts
+only BNB Smart Chain Testnet (97) and Ethereum Sepolia (11155111); mainnet
+chains are refused at selection, import, signing and broadcast, and a restored
+configuration cannot re-enable them.
+
+### Changes
+
+- Enforce the spending policy, the live wallet session and the signing address
+  inside the signing services themselves, so cold signing, cold companion
+  broadcast, hot signing and dust signing fail closed even when called
+  directly with no screen.
+- Refuse to sign while the wallet is locked or has no authenticated session.
+- Treat an unreadable stored allowlist as frozen instead of silently dropping
+  the restriction.
+- Compile the chain allowlist into release packages and coerce a restored
+  mainnet preference or a restored mainnet pairing to the testnet rules.
+- Show mainnet chains as unavailable in Settings on a testnet-only build.
+- Regenerate the release manifest, test inventory and status documents for
+  `1.6.2+20` instead of leaving 1.6.0 evidence next to a 1.6.1 manifest.
+
+### Known limitations
+
+Physical-device, screen-reader and two-device signing trials remain open.
+Token-unit and cumulative spending limits are not enforced. Candidate packages
+are unsigned until the owner's signing ceremony, and the audit remains
+internal, not independent. See the [release notes](docs/releases/1.6.2.md) and
+[self-audit report](docs/SELF_AUDIT_REPORT.md).
+
+## 1.6.1 — self-audited, testnet-only pre-release
+
+Use newly created test keys and testnet assets only. Do not import keys
+protecting real funds or send real assets. The application can select mainnet,
+so users must select a testnet explicitly. The candidate is internally
+self-audited and has not received an independent professional security audit.
+
+### Known limitations
+
+Physical-device, screen-reader and two-device signing trials remain open.
+Reproducibility has been checked at a fixed path on one machine, and candidate
+release artifacts and independent rebuilds remain outstanding. Parser and
+mutation coverage is incomplete. The cold signing UI checks the spending policy,
+while the underlying signing service relies on caller-supplied authorization. Named proxies can require bootstrap DNS, user-selected DoH is unsupported,
+and prior plaintext may persist in backups, snapshots or old storage blocks.
+See the [privacy model](docs/PRIVACY_MODEL.md) and
+[self-audit report](docs/SELF_AUDIT_REPORT.md).
+
+### Changes
+
+- Encrypt device metadata with an independent password and migrate settings, pairing and pending records after verifying the encrypted copy (1326e1e).
+- Refuse SOCKS5 hostname-form proxy replies before resolving the supplied name (1d38f85). DNS over HTTPS remains unsupported.
+- Restrict this candidate to testnet only.
+
+- Send SOCKS5 destination names to the proxy and require TLS 1.2 or later.
+
+- Correct the network and native currency shown for cold transaction review,
+  and record cold broadcasts under their actual network.
+- Preserve exact BIP-39 passphrases during import, cold pairing and signing;
+  make long signing reviews scroll on smaller screens.
+- Refuse a missing transaction sender when a sender was reviewed, and show the
+  active native asset in spending-limit errors.
+- Reject token requests that also transfer native currency, and show the token
+  owner for cold `transferFrom` reviews.
+- Show unknown token amounts as base units instead of assuming 18 decimals.
+- Refuse token requests with missing or mismatched contracts and reject
+  non-canonical address padding in cold transaction calldata.
+- Reserve cold request IDs before signing and stop signing when the replay
+  registry is full rather than evicting IDs silently.
+- Warn before opening a transaction in an external browser, including that the
+  browser may not use the wallet's proxy or Tor settings.
+- Preserve unreadable receipt and activity archives instead of replacing them;
+  keep a confirmed transaction in the waiting list if its receipt cannot be
+  saved safely.
+- Recheck the active wallet session and spending settings immediately before
+  cold and hot signing; use zero native value for cancellation policy checks.
+- Block the privacy-route test in cold mode and reject new requests through
+  wallet HTTP clients while persisted cold mode is active; close registered
+  wallet HTTP clients when entering cold mode.
+- Block external network links in cold mode and stop wallet-managed Tor when
+  switching into cold mode.
+- Disclose node-specific routing overrides, warn before choosing direct routing,
+  and describe unavailable proxy settings and unencrypted HTTP accurately.
+- Preserve receipts beyond 200 entries; reject oversized archive writes without
+  replacing existing history.
+- Save signed replacement and cancellation transactions before broadcasting;
+  preserve uncertain broadcast outcomes for review.
+>>>>>>> v1.6.2
 
 ## 1.6.0 — 2026-11-13
 

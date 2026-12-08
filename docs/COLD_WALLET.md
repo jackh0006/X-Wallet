@@ -1,14 +1,15 @@
 # Cold Wallet Mode — operator and developer guide
 
-Status: implemented and self-verified. **Not independently reviewed.** Use on
-the current testnet (chain id 97) or with small amounts until an external
-review exists. The security assessment is in [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md).
+Status: self-audited, testnet-only pre-release. Use newly created test keys
+and testnet assets only. Do not use keys that protect real funds. Select a
+testnet explicitly because the application also exposes mainnet networks.
+The testnet-only policy is guidance and is not enforced by the app. The security assessment is in [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md).
 
-## What the mode guarantees
+## Mode behavior and boundaries
 
 - The **cold signer** holds the seed/private key in process memory only while
-  unlocked, and has **no network access**: `RpcService` is put offline and
-  `connect()` fails closed. It never prepares or broadcasts a transaction.
+  unlocked. The app puts `RpcService` offline and the network gate closes
+  registered clients. Device-wide isolation requires separate controls. It never prepares or broadcasts a transaction.
 - The **online companion** holds **no seed and no private key**. It prepares
   an unsigned EIP-1559 request, imports the cold device's signed response,
   independently re-verifies every byte, and only then broadcasts.
@@ -176,7 +177,7 @@ truncating them.
 
 ## Limits
 
-- Version 1.1.0 enables BSC mainnet (56) and testnet (97); other EVM networks are not yet enabled.
+- The chain registry includes BNB Smart Chain mainnet (56), BNB Smart Chain testnet (97), Ethereum mainnet (1), and Sepolia (11155111). Use only the testnets with this pre-release.
 - Only EIP-1559; legacy fee requests are not created for the cold flow.
 - Access lists are rejected.
 - First 20 default BIP-44 accounts only (`m/44'/60'/0'/0/0..19`). Custom

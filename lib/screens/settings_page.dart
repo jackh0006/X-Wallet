@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
+
 import '../localized_text.dart';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -11,12 +13,12 @@ import 'package:flutter/services.dart'
 
 import '../app_state.dart';
 import '../chains.dart';
+import '../chain_policy.dart';
 import '../app_version.dart';
 import '../models.dart';
 import '../platform_files.dart';
 import '../price_service.dart';
 import '../net/privacy_client.dart';
-import '../rpc_service.dart';
 import '../security.dart';
 import '../storage.dart';
 import '../token_logos.dart';
@@ -29,6 +31,51 @@ import 'inspect_page.dart';
 import 'donations_dialog.dart';
 import 'logs_page.dart';
 import 'privacy_dialogs.dart';
+
+/// Describes when the global-route test does not represent the selected node.
+String privacyNodeRouteDisclosure(RpcNode? node, String inheritedDescription) {
+  if (node == null || node.transport == NodeTransport.inherit) {
+    return inheritedDescription;
+  }
+  final label = switch (node.transport) {
+    NodeTransport.direct => 'direct HTTPS',
+    NodeTransport.tor => 'Tor',
+    NodeTransport.customProxy => 'custom SOCKS5 proxy',
+    NodeTransport.httpConnect => 'HTTP CONNECT proxy',
+    NodeTransport.inherit => 'global',
+  };
+  return 'The selected node has its own $label route. '
+      'This global-route IP test does not measure that node’s route; '
+      'a direct override may reveal your real IP.';
+}
+
+/// Labels the route actually selected for a node, including global proxy priority.
+String privacyNodeTransportLabel(
+  RpcNode node,
+  GlobalProxyConfig proxy,
+  bool torEnabled,
+) {
+  final direct = switch (Uri.tryParse(node.url)?.scheme.toLowerCase()) {
+    'https' => 'Direct HTTPS',
+    'http' => 'Direct HTTP',
+    _ => 'Direct (invalid URL)',
+  };
+  if (node.transport != NodeTransport.inherit) {
+    return switch (node.transport) {
+      NodeTransport.direct => direct,
+      NodeTransport.tor => 'Tor (SOCKS5)',
+      NodeTransport.customProxy => 'Custom SOCKS5 proxy',
+      NodeTransport.httpConnect => 'HTTP CONNECT proxy',
+      NodeTransport.inherit => 'Inherit (global)',
+    };
+  }
+  if (proxy.type != ProxyType.none) {
+    return proxy.enabled
+        ? '${proxy.type.label} (global)'
+        : '${proxy.type.label} (incomplete; blocked)';
+  }
+  return torEnabled ? 'Tor (SOCKS5)' : direct;
+}
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -281,6 +328,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () async {
+                      if (!allowExternalNetwork(context)) return;
                       final opened = await launchUrl(
                         Uri.parse('https://orbot.app/'),
                         mode: LaunchMode.externalApplication,
@@ -374,8 +422,6 @@ class _SettingsPageState extends State<SettingsPage> {
     final route = appState
         .rpc
         .routeDescription; // e.g. "Direct HTTPS" / "Tor via 127.0.0.1:9050"
-    final isTor = appState.torEnabled;
-    final isPrivate = isTor || appState.proxyEnabled;
 
     return InfoCard(
       child: Column(
@@ -394,44 +440,27 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 14),
           _privacyCard(
             title: 'Your ISP / DPI (internet provider, firewalls)',
-            canSee: isPrivate
-                ? [
-                    'You connect to a Tor guard relay (public IP).',
-                    'Tor TLS-like handshake (DPI often recognises Tor).',
-                    'Traffic volume and timing patterns.',
-                  ]
-                : [
-                    'Your real IP address.',
-                    'The RPC hostname (SNI in TLS handshake).',
-                    'Traffic volume and timing.',
-                    'DNS queries for the RPC hostname (unless DoH).',
-                  ],
-            cannotSee: isPrivate
-                ? [
-                    'Which RPC you talk to (hidden inside Tor).',
-                    'RPC payload (addresses, amounts, signed tx).',
-                    'Destination hostname.',
-                  ]
-                : [
-                    'RPC payload — TLS encrypts it.',
-                    'Your seed/keys/password (never leave device).',
-                    'Device model, OS, app version, locale (never sent).',
-                  ],
+            canSee: [
+              'Your connection endpoint, traffic volume and timing.',
+              'DNS queries or destination information, depending on the route.',
+            ],
+            cannotSee: [
+              'Validated HTTPS encrypts request contents in transit.',
+              'Tor or a proxy can conceal some destinations; verify the actual node route and DNS behavior.',
+            ],
           ),
           const SizedBox(height: 10),
           _privacyCard(
             title: 'The RPC node (the door you chose)',
             canSee: [
-              'Your IP (or Tor exit IP if Tor is on).',
+              'The IP address used by the selected node route.',
               'Every RPC call: balances, nonces, gas price, broadcasts.',
               'Linkage of addresses you query in the same circuit/connection.',
               'Timing and request patterns.',
             ],
             cannotSee: [
-              'Your seed words or private keys (signing is local).',
-              'Device info (model, OS, app version, locale).',
-              'What a transaction means to you (only on-chain data).',
-              'Balances you hold elsewhere.',
+              'The wallet signs locally and does not intentionally include keys or seed in RPC calls.',
+              'TLS characteristics, timing and other metadata can still fingerprint a client.',
             ],
           ),
           const SizedBox(height: 10),
@@ -443,13 +472,11 @@ class _SettingsPageState extends State<SettingsPage> {
               'Gas paid, nonce, block position.',
             ],
             cannotSee: [
-              'Your real-world identity (unless you link it).',
-              'Your IP or location.',
-              'Your keys or seed.',
+              'Identity is not a blockchain field, but transactions can be linked to people or IP addresses by other information.',
             ],
           ),
           const SizedBox(height: 14),
-          if (!isPrivate) ...[
+          ...[
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -466,8 +493,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Direct mode: your ISP sees the RPC hostname and your IP. '
-                      'Enable Tor or a proxy to hide both.',
+                      'A node can override the global route. Tor or a proxy '
+                      'does not guarantee anonymity; check the selected node, '
+                      'DNS behavior and external browser separately.',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 13,
@@ -500,6 +528,9 @@ class _SettingsPageState extends State<SettingsPage> {
   /// Returns the public IP exactly as an outside service sees it on the
   /// currently configured route. This is the IP the RPC/explorer can see.
   Future<String> _publicIpThroughRoute() async {
+    if (appState.coldMode || appState.rpc.offline) {
+      throw StateError('Cold-signer mode blocks network requests.');
+    }
     final client = createRpcClient();
     try {
       final response = await client
@@ -519,8 +550,16 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<String> _runPrivacyRouteTest() async {
-    final tor = appState.torEnabled;
+    if (appState.coldMode || appState.rpc.offline) {
+      throw StateError('Cold-signer mode blocks network requests.');
+    }
     final proxy = appState.globalProxy;
+    final tor = proxy.type == ProxyType.none && appState.torEnabled;
+    if (proxy.type != ProxyType.none && !proxy.enabled) {
+      throw StateError(
+        'The selected proxy is incomplete; requests are blocked.',
+      );
+    }
     final config = tor
         ? GlobalProxyConfig(
             type: ProxyType.socks5h,
@@ -534,7 +573,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (tor || proxy.enabled) {
         final message = await probeProxyRoute(
           config,
-          BnbNetworks.mainnetFallbacks.first,
+          appState.rpc.configuredRpc,
         );
         final elapsed = DateTime.now().difference(started).inMilliseconds;
         return '$message\nPublic IP seen by the outside service: $publicIp\n'
@@ -553,38 +592,51 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   String _privacyRouteReport(String testResult) {
-    final tor = appState.torEnabled;
     final proxy = appState.globalProxy;
+    final tor = proxy.type == ProxyType.none && appState.torEnabled;
     final upstream = appState.torUpstream;
     final chain = appState.torChainDepth;
     final route = tor
         ? 'Managed/external Tor${upstream.enabled ? ' after ${upstream.description}' : ''}${chain > 1 ? ' · chain depth $chain' : ''}'
+        : proxy.type != ProxyType.none && !proxy.enabled
+        ? '${proxy.type.label} — incomplete; requests blocked'
         : proxy.enabled
         ? proxy.description
         : 'Direct HTTPS';
 
     final isp = tor
         ? (upstream.enabled
-              ? 'Sees a connection to your VPN/VLESS endpoint, not the RPC host.'
-              : 'Sees a connection to a Tor guard relay, not the RPC host.')
+              ? 'Can see a connection to the configured upstream and traffic timing.'
+              : 'Can see a connection to a Tor guard and traffic timing.')
+        : proxy.type != ProxyType.none && !proxy.enabled
+        ? 'No connection is made while the proxy configuration is incomplete.'
         : proxy.enabled
-        ? 'Sees a connection to the proxy endpoint, not the RPC host.'
-        : 'Sees your real IP, the RPC hostname (SNI), and traffic timing.';
-    final vps = upstream.enabled
-        ? 'Your VPS sees your real IP and the Tor connection leaving for a guard. It does not see the RPC payload.'
-        : 'No VPS is configured before Tor; the Tor guard is the first external hop.';
+        ? 'Can see a connection to the proxy; local DNS or other traffic may reveal destinations.'
+        : 'May see the RPC destination and traffic timing.';
+    final vps = tor && upstream.enabled
+        ? 'Your upstream provider can see your connection and the Tor guard destination; encrypted traffic still exposes timing.'
+        : 'No configured Tor upstream is active for this route.';
     final guard = tor
-        ? 'The Tor guard sees your VPN/VPS IP (or your real IP in direct Tor). The exit sees the RPC request, but not your keys.'
+        ? 'The guard sees the connecting IP. The exit can see the destination and timing; HTTPS, when used, protects request contents in transit.'
         : 'No Tor guard is used in this route.';
-    final node = tor
-        ? 'The RPC node sees the Tor exit IP, the RPC calls, and address query linkage. It never sees your keys or seed.'
+    var node = tor
+        ? 'The RPC node sees the Tor exit IP, RPC calls and address query linkage. Wallet requests are not intended to include keys or seed.'
+        : proxy.type != ProxyType.none && !proxy.enabled
+        ? 'No request is sent while the proxy configuration is incomplete.'
         : proxy.enabled
-        ? 'The RPC node sees the proxy exit IP, the RPC calls, and address query linkage. It never sees your keys or seed.'
-        : 'The RPC node sees your real IP, the RPC calls, and address query linkage. It never sees your keys or seed.';
+        ? 'The RPC node sees the IP used by the proxy, RPC calls and address query linkage. The proxy may use your own IP. Wallet requests are not intended to include keys or seed.'
+        : 'The RPC node sees your real IP, RPC calls and address query linkage. Wallet requests are not intended to include keys or seed.';
+    final selectedUrl = appState.rpc.activeRpc.isNotEmpty
+        ? appState.rpc.activeRpc
+        : appState.rpc.configuredRpc;
+    final selected = appState.nodes
+        .where((n) => n.url == selectedUrl)
+        .firstOrNull;
+    node = privacyNodeRouteDisclosure(selected, node);
     final chainView =
-        'The public blockchain sees addresses, amounts, timestamps, and contract calls forever. It does not see your IP or identity unless you link them.';
+        'On-chain data includes addresses, amounts, timestamps and contract calls. Network observers can still associate activity with an IP address.';
 
-    return 'Route: $route\n\n'
+    return 'Global route: $route\n\n'
         'REAL TEST RESULT\n$testResult\n\n'
         'WHAT EACH PARTY SEES\n'
         '• Your ISP / DPI: $isp\n'
@@ -592,11 +644,15 @@ class _SettingsPageState extends State<SettingsPage> {
         '• Tor guard/exit: $guard\n'
         '• RPC node: $node\n'
         '• Public blockchain: $chainView\n\n'
-        'The public IP above is what an outside service saw on this exact route. '
-        'In Tor/proxy mode it is the exit IP, not your device IP.';
+        'The public IP above is what the lookup service saw on the global route. '
+        'A node-specific override can use a different route.';
   }
 
   Future<void> _testPrivacyRoute() async {
+    if (appState.coldMode || appState.rpc.offline) {
+      showInfo(context, 'Cold-signer mode blocks network requests.');
+      return;
+    }
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -669,7 +725,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// A card showing what a party CAN see and CANNOT see.
+  /// A card summarizing observations and limits, not a privacy guarantee.
   Widget _privacyCard({
     required String title,
     required List<String> canSee,
@@ -696,7 +752,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '✅ CAN see:',
+            'May observe:',
             style: TextStyle(color: color.error, fontSize: 12),
           ),
           const SizedBox(height: 4),
@@ -710,7 +766,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           const SizedBox(height: 8),
           Text(
-            '❌ CANNOT see:',
+            'Protection and limits:',
             style: TextStyle(color: color.tertiary, fontSize: 12),
           ),
           const SizedBox(height: 4),
@@ -841,19 +897,32 @@ class _SettingsPageState extends State<SettingsPage> {
                 ChoiceChip(
                   label: Text('${chain.name} · ${chain.chainId}'),
                   selected: appState.rpc.network == chain.key,
-                  onSelected: (_) async {
-                    await appState.setNetwork(chain.key);
-                    _rpcController.text = appState.rpc.configuredRpc;
-                    if (mounted) {
-                      showInfo(
-                        context,
-                        'Switched to ${chain.name} (chain ${chain.chainId}).',
-                      );
-                    }
-                  },
+                  // A testnet-only build shows mainnet as visibly unavailable
+                  // instead of accepting a tap and throwing later.
+                  onSelected: ChainPolicy.isAllowedNetwork(chain.key)
+                      ? (_) async {
+                          await appState.setNetwork(chain.key);
+                          _rpcController.text = appState.rpc.configuredRpc;
+                          if (mounted) {
+                            showInfo(
+                              context,
+                              'Switched to ${chain.name} '
+                              '(chain ${chain.chainId}).',
+                            );
+                          }
+                        }
+                      : null,
                 ),
             ],
           ),
+          if (ChainPolicy.testnetOnly) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'This build is testnet-only. Mainnet chains are disabled here '
+              'and cannot be enabled from a restored configuration.',
+              style: TextStyle(color: Color(0xFFF0B90B), fontSize: 13),
+            ),
+          ],
         ],
       ),
     );
@@ -1962,6 +2031,7 @@ class _SettingsPageState extends State<SettingsPage> {
   /// now) the link is copied so the user has full control of their browser.
   Future<void> _openSourceUrl(String url) async {
     if (url.isEmpty) return;
+    if (!allowExternalNetwork(context)) return;
     if (!url.startsWith('https://')) {
       if (mounted) showInfo(context, 'Only https links can be opened.');
       return;
@@ -2087,8 +2157,10 @@ class _SettingsPageState extends State<SettingsPage> {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: () =>
-                    Process.run('xdg-open', [appState.rpc.chain.apiKeyUrl]),
+                onPressed: () {
+                  if (!allowExternalNetwork(context)) return;
+                  Process.run('xdg-open', [appState.rpc.chain.apiKeyUrl]);
+                },
                 icon: const Icon(Icons.open_in_new, size: 16),
                 label: Text('Open ${appState.rpc.chain.apiKeyHost} API keys'),
               ),
@@ -3255,10 +3327,11 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   String _transportLabel(RpcNode node) {
-    final effective = node.transport == NodeTransport.inherit
-        ? (appState.torEnabled ? NodeTransport.tor : NodeTransport.direct)
-        : node.transport;
-    return _transportLabelFromEnum(effective);
+    return privacyNodeTransportLabel(
+      node,
+      appState.globalProxy,
+      appState.torEnabled,
+    );
   }
 
   String _transportLabelFromEnum(NodeTransport t) {
@@ -3297,6 +3370,18 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         );
     if (choice == null || !mounted) return;
+    if (choice == NodeTransport.direct &&
+        (appState.torEnabled || appState.globalProxy.type != ProxyType.none)) {
+      final proceed = await confirmDialog(
+        context,
+        title: 'Use a direct connection for this node?',
+        message:
+            'This node will bypass the global Tor or proxy route and may '
+            'see your real IP address. Your internet provider may see the node.',
+        confirmLabel: 'Use direct',
+      );
+      if (!proceed || !mounted) return;
+    }
     if (choice == NodeTransport.customProxy ||
         choice == NodeTransport.httpConnect) {
       final current = node.proxyHost == null
@@ -3576,9 +3661,11 @@ class _SettingsPageState extends State<SettingsPage> {
             SectionTitle('Wallet mode'),
             const SizedBox(height: 4),
             const Text(
-              'Hot wallet holds the seed and can sign. Cold (offline signer) holds '
-              'the seed but uses no network. Online companion holds no secrets — '
-              'it prepares and broadcasts for a cold device.',
+              'Hot wallet holds the seed and can sign. Cold mode blocks new '
+              'wallet network requests and stops wallet-managed Tor. Disconnect '
+              'the device from networks for an air gap; other apps and in-flight '
+              'traffic are outside this control. Restart managed Tor when needed. '
+              'Online companion holds no secrets and broadcasts for a cold device.',
               style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
             ),
             const SizedBox(height: 10),

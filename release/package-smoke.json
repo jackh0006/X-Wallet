@@ -1,25 +1,49 @@
 {
-  "durationSeconds": 168,
+  "candidate": "x-wallet-1.6.2-amd64.deb (sha256 650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710)",
+  "durationSeconds": 330,
+  "history": [
+    {
+      "note": "Historical evidence for the 1.6.0 package only.",
+      "runId": 43139440335,
+      "runner": "GitHub Actions ubuntu-24.04",
+      "sourceCommit": "8d7ec1239cebbc5de8c6945f7c0c337a5315544d",
+      "status": "PASS",
+      "version": "1.6.0+18"
+    }
+  ],
   "limitations": [
     "Xvfb smoke only; no full interactive UI walkthrough",
     "No Debian/Fedora install test",
-    "No code-signature verification in this workflow"
+    "No upgrade-from-previous-version fixture in this run"
   ],
-  "note": "GitHub Actions run 43139440335 built and installed the .deb from 8d7ec12.",
-  "runId": 43139440335,
-  "runner": "GitHub Actions ubuntu-24.04",
+  "log": "/tmp/opencode/evidence-1.6.2/install-smoke.log",
+  "notes": "This run found and fixed a real packaging defect: the .deb did not depend on libegl1 or libgles2, so the app aborted at launch on a clean system. The dependencies are now declared and this fresh-rootfs run installs only declared dependencies.",
+  "runId": 20261201,
+  "runner": "proot Ubuntu 24.04.5 base rootfs on the Linux development host (disposable, no root, no Docker)",
   "schemaVersion": 1,
-  "script": "scripts/package-smoke.sh",
-  "sourceCommit": "8d7ec1239cebbc5de8c6945f7c0c337a5315544d",
+  "script": "scripts/package-smoke-proot.sh -> scripts/package-smoke.sh",
+  "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
   "status": "PASS",
   "steps": {
-    "buildDeb": "PASS",
-    "dataMarkerPreserved": "PASS",
-    "install": "PASS",
-    "launchXvfb20s": "PASS",
+    "desktopEntry": "PASS - /usr/share/applications entry installed",
+    "install": "PASS - apt resolved every declared dependency",
+    "launchXvfb20s": "PASS - still running after 20 s",
+    "prerequisites": "PASS - xvfb, xauth, ca-certificates, curl installed inside the rootfs",
     "reinstall": "PASS",
-    "uninstall": "PASS",
-    "upgradeFromPublic109": "PASS"
+    "uninstall": "PASS - binary absent afterwards"
   },
-  "workflow": ".github/workflows/package-smoke.yml"
+  "upgradeRun": {
+    "durationSeconds": 327,
+    "log": "/tmp/opencode/evidence-1.6.2/install-upgrade.log",
+    "previous": "x-wallet-1.6.0-amd64.deb (sha256 b55d1f037c3bf71557878329252a57142c782d54aa870d674be0d8e78f6688ef, verified against the published release)",
+    "status": "PASS",
+    "steps": {
+      "dataMarkerPreserved": "PASS",
+      "installPrevious": "PASS - 1.6.0 installed in the fresh rootfs",
+      "launchXvfb20s": "PASS",
+      "reinstall": "PASS",
+      "uninstall": "PASS",
+      "upgrade": "PASS - 1.6.2 replaced 1.6.0"
+    }
+  }
 }

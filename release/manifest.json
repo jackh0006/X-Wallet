@@ -7,8 +7,8 @@
   },
   "evidenceBundle": {
     "path": "release/evidence.json",
-    "sha256": "984af5ab9259772a82aef358402d0eb91afa581f7e5772b5e1495cad24634084",
-    "sourceCommit": "2cdbec70b1601aa6d02ea8e0a6bc8c0e425589ab"
+    "sha256": "75be9838eea60193515d9aa66f18100696b206858fdeb84c0263c5a2615223a7",
+    "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d"
   },
   "generatedFrom": "working-tree source facts; the exact commit is bound by release/evidence.json",
   "knownLimitations": "docs/KNOWN_LIMITATIONS.md",
@@ -39,5 +39,5 @@
     "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
     "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
   },
-  "version": "2.0.0-rc.1+19"
+  "version": "2.0.1+21"
 }

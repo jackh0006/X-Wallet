@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -31,6 +32,7 @@ MANIFEST = ROOT / "release" / "manifest.json"
 CHECKS_FILE = ROOT / "release" / "checks.json"
 ARTIFACTS_FILE = ROOT / "release" / "artifacts.json"
 EVIDENCE_FILE = ROOT / "release" / "evidence.json"
+SOURCE_EVIDENCE_FILE = ROOT / "release" / "source-evidence.json"
 
 REQUIRED_SOURCE = [
     ("static-analysis", "flutter analyze --no-pub"),
@@ -141,6 +143,7 @@ RELEASE_TOOLING_PATHS = {
     "scripts/test_release_identity.py",
     "scripts/test-suite-fast.sh",
     "scripts/package-launch-smoke.sh",
+    "scripts/package-smoke-proot.sh",
     "scripts/build_review_bundle.py",
     "scripts/verify-release-assets.sh",
     ".github/workflows/release-verify.yml",
@@ -190,6 +193,12 @@ def evidence_for(manifest: dict) -> tuple[dict, list]:
             {item.get("id"): item for item in bundle.get("checks", [])},
             list(bundle.get("artifacts", [])),
         )
+    source_bundle = load(SOURCE_EVIDENCE_FILE, None)
+    if source_bundle is not None:
+        source_checks = validate_source_evidence(source_bundle, manifest)
+        if source_checks is not None and evidence_commit_ok(source_bundle["sourceCommit"]):
+            # A source-only bundle cannot supply release checks or artifacts.
+            return source_checks, []
     checks = load(CHECKS_FILE, {"checks": []})
     artifacts = load(ARTIFACTS_FILE, {"artifacts": []})
     return (
@@ -200,6 +209,54 @@ def evidence_for(manifest: dict) -> tuple[dict, list]:
         },
         [item for item in artifacts.get("artifacts", []) if item.get("commit") == commit],
     )
+
+
+def validate_source_evidence(bundle: object, manifest: dict) -> dict | None:
+    """Validate a complete source-only record without accepting release claims."""
+    if not isinstance(bundle, dict) or bundle.get("schemaVersion") != 1:
+        return None
+    commit = bundle.get("sourceCommit")
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        return None
+    if bundle.get("version") != manifest.get("version"):
+        return None
+    if set(bundle) != {"schemaVersion", "sourceCommit", "version", "checks"}:
+        return None
+    rows = bundle.get("checks")
+    if not isinstance(rows, list):
+        return None
+    allowed = {check_id for check_id, _ in REQUIRED_SOURCE}
+    result = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        check_id = row.get("id")
+        if check_id not in allowed or check_id in result:
+            return None
+        if row.get("commit") != commit or type(row.get("exitCode")) is not int:
+            return None
+        if row.get("required") is not True:
+            return None
+        digest = row.get("logSha256")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            return None
+        if not isinstance(row.get("command"), str) or not row["command"].strip():
+            return None
+        result[check_id] = row
+    return result if set(result) == allowed else None
+
+
+def release_status(problems: list[str], source_ok: bool, release_missing: list[str]) -> str:
+    if any(
+        problem.startswith(("failed source check:", "failed release check:"))
+        for problem in problems
+    ):
+        return "FAILED"
+    if not source_ok or any(
+        not problem.startswith("missing release check:") for problem in problems
+    ):
+        return "INCOMPLETE"
+    return "PARTIALLY VERIFIED" if release_missing else "VERIFIED"
 
 
 def main() -> int:
@@ -295,19 +352,7 @@ def main() -> int:
         if check_id not in checks or checks[check_id].get("exitCode") != 0
     ]
 
-    if any(
-        problem.startswith(("failed source check:", "failed release check:"))
-        for problem in problems
-    ):
-        status = "FAILED"
-    elif not source_ok:
-        status = "INCOMPLETE"
-    elif release_missing:
-        status = "PARTIALLY VERIFIED"
-    elif problems:
-        status = "INCOMPLETE"
-    else:
-        status = "VERIFIED"
+    status = release_status(problems, source_ok, release_missing)
 
     # "VERIFIED" above means every recorded check passed. It is not an audit
     # and not a production approval. If the evidence bundle itself declares a

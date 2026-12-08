@@ -124,17 +124,17 @@ def main() -> int:
         (ROOT / "pubspec.yaml").read_text(encoding="utf-8"),
         re.MULTILINE,
     )
-    if not version or version.group(1) != "2.0.0-rc.2+20":
-        errors.append(f"pubspec version is not 2.0.0-rc.2+20: {version.group(1) if version else 'missing'}")
-    if not (ROOT / "docs" / "releases" / "2.0.0-rc.2.md").is_file():
-        errors.append("missing docs/releases/2.0.0-rc.2.md")
+    if not version or version.group(1) != "2.0.1+21":
+        errors.append(f"pubspec version is not 2.0.1+21: {version.group(1) if version else 'missing'}")
+    if not (ROOT / "docs" / "releases" / "2.0.1.md").is_file():
+        errors.append("missing docs/releases/2.0.1.md")
 
     version_file = ROOT / "VERSION"
     if not version_file.is_file() or version_file.read_text(encoding="utf-8").strip() != version.group(1):
         errors.append("VERSION is missing or does not match pubspec.yaml")
     citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
-    if 'version: "2.0.0-rc.2"' not in citation:
-        errors.append("CITATION.cff version is not 1.5.3")
+    if 'version: "2.0.1"' not in citation:
+        errors.append("CITATION.cff version is not 2.0.1")
 
     app_version_file = ROOT / "lib" / "app_version.dart"
     if not app_version_file.is_file():

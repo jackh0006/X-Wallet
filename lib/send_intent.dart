@@ -82,7 +82,7 @@ class SendIntent {
         'Transaction nonce changed after review. Refusing to sign.',
       );
     }
-    if (from != null && txFrom != null && !_sameAddress(from, txFrom)) {
+    if (from != null && (txFrom == null || !_sameAddress(from, txFrom))) {
       throw StateError(
         'Transaction sender changed after review. Refusing to sign.',
       );

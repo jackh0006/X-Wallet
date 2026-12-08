@@ -1,5 +1,11 @@
 # Claim register — X Wallet 1.6.0
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
 Status: internal, evidence-based review. This is **not** an independent audit.
 A claim is marked **PROVEN** only when a test, script, or CI job fails if the
 claim becomes false. **PARTLY** means some evidence exists but does not cover
@@ -80,6 +86,7 @@ evidence supports. **UNPROVEN** means no evidence exists here.
 - Coverage-guided fuzzing and a 30–60 minute soak test.
 - That the Tor setup dialog never offers a direct fallback; it currently
   offers an explicit user switch.
-- Cold-path spending policy enforcement.
+- The cold-signing UI checks spending policy. The underlying signing service
+  relies on caller-supplied authorization and does not enforce it independently.
 
 See `docs/PROOF_MATRIX.md` for the command behind each row.

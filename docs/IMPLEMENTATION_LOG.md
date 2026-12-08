@@ -1,5 +1,106 @@
 # Implementation Log
 
+> **Historical document.** This records an earlier version or assessment.
+> The current self-audited candidate is testnet-only. Use newly created test
+> keys and testnet assets only. Current behavior and open findings are in the
+> [candidate release notes](releases/1.6.1.md).
+
+
+## 2026-11-28 — unreleased cold-chain correction (in progress)
+
+Base commit: `338797b`. Cold signing review and broadcast records used BSC
+labels for Ethereum. The working tree uses the registered chain's name, symbol
+and storage key. Passphrase whitespace is preserved, cold pairing and signing
+derive addresses with the entered passphrase, and long reviews can scroll.
+The new UI regression tests passed locally for pairing and signing review on
+all four chains. Further checks reject concealed native value, absent or
+mismatched token contracts and non-canonical ABI address padding; transfer-from
+reviews show the owner and unknown token amounts use base units. The full
+default suite passed 73 files (`/tmp/x-wallet-audit-suite-v4.log`, exit 0,
+904 s), and local Anvil passed three cases. This is not release evidence:
+results are not bound to a final commit or artifact. Pending-record regression
+coverage and physical-device testing remain. See
+`docs/security/SELF_AUDIT_2026-11-28.md` for open privacy and replay risks.
+
+### Replay reservation follow-up
+
+On branch `audit/cold-review-hardening` after commit `4973580`, request IDs are
+reserved before cold signing in a bounded fail-closed registry. The focused
+`cold_wallet_service_test.dart` run passed 19 cases, including response
+eviction, concurrent conflicting requests, old retained IDs and full/corrupt
+registry refusal. This does not establish multi-process or power-loss safety.
+The post-send and receipt explorer actions share an explicit external-browser
+privacy warning; the warning and receipt tests passed locally. A grouped
+navigation run without the required `umask 077` failed two cases; rerunning
+the navigation file in isolation with that mask passed three cases.
+
+### Archive preservation follow-up
+
+Unreadable or cross-wallet receipt and activity archives are no longer replaced
+with empty archives. Receipt mutations now serialize and check the existing
+archive before writing. A failed receipt save leaves the pending transaction in
+place and warns the user. Four archive-preservation cases passed locally;
+separate multi-wallet archives and visible activity-log failure reporting are
+still needed. See the self-audit for limitations.
+
+### Signing-session follow-up
+
+Cold review now invalidates a signing attempt if the wallet session, mode,
+network or spending policy changes; the service checks again after reserving
+the ID. Hot signing checks before and after RPC connection. Tests cover cold
+lock/unlock during review and a revoked RPC signing callback. A cancellation
+uses zero native value when evaluated against the spending limit. Direct hot
+send and replacement UI tests for lock races remain outstanding.
+
+### Cold-mode network follow-up
+
+The privacy-route test is refused in cold mode. Global and per-node HTTP
+clients check an in-process transition flag and persisted mode before new
+requests and are closed on entry. Loopback tests observed cancellation of
+global and per-node in-flight HTTP requests. External network-link buttons are
+blocked, and entering cold mode requests that wallet-managed Tor stop. Data
+already sent, other processes, and a Tor process starting concurrently are
+not proven isolated; use an OS-level air gap. The route report also discloses
+node-specific overrides, warns before a direct override, and no longer
+describes HTTP or unavailable configuration as secure. On 2026-11-29, static
+analysis and 52 focused privacy, network and settings tests passed locally on
+the working tree; these are not independent evidence.
+The Anvil fixture now initializes settings and permits a real local HTTP
+connection; the wrong-chain case also checks the returned chain ID and reason.
+All three local Anvil cases passed after this correction. The full-suite run
+for 737dd1f was interrupted and is not a passing result.
+The full suite for 0a32dea executed 74 files: 73 passed and the Home widget
+test failed because it still expected the superseded route wording. Its
+expectation now checks the accurate HTTPS-in-transit description.
+
+### Receipt retention follow-up
+
+Receipt encoding no longer evicts entries beyond 200. Storage refuses an
+encoded archive larger than its 5 MiB read limit before the atomic write;
+the existing archive remains intact. Local receipt and archive-preservation
+tests passed, including 225 receipts and an oversized-write regression. A
+bounded archive is not indefinite history, and previously evicted entries
+cannot be restored.
+
+### Replacement broadcast recovery
+
+Replacement and cancel flows now save exact signed bytes before broadcast and
+recheck authorization after saving. Mismatched hashes and errors retain an
+unknown outcome instead of claiming that nothing was sent. Ordinary sends
+also retain uncertain outcomes on node errors. SharedPreferences returning
+false for a pending-record write now stops the operation. Focused lifecycle,
+policy and RPC tests passed (39 tests); widget-level replacement and crash
+durability tests remain outstanding.
+
+### Source-only evidence
+
+The complete local suite for e9b9349 passed all 74 files. Nine current-source
+checks, including that suite, were recorded with command, commit and log hash.
+The source-only bundle preserves the historical release bundle and cannot
+supply artifact or release checks. Its validator rejects incomplete, duplicate,
+wrong-commit and malformed records. The records are internal self-attestations,
+not an independent audit or artifact verification.
+
 Chronological, evidence-bound record. Do not rewrite history here; append new
 entries and mark superseded claims.
 
@@ -175,7 +276,35 @@ entries and mark superseded claims.
 - **Artifacts:** `.deb` `b55d1f03…688ef`; arm64 APK `35fd8243…1156`;
   universal APK `cd55737c…0628`; source archive `cd09963a…71c9`; SBOM
   `b561c668…533d`; signed `SHA256SUMS` `95ab87e6…db83`.
-- **Status:** `LIMITED REAL-WORLD USE` for small amounts. Independent audit,
+- **Historical status:** the earlier assessment allowed small amounts. The current candidate is testnet-only. Independent audit,
   independent rebuild, live Ethereum node run, physical Android, two-device
   cold signing, screen-reader session, hardware wallet and multisig remain
   **NOT PERFORMED / NOT IMPLEMENTED**.
+
+## 2026-11-30 — X Wallet 1.6.2+20 candidate (signing boundary + chain allowlist)
+
+- **Version:** `1.6.2+20`; branch `audit/cold-review-hardening`; the exact
+  commit is recorded in `release/evidence.json` and `docs/releases/1.6.2.md`.
+- **Signing boundary (finding F2, partially closed):** a single
+  `SigningAuthority` now gates hot signing, dust signing, cold offline signing
+  and cold companion broadcast. It requires a live session registered by
+  `AppState`, the matching signer address, the compiled chain allowlist and the
+  spending policy read from storage at signing time. The caller callback can
+  only revoke.
+- **Fail-closed details:** no session means no signature; a corrupt stored
+  allowlist is treated as frozen; an unreadable policy refuses instead of
+  allowing.
+- **Chain allowlist (F4 scope):** `ChainPolicy` refuses mainnet at network
+  selection, RPC selection, pairing import, request creation, signing and
+  broadcast. A restored `network` preference is coerced to its testnet
+  sibling and a restored mainnet pairing is dropped. Release packages compile
+  the restriction with `--dart-define=XWALLET_TESTNET_ONLY=true`.
+- **Tests:** `test/signing_boundary_test.dart` (11) and
+  `test/chain_policy_test.dart` (5) enter through the services directly; a
+  frozen-policy broadcast refusal was added to
+  `test/cold_wallet_service_test.dart`.
+- **Score:** internal 63/100 unchanged. No independent audit, physical
+  device run, independent rebuild or signed artifact exists for this
+  candidate.
+- **Not implemented:** token-unit and cumulative spend limits, review
+  invalidation on policy change, hardware wallets, Android signing.

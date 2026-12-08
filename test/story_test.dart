@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bnb_wallet_gui/rpc_service.dart';
 import 'package:bnb_wallet_gui/rpc_story.dart';
+import 'package:bnb_wallet_gui/storage.dart';
+import 'package:bnb_wallet_gui/models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('connection story', () {
@@ -119,12 +122,55 @@ void main() {
       rpc.clearStory();
     });
 
-    test('route description mentions the tunnel when Tor is on (wording baked in)', () {
+    test('unavailable network settings are not described as direct HTTPS', () {
+      AppStorage.resetPreferencesForTest();
       final rpc = RpcService();
-      // With default (tor off) prefs, routeDescription must still talk plainly
-      // and explicitly say the connection is encrypted.
-      expect(rpc.routeDescription, contains('HTTPS'));
-      expect(rpc.routeDescription, contains('encrypted'));
+      expect(rpc.routeDescription, 'Network configuration unavailable');
+      rpc.dispose();
+    });
+
+    test('an incomplete selected proxy is reported as blocked', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      AppStorage.resetPreferencesForTest();
+      final rpc = RpcService();
+      SharedPreferences.setMockInitialValues({
+        'proxy_type': 'socks5h',
+        'proxy_host': '',
+        'proxy_port': 1080,
+        'tor_enabled': true,
+      });
+      await AppStorage.init();
+      expect(rpc.routeDescription, contains('incomplete'));
+      expect(rpc.routeDescription, contains('blocked'));
+      rpc.dispose();
+      AppStorage.resetPreferencesForTest();
+    });
+
+    test(
+      'a configured direct node is described as direct before connecting',
+      () {
+        AppStorage.resetPreferencesForTest();
+        final rpc = RpcService();
+        const url = 'https://node.example';
+        rpc.setConfiguredRpc(url);
+        rpc.setNodePool(const [
+          RpcNode(label: 'direct', url: url, transport: NodeTransport.direct),
+        ]);
+        expect(rpc.routeDescription, contains('Direct HTTPS'));
+        rpc.dispose();
+      },
+    );
+
+    test('HTTP nodes are not described as encrypted', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      AppStorage.resetPreferencesForTest();
+      SharedPreferences.setMockInitialValues({});
+      await AppStorage.init();
+      final rpc = RpcService();
+      rpc.setConfiguredRpc('http://127.0.0.1:8545');
+      expect(rpc.routeDescription, contains('not encrypted'));
+      rpc.dispose();
+      AppStorage.resetPreferencesForTest();
     });
   });
 }

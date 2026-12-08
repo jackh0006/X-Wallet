@@ -1,6 +1,29 @@
 # Implementation Status
 
-**Last updated:** 2026-11-13
+## Unreleased work in progress — 1.6.2+20
+
+The signing services now enforce the live session, signer address, compiled
+chain allowlist and stored spending policy themselves, so direct service calls
+cannot sign around the send screen. The candidate is testnet-only: mainnet is
+refused at selection, import, signing and broadcast, and a restored preference
+or pairing cannot re-enable it. Token-unit and cumulative limits, physical
+devices, signed packages and an independent audit remain outstanding. See
+`docs/releases/1.6.2.md` and `docs/security/SELF_AUDIT_2026-11-30.md`.
+
+Cold transaction review and pending transaction records use the request's
+registered chain. BIP-39 passphrase entry preserves whitespace and applies
+the entered passphrase when pairing and reviewing a request. The signing
+review scrolls on smaller screens. These changes are not release-verified;
+physical-device checks and release gates remain outstanding.
+Token requests carrying native currency are rejected, and transfer-from review
+includes the token owner; both changes require complete release verification.
+Cold signing now reserves IDs before signing without silently evicting them;
+older already-evicted IDs, multi-process behavior and power-loss durability
+remain limitations.
+Unreadable receipt and activity archives are no longer overwritten. The shared
+archive layout still prevents reliable history recording for multiple wallets.
+
+**Last updated:** 2026-11-30
 **Source of truth:** `release/manifest.json`, `docs/testing/test-inventory.json`,
 `docs/GENERATED_STATUS.md`, `release/evidence.json`, and the GitHub Actions
 runs. This file is a human-readable index, not a second source of truth.

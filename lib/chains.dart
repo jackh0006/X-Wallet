@@ -150,12 +150,14 @@ class Chains {
     sepolia,
   ];
 
-  static ChainSpec byKey(String key) {
+  static ChainSpec? tryByKey(String key) {
     for (final chain in all) {
       if (chain.key == key) return chain;
     }
-    return bnbMainnet;
+    return null;
   }
+
+  static ChainSpec byKey(String key) => tryByKey(key) ?? bnbMainnet;
 
   static ChainSpec? byChainId(int chainId) {
     for (final chain in all) {

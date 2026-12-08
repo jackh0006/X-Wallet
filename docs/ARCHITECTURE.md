@@ -8,7 +8,7 @@ Version 1.0.10 · AGPL-3.0-or-later
 │ app_state.dart       the one source of truth (extends         │
 │                      ChangeNotifier): wallet lifecycle, node   │
 │                      phone book, custom tokens, strict mode    │
-│ storage.dart         plain preferences + secure API-key store │
+│ storage.dart         encrypted device metadata + secure API-key store │
 │ wallet_core.dart     pure cryptography/validation (BIP-39     │
 │                      seeds, EIP-55 addresses, guards, cold    │
 │                      signing + strict verification)           │

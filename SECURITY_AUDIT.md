@@ -31,7 +31,7 @@ suite: a complete green hosted Ubuntu 24.04 run remains required.
 | Label | Applies? | Meaning |
 |---|---|---|
 | Ready for unrestricted real-money use | **No** | No independent third-party review; no hardware wallet; no camera QR on Linux; and no current clean-machine installation evidence. |
-| **Testnet ready (self-assessed)** | **Yes, conditionally** | The critical cold-signing and verification defects below are fixed and demonstrated by automated tests plus an independent ethers.js cross-check. Use only on BSC testnet / small amounts until an external review exists. |
+| **Testnet ready (self-assessed)** | **Yes, conditionally** | The critical cold-signing and verification defects below are fixed and demonstrated by automated tests plus an independent ethers.js cross-check. Use only with testnet assets and newly created test keys for the current candidate. |
 | Mainnet for large sums | **No** | Same reasons as above. |
 
 ## Critical findings and disposition

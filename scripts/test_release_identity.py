@@ -8,15 +8,21 @@ not fail-closed.
 from __future__ import annotations
 
 import json
+import importlib.util
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import check_release_identity as identity
 
 ROOT = Path(__file__).resolve().parents[1]
+_gate_spec = importlib.util.spec_from_file_location("release_gate", ROOT / "scripts/release-gate.py")
+assert _gate_spec is not None and _gate_spec.loader is not None
+gate = importlib.util.module_from_spec(_gate_spec)
+_gate_spec.loader.exec_module(gate)
 FILES = [
     "pubspec.yaml",
     "release/manifest.json",
@@ -34,8 +40,82 @@ FILES = [
     "docs/releases/1.4.1.md",
     "docs/releases/1.4.2.md",
     "docs/releases/1.5.0.md",
+    "docs/releases/1.6.0.md",
+    "docs/releases/1.6.1.md",
+    "docs/releases/1.6.2.md",
     "docs/releases/2.0.0-rc.2.md",
+    "docs/releases/2.0.1.md",
 ]
+
+
+class SourceEvidenceTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.commit = "a" * 40
+        self.manifest = {"version": "1.6.0+18"}
+        self.bundle = {
+            "schemaVersion": 1,
+            "sourceCommit": self.commit,
+            "version": self.manifest["version"],
+            "checks": [
+                {"id": check_id, "commit": self.commit, "exitCode": 0,
+                 "required": True, "logSha256": "b" * 64, "command": command}
+                for check_id, command in gate.REQUIRED_SOURCE
+            ],
+        }
+
+    def test_valid_source_evidence_is_accepted(self) -> None:
+        result = gate.validate_source_evidence(self.bundle, self.manifest)
+        self.assertEqual(set(result), {item[0] for item in gate.REQUIRED_SOURCE})
+
+    def test_incomplete_duplicate_or_mismatched_records_are_rejected(self) -> None:
+        for mutation in ("missing", "duplicate", "commit", "digest", "release", "artifact"):
+            with self.subTest(mutation=mutation):
+                bundle = json.loads(json.dumps(self.bundle))
+                if mutation == "missing":
+                    bundle["checks"].pop()
+                elif mutation == "duplicate":
+                    bundle["checks"].append(bundle["checks"][0])
+                elif mutation == "commit":
+                    bundle["checks"][0]["commit"] = "c" * 40
+                elif mutation == "digest":
+                    bundle["checks"][0]["logSha256"] = "bad"
+                elif mutation == "release":
+                    bundle["checks"][0]["id"] = "deb-build"
+                else:
+                    bundle["artifacts"] = []
+                self.assertIsNone(gate.validate_source_evidence(bundle, self.manifest))
+
+    def test_failed_result_is_preserved_for_the_gate_to_reject(self) -> None:
+        self.bundle["checks"][0]["exitCode"] = 1
+        result = gate.validate_source_evidence(self.bundle, self.manifest)
+        self.assertEqual(result[self.bundle["checks"][0]["id"]]["exitCode"], 1)
+
+    def test_source_bundle_never_supplies_release_checks_or_artifacts(self) -> None:
+        def load(path, default):
+            if path == gate.SOURCE_EVIDENCE_FILE:
+                return self.bundle
+            return default
+        with patch.object(gate, "load", side_effect=load), \
+             patch.object(gate, "head_commit", return_value=self.commit), \
+             patch.object(gate, "evidence_commit_ok", return_value=True):
+            checks, artifacts = gate.evidence_for(self.manifest)
+        self.assertEqual(artifacts, [])
+        self.assertFalse(set(checks) & {item[0] for item in gate.REQUIRED_RELEASE})
+
+    def test_dirty_tree_is_incomplete_even_if_release_checks_are_missing(self) -> None:
+        missing = ["deb-build"]
+        self.assertEqual(
+            gate.release_status(["missing release check: deb-build"], True, missing),
+            "PARTIALLY VERIFIED",
+        )
+        self.assertEqual(
+            gate.release_status(
+                ["missing release check: deb-build", "working tree is dirty"],
+                True,
+                missing,
+            ),
+            "INCOMPLETE",
+        )
 
 
 class IdentityNegativeTests(unittest.TestCase):

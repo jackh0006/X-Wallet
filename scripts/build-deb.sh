@@ -24,8 +24,15 @@ mkdir -p "$OUTDIR"
 
 echo "[1/5] Building Linux release bundle ..."
 cd "$ROOT"
+# Mainnet-capable by default for the 2.0.x line. A testnet-only package is an
+# explicit build decision (XWALLET_TESTNET_ONLY=1), never an accidental one.
+DART_DEFINES=()
+if [ "${XWALLET_TESTNET_ONLY:-0}" = "1" ]; then
+  DART_DEFINES=(--dart-define=XWALLET_TESTNET_ONLY=true)
+  echo "Testnet-only chain allowlist enabled."
+fi
 if [ "${SKIP_FLUTTER_BUILD:-0}" != "1" ]; then
-  flutter build linux --release
+  flutter build linux --release "${DART_DEFINES[@]}"
 else
   echo "Using existing release bundle (SKIP_FLUTTER_BUILD=1)."
 fi
@@ -120,7 +127,7 @@ Section: finance
 Priority: optional
 Architecture: amd64
 Maintainer: jackh0006 <jackh109867@gmail.com>
-Depends: libgtk-3-0, libsecret-1-0, liblzma5, libstdc++6, libc6, util-linux
+Depends: libgtk-3-0, libegl1, libgles2, libsecret-1-0, liblzma5, libstdc++6, libc6, util-linux
 Description: X Wallet — local, non-custodial multi-chain wallet
  GUI port of the v1 terminal wallet. Local, non-custodial: create or
  import BIP-39 wallets, manage native and EVM tokens, send with live EIP-1559

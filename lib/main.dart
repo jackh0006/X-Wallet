@@ -8,6 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
+import 'storage.dart';
+import 'screens/vault_password_dialog.dart';
+import 'net/network_gate.dart';
 import 'price_service.dart';
 import 'screens/screens.dart';
 import 'security.dart';
@@ -24,11 +27,76 @@ void main() async {
     DeviceOrientation.landscapeRight,
   ]);
   await MemoryProtection.initialize();
-  await appState.init();
-  // Android opens on the wallet dashboard; Linux opens on Home.
-  appState.tab = Platform.isAndroid ? 1 : 0;
-  unawaited(PriceService.instance.refresh());
-  runApp(const XWalletApp());
+  AppStorage.requireMetadataUnlock();
+  NetworkGate.enterCold();
+  runApp(const MaterialApp(home: _MetadataUnlock()));
+}
+
+class _MetadataUnlock extends StatefulWidget {
+  const _MetadataUnlock();
+  @override
+  State<_MetadataUnlock> createState() => _MetadataUnlockState();
+}
+
+class _MetadataUnlockState extends State<_MetadataUnlock> {
+  bool busy = false;
+  String? error;
+  Future<void> open() async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final create = !await (await AppStorage.metadataFile()).exists();
+      if (!mounted) return;
+      final password = await showVaultPasswordDialog(
+        context,
+        title: create
+            ? 'Create device metadata vault'
+            : 'Unlock device metadata vault',
+        requireConfirm: create,
+        showStrength: create,
+      );
+      if (password == null) return;
+      await AppStorage.unlockMetadata(password, create: create);
+      await appState.init();
+      appState.tab = Platform.isAndroid ? 1 : 0;
+      unawaited(PriceService.instance.refresh());
+      runApp(const XWalletApp());
+    } catch (_) {
+      NetworkGate.enterCold();
+      if (mounted) {
+        setState(
+          () => error = 'Could not open device metadata. Check the password and device storage.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Device metadata vault'),
+            const Text(
+              'Unlock local settings and activity to start the wallet.',
+            ),
+            if (error != null) Text(error!),
+            FilledButton(
+              onPressed: busy ? null : open,
+              child: const Text('Open vault'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class XWalletApp extends StatefulWidget {
@@ -111,6 +179,9 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
+        if (AppStorage.metadataLocked) {
+          return const MaterialApp(home: _MetadataUnlock());
+        }
         return Listener(
           onPointerDown: (_) => _activity(),
           onPointerMove: (_) => _activity(),

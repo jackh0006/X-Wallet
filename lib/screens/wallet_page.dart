@@ -2913,6 +2913,7 @@ Future<void> _importPhrase(BuildContext context) async {
     title: 'BIP-39 passphrase',
     label: 'Optional passphrase (hidden)',
     obscure: true,
+    trim: false,
   );
   if (passphrase == null || !context.mounted) return;
   try {

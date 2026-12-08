@@ -10,18 +10,17 @@
   [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
   [![Platform](https://img.shields.io/badge/platform-Linux%20amd64%20%7C%20Android-lightgrey)](https://github.com/jackh0006/X-Wallet/releases/latest)
   [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/jackh0006/X-Wallet?label=OpenSSF%20Scorecard)](https://securityscorecards.dev/viewer/?uri=github.com/jackh0006/X-Wallet)
-  [![Tests](https://img.shields.io/badge/tests-73%20files%20%7C%20415%20declarations-brightgreen)](docs/TEST_EVIDENCE.md)
 </div>
 
 <!-- BEGIN GENERATED:status -->
-> **X Wallet 2.0.0-rc.1+19** · 80 test files · 459 test declarations
+> **X Wallet 2.0.1+21** · development build · multi-chain
 >
 > [Download the latest release](https://github.com/jackh0006/X-Wallet/releases/latest) · [Full test evidence](docs/TEST_EVIDENCE.md) · [Release status](docs/GENERATED_STATUS.md)
 <!-- END GENERATED:status -->
 
 > **Security status:** internal self-assessment, not an independent audit.
-> 1.6.0 is **not approved for large amounts**. Read the single risk register:
-> [RISKS.md](RISKS.md).
+> This development build is **not approved for large amounts**. Read the single
+> risk register: [RISKS.md](RISKS.md).
 >
 > **AI reviewers:** start with [AI_REVIEW_PACKET.md](AI_REVIEW_PACKET.md).
 > It is self-contained and uses raw links, so the GitHub code browser and its
@@ -41,6 +40,7 @@
 - [Security and encryption](#security-and-encryption)
 - [Proof: test evidence](#proof-test-evidence)
 - [X Wallet advantages](#x-wallet-advantages)
+- [Known limitations](#known-limitations)
 - [Risk and responsible use](#risk-and-responsible-use)
 - [Documentation](#documentation)
 - [Contributing and security](#contributing-and-security)
@@ -74,9 +74,9 @@ phone and on their desktop, without an account or a cloud.
   at rest with Argon2id and XChaCha20-Poly1305.
 - **Free and open source.** AGPL-3.0-or-later, no subscription, no paywall, no
   ads, and no analytics SDK in the locked dependency inventory.
-- **Evidence, not slogans.** 73 test files, 415 test declarations, mutation
-  testing, CodeQL, SBOM, a fixed-path reproducible build, and an independent
-  ethers.js cross-check.
+- **Verification evidence.** Tests, targeted mutation checks, CodeQL, an SBOM,
+  fixed-path reproducibility checks, and an ethers.js cross-check are documented
+  with their scope in the test evidence.
 - **Ethereum and BNB.** One EVM engine, explicit chain IDs, independent nodes, explorers and token lists.
 - **Ethereum tokens.** USDT, USDC and XAUT (Tether Gold) are shipped with canonical contracts.
 - **Price choice.** Pick CoinMarketCap, CoinGecko, Binance or automatic; the wallet never silently switches.
@@ -148,10 +148,10 @@ payloads, so the app never needs broad storage permission.
 ## Quick start
 
 1. Install X Wallet and open it from your application menu.
-2. Create a new wallet or import an existing BIP-39 recovery phrase.
+2. Create a new wallet using test keys reserved for this candidate.
 3. Write the recovery phrase on paper and verify the backup.
 4. Check the derived address against an independent record.
-5. Receive a small test amount first, then send a small test transaction.
+5. Select a testnet explicitly, then use only testnet assets for transactions.
 6. Choose a custom RPC node or enable Tor/SOCKS routing if you want more
    control over network privacy.
 
@@ -307,6 +307,24 @@ depends on the specific product or configuration.
 | Reproducible fixed-path build | **Yes** | Varies | Varies | Varies |
 | No account required | **Yes** | Varies | Varies | Yes |
 
+## Known limitations
+
+- This is a self-audit. An independent professional audit and physical Android,
+  screen-reader and two-device cold-signing trials remain outstanding.
+- Reproducible builds have been checked at a fixed path on one machine.
+  Independent rebuilds and final candidate release artifacts remain outstanding.
+- A named SOCKS proxy can require local bootstrap DNS. RPC services can see
+  requests, and ISPs and proxy operators can observe network metadata.
+  User-selected DNS over HTTPS is unsupported.
+- Metadata migration verifies the encrypted copy before deleting legacy
+  preference keys. Old filesystem blocks, snapshots, backups and legacy
+  directories may retain earlier plaintext.
+- The cold signing UI checks the spending policy. The underlying signing service
+  relies on caller-supplied authorization and does not independently apply that
+  policy. Parser and mutation coverage remain incomplete.
+
+[Privacy model](docs/PRIVACY_MODEL.md) · [Self-audit report](docs/SELF_AUDIT_REPORT.md)
+
 ## Risk and responsible use
 
 X Wallet is a self-custodial software wallet. You control the keys, so you also
@@ -318,9 +336,9 @@ control the security boundary.
   recovery service.
 - **RPC trust.** A node operator can see your addresses and requests. Use your
   own node or the privacy routing options for more control.
-- **Large amounts.** For significant holdings, split the balance across
-  vault accounts and use cold/offline signing with the operating controls in
-  `docs/RISK_CONTROLS.md`.
+- **Candidate funds policy.** Use testnet assets only. Keep real funds and their
+  recovery phrases outside this pre-release. For real holdings, use a separately
+  verified hardware signer and verify transaction details on its own display.
 - **Network fees.** Blockchain fees are paid to the network, not to X Wallet.
 - **Download integrity.** Download only from the official release page, verify
   the published SHA-256, and verify `SHA256SUMS.asc` against the signing
@@ -343,9 +361,9 @@ control the security boundary.
 | [Network guide](docs/network/NETWORK_GUIDE.md) | RPC, Tor, proxies, and privacy |
 | [Privacy setup](docs/PRIVACY_SETUP.md) | VPN/VLESS before Tor, Tor chaining, proxy commands, and logs |
 | [Rename compatibility](docs/RENAME_COMPATIBILITY.md) | Preserved identifiers and package migration |
-| [Risk controls](docs/RISK_CONTROLS.md) | Spending controls and safe operation for larger balances |
+| [Risk controls](docs/RISK_CONTROLS.md) | Spending controls and operational guidance |
 | [Data control and AI boundary](docs/DATA_CONTROL.md) | What stays local and what leaves the device |
-| [Builder and AI no-access guarantee](docs/NO_RUNTIME_ACCESS.md) | Signed proof that no builder or AI runtime channel exists |
+| [Historical runtime-access assessment](docs/NO_RUNTIME_ACCESS.md) | Internal checks and limits on claims about AI and builder access |
 | [High-value custody](docs/HIGH_VALUE_CUSTODY.md) | Custody tiers and operating guidance |
 | [Release evidence](docs/RELEASE_EVIDENCE.md) | How releases are built and verified |
 | [Update playbook](docs/UPDATE_PLAYBOOK.md) | Change-scoped verification and the fast release path |

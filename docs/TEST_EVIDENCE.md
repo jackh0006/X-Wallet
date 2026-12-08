@@ -1,5 +1,94 @@
 # X Wallet Test Evidence
 
+For the unreleased update, see the [internal audit and verification scope](SELF_AUDIT_REPORT.md) and [privacy model](PRIVACY_MODEL.md).
+
+## 1.6.2+20 candidate — signing boundary and chain allowlist
+
+Source tested: `ea5672e6` (the next commit `6414b90` only refreshes
+`docs/testing/test-inventory.json`; the artifact was rebuilt and checks
+re-recorded there). Linux development host, Flutter 3.47.6 / Dart 3.13.5.
+Machine-readable rows, log hashes, durations and machine data are in
+[`release/evidence.json`](../release/evidence.json).
+
+| Check | Command | Result |
+|---|---|---|
+| Format | `dart format --output=none --set-exit-if-changed lib test tool` | PASS — 144 files, 0 changed |
+| Static analysis | `flutter analyze --no-pub` | PASS — no issues |
+| Full suite | `bash scripts/test-suite.sh` | PASS — 78/78 files, 0 failed, 0 skipped, 0 timed out, 913 s |
+| Target mutations | `python3 scripts/security_mutation_check.py metadata-schema socks-hostname-rejection` | PASS — 2 attempted, 2 killed, 0 survived, 0 invalid |
+| Anvil integration | `bash scripts/run-anvil-tests.sh` | PASS — 3/3 tests (native transfer, wrong-chain rejection before signing, ERC-20 approve/revoke) |
+| Cold oracle | `(cd verification && npm ci && npm run verify)` | PASS — 8 substitution checks rejected |
+| Secret scan | `bash scripts/secret-scan.sh` | PASS |
+| Dependency audit | `python3 scripts/dependency-audit.py` | PASS — no current pub.dev advisory flags |
+| Licence inventory | `python3 scripts/license-check.py` | PASS — 116 Dart / 9 npm locked packages |
+| SBOM | `python3 scripts/sbom.py --out docs/SBOM.json` | PASS — 116 packages, version 1.6.2 |
+| Test inventory | `python3 scripts/test_inventory.py --check` | PASS — 79 files, 480 declarations |
+| Release evidence | `python3 scripts/check_release_evidence.py` | PASS |
+| `.deb` build | `bash scripts/build-deb.sh` (unsigned) | PASS — `650483f0…a710` |
+| Reproducibility | `bash scripts/reproducibility-check.sh` at one fixed path | PASS (fixed path) — archive `d0e5dd2d…5d98`, identical file manifests, 258 s |
+| Install / launch / uninstall / reinstall | `scripts/package-smoke-proot.sh` in a fresh Ubuntu 24.04.5 rootfs | PASS — install, 20 s launch, uninstall, reinstall (330 s) |
+| Upgrade from the published 1.6.0 | same harness with `--previous x-wallet-1.6.0-amd64.deb` (digest `b55d1f03…` verified) | PASS — 1.6.0 → 1.6.2, user-data marker preserved, launch, uninstall, reinstall (327 s) |
+| Package signature | `scripts/sign-release.sh` | **NOT RUN** — owner ceremony, see `docs/OWNER_SIGNING_RUNBOOK.md` |
+| Android APK | `scripts/build-apk.sh` | **NOT AVAILABLE** — owner keystore and incident approval required |
+
+The package smoke runs inside a disposable rootfs: `proot` executes the real
+`scripts/package-smoke.sh` in a freshly extracted `ubuntu-base-24.04.5` tree, so
+nothing is installed on the owner's working machine and Docker/root are not
+required. The first attempt (Docker) failed because the daemon's configured
+proxy `127.0.0.1:10809` refused the connection; that is recorded in
+`release/package-smoke.json` history.
+
+**That run found a real defect.** The `.deb` declared neither `libegl1` nor
+`libgles2`, which the Flutter engine loads at runtime, so the app aborted with
+`Couldn't open libEGL.so.1` on a clean system. `scripts/build-deb.sh` now
+declares both, and the recorded package smoke is the fresh-rootfs run of the
+rebuilt package that installs only declared dependencies.
+
+The new direct-entry tests are `test/signing_boundary_test.dart` (11) and
+`test/chain_policy_test.dart` (5). They call `ColdWalletService` and
+`RpcService.signOnly` directly, with no screen, and prove refusal for a frozen
+policy, per-transaction limit, allowlist, unreadable allowlist, missing
+session, mismatched signer, refused chain at request creation and at signing,
+and the hot-signing path (frozen, no session, refused chain).
+
+## User-reported full run on 1d38f85
+
+The user supplied terminal output from `bash scripts/test-suite.sh` showing 76 files executed and passed, with zero skipped or timed out. The same transcript reported fixed-path reproducibility with identical file manifests and SHA-256 `8286fb2fc4ca8a200e0072b3604223e7d993ec0cfd2a816b7cb568633e7266ff`. The first inventory check failed because the matrix omitted the two new tests; this update regenerates the inventory. These results apply to that commit, not later changes. The full transcript is user-provided and not stored as a standalone log.
+
+## Focused parser and mutation checks
+
+For the changes after `1d38f85`, `umask 077 && flutter test --no-pub test/metadata_vault_test.dart test/socks_reply_test.dart --reporter expanded` passed 12 tests. The deterministic inputs cover malformed metadata envelopes, authenticated invalid metadata schemas and generated hostname replies. These are bounded tests and do not constitute coverage-guided fuzzing.
+
+`umask 077 && python3 scripts/security_mutation_check.py metadata-schema socks-hostname-rejection` reported two mutations killed, zero survived and zero invalid. The SOCKS mutation disables the first rejection check while a second guard remains in the byte reader. This result is limited to these two mutations and does not establish complete mutation coverage.
+
+`python3 scripts/test_inventory.py --check` passed after regeneration (77 Dart files, 463 statically detected declarations). The inventory includes files outside the 76 executed by the user-reported suite. Dart format for the two affected test files and `flutter analyze --no-pub` passed. An initial focused test attempt failed because the process umask was too permissive. The rerun above used the required restrictive umask.
+
+## SOCKS5 bound-address handling
+
+On the Linux development host, the following five affected test files passed all 30 tests. The loopback proxy received the destination as a hostname. It returned IPv4, IPv6, a complete hostname, or just the hostname address-type byte. Both numeric cases completed HTTP. Both hostname cases closed without sending HTTP bytes. These tests exercise the wallet transport and do not capture host-wide DNS traffic.
+
+```sh
+umask 077
+flutter test --no-pub test/socks_reply_test.dart test/privacy_startup_test.dart \
+  test/privacy_config_test.dart test/tls_pinning_test.dart test/data_boundary_test.dart
+```
+
+The targeted Dart format check reported 19 unchanged files. `flutter analyze --no-pub` reported no issues. `python3 scripts/license-check.py --dart-only` found license text for 116 locked Dart packages, including the vendored client.
+
+## Device metadata migration
+
+On the Linux development host, `dart format --output=none --set-exit-if-changed` reported six unchanged source/test files and `flutter analyze --no-pub` reported no issues. The following focused run passed 49 tests. The two erase tests also passed when rerun after restricting legacy-directory cleanup to the production application-support directory.
+
+```sh
+umask 077
+flutter test --no-pub test/multi_vault_test.dart test/metadata_vault_test.dart \
+  test/privacy_startup_test.dart test/cold_wallet_service_test.dart \
+  test/vault_management_test.dart test/backup_restore_e2e_test.dart \
+  test/legacy_migration_test.dart test/erase_all_appstate_test.dart test/erase_flow_test.dart
+```
+
+The metadata test uses the production cipher and mocked legacy preferences. The wallet handoff test uses the existing wallet cipher fixture to inspect ownership. These runs do not measure physical erasure or exercise Android device storage.
+
 > **1.6.0 update:** the current release evidence is `release/evidence.json`
 > and `docs/releases/1.6.0.md`. Counts: 73 test files / 415 declarations.
 > Older figures below are historical and must not be read as evidence for the
