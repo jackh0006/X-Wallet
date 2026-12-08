@@ -299,3 +299,12 @@ exact-amount approvals, simulates before signing, and records an encrypted
 local receipt. V2-only scope, no aggregator API, no cross-chain swap and no
 token-unit spending limit. Internal development build only; not independently
 audited and not approved for large amounts.
+
+## 2.2.0 development build — XRP
+
+Native XRP Ledger send/receive is added: BIP44 coin 144, classic/X-addresses,
+optional BIP39 passphrase, live reserve/sequence/fee, destination tags, history,
+local signing, submit and validated-ledger polling. The XRP send path is live
+tested on XRP testnet; the mainnet read path is live tested. XRPL DEX, issued
+assets and trust lines are not yet implemented. SOL, TRX and TON/Gram remain
+future milestones. Internal development build only.

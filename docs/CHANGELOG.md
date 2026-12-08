@@ -3,6 +3,14 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.2.0+23 — native XRP wallet
+
+- Add XRP Ledger wallet derivation, classic/X-addresses, optional BIP39
+  passphrase, mainnet/testnet, live balance/reserve/fee, history and send.
+- XRP send is signed locally and live-tested on testnet; mainnet read path is
+  live-tested. XRPL DEX is not enabled yet.
+- Official XRP logo shipped locally.
+
 ## 2.1.0+22 — on-chain DEX swaps
 
 - New Swap page for BNB Smart Chain and Ethereum mainnet.

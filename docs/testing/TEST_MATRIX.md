@@ -25,6 +25,9 @@
 | `session_lock_test.dart` | 6 | (light) | Local PASS | Monotonic idle lock, unlock reset and grace, keyboard activity, background-only |
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
 | `swap_test.dart` | 13 | (light) | Local PASS | V2 ABI, multi-DEX routers, exact approvals, DEX signing guard and unlock gate |
+| `xrp_test.dart` | 6 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
+| `xrp_live_test.dart` | 1 | integration | Local PASS | Live XRPL mainnet account and fee read |
+| `xrp_live_send_test.dart` | 1 | integration | Local PASS | Live XRPL testnet sign, submit and validated result |
 
 ### Core Cryptography
 

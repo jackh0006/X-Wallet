@@ -33,3 +33,6 @@
 | LIM-029 | Swaps use reviewed V2 routers only. Uniswap V3, concentrated liquidity, aggregator APIs, cross-chain swaps, limit orders and gasless permits are not implemented. The best V2 output is not a guarantee that no external aggregator could find a better route. | Scope limitation |
 | LIM-030 | Swap token-unit and cumulative limits are not enforced by the spending policy; the native per-transaction limit and frozen switch do apply. A configured send-recipient allowlist is not applied to DEX contract calls; the exact input amount approval is the control. | Partial control; documented |
 | LIM-031 | A swap can revert after broadcast if the pool moves below the reviewed minimum. Gas is still paid. Price impact and minimum received are estimates from the pool state at quote time. | Documented residual risk |
+
+| LIM-032 | XRP support is send/receive only in 2.2.0. XRPL DEX, trust lines, issued assets, NFTs, escrow, payment channels and multi-account UI are not implemented. XRP is derived from the recovery phrase; raw-key-only wallets cannot use it. | Scope limitation |
+| LIM-033 | XRP send was live-tested on XRP Ledger testnet. A mainnet send has not been performed by the project. XRP payments are irreversible and a wrong destination tag can lose funds at a hosted service. | Testnet verified; mainnet send not performed |

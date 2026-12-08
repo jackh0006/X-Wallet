@@ -3,6 +3,15 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.2.0 — 2026-12-08
+
+- Add a native XRP Ledger wallet: BIP44 coin 144, secp256k1, classic and
+  X-addresses, optional BIP39 passphrase, reserves, destination tags, history,
+  send/review/hold-to-confirm/sign/submit and validated-ledger polling.
+- Add the official XRP mark locally and mainnet/testnet selection.
+- Live-send verified on XRP testnet; mainnet read path verified live.
+- XRPL DEX, SOL, TRX, TON and cross-chain swaps remain separate milestones.
+
 ## 2.1.0 — 2026-12-08
 
 - Add an on-chain DEX swap page for BNB Chain and Ethereum mainnet.

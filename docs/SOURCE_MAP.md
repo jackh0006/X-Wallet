@@ -527,3 +527,12 @@ Use the raw URL when the GitHub code browser is unavailable.
 - `lib/swap.dart` — V2 ABI, quote aggregation, allowance and swap calldata.
 - `lib/screens/swap_page.dart` — swap UI, approval flow and signing.
 - `test/swap_test.dart` — ABI, router, approval, DEX signing guard and UI gate.
+
+## XRP
+
+- `lib/xrp/xrp_wallet.dart` — BIP44/144 derivation, address/tag validation, drops.
+- `lib/xrp/xrp_service.dart` — XRPL JSON-RPC, account/reserve/fee/history, sign and submit.
+- `lib/screens/xrp_page.dart` — XRP balance, receive, send and history.
+- `test/xrp_test.dart` — offline derivation/address/amount checks.
+- `test/integration/xrp_live_test.dart` — live mainnet read.
+- `test/integration/xrp_live_send_test.dart` — live testnet payment.

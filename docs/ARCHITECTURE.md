@@ -105,3 +105,13 @@ The signing boundary is still `RpcService.signOnly` → `SigningAuthority`.
 per-transaction limit and the exact compiled router/spender. It deliberately
 does not apply the send-recipient allowlist to contract calls; the exact
 approval amount is the control. No remote aggregator API is involved.
+
+## 2.2.0 XRP module
+
+`lib/xrp/xrp_wallet.dart` derives BIP44 coin 144 XRP accounts from the BIP39
+phrase (classic and X-address, optional passphrase). `lib/xrp/xrp_service.dart`
+wraps `xrpl_dart` over the wallet's privacy transport for account_info, fee,
+server_state, account_tx, Payment autofill, local signing, submit and validated
+ledger polling. `lib/screens/xrp_page.dart` owns the XRP UI. XRP is intentionally
+separate from the EVM signing path: it has its own sequence, reserve, drops and
+signature envelope. XRPL DEX is not enabled in this build.

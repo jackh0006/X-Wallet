@@ -366,3 +366,20 @@ entries and mark superseded claims.
 - **Artifact:** signed `.deb` `f7967042…88a5b3`; owner GPG signatures on the
   deb and `SHA256SUMS` verify. Installed over 2.0.1 and launched; the
   first-run screen rendered dark gold, not blank.
+
+## 2026-12-08 — X Wallet 2.2.0+23 (native XRP wallet)
+
+- **XRP core:** BIP44 coin 144, secp256k1, classic/X-addresses, optional BIP39
+  passphrase (session-only), mainnet/testnet, account sequence, base/owner
+  reserve and drops. Official XRP mark ships locally.
+- **XRP service:** xrpl_dart 7.6.0 over the wallet's privacy transport;
+  account_info, fee, server_state, account_tx, Payment autofill, local signing,
+  submit and validated-ledger polling.
+- **XRP UI:** balance/reserve, receive QR/copy, destination address/tag, amount,
+  reserve-aware Max, review, hold-to-confirm, history and last hash.
+- **Live evidence:** XRPL mainnet account/fee read PASS; XRPL testnet payment
+  signed, submitted and validated PASS. Mainnet send has not been performed.
+- **Not included:** XRPL DEX/trust lines/issued assets, XRP NFTs, SOL, TRX,
+  TON/Gram and cross-chain swaps. No placeholder buttons for them.
+- **Scope:** XRP is derived from the recovery phrase; raw-key-only wallets
+  cannot use it, same as the existing BTC/LTC/DOGE page.

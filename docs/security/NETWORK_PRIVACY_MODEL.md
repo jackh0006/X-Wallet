@@ -234,3 +234,10 @@ third-party quote or aggregator service. Each quote therefore reveals the
 token pair and amount to the selected node, exactly like a balance read; it
 does not reveal it to an additional API operator. Tor/proxy routing and the
 network kill switch apply to these calls through the same `RpcService` path.
+
+## 2.2.0 — XRP
+
+XRP JSON-RPC uses the same `createRpcClient()` transport as EVM. The XRP node
+sees the queried account, payment details and source IP (unless Tor/proxy is
+active). The recovery phrase and private key never leave the device. The XRPL
+DEX is not enabled in this build.

@@ -5,7 +5,7 @@ Regenerate with `python3 scripts/generate_docs.py`.
 
 ## Release status
 
-- Version: `2.1.0+22`
+- Version: `2.2.0+23`
 - Exact source commit: recorded in `release/evidence.json` when a release bundle is published. It is deliberately not embedded here, because a document cannot contain the hash of the commit that contains it.
 - Status: **INCOMPLETE**
 
@@ -17,14 +17,14 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 |---|---|
 | Flutter | Flutter 3.47.6 • channel stable • https://github.com/flutter/flutter.git |
 | Dart | Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on "linux_x64" |
-| pubspec.lock SHA-256 | 2b638201f38224b9d03ddf7a07212d11395c3b9484f17dd8eecc06967e3faa40 |
+| pubspec.lock SHA-256 | 446754e360850f160831e8385f635660b263aa0560e720185e741b2018dbfc8d |
 | verification/package-lock.json SHA-256 | c2d5d0a0f38bf460dda3e285eef240bd65fd888e750bcc7adb3c41d85f1ee9c0 |
-| SBOM SHA-256 | 4ae87efa0977e65511d8b7e5b7eceb01114e78bc8d6235e05397d0bdaea6df41 |
+| SBOM SHA-256 | 557dddce894b7958460b4d15602742624ffa08de71aaef89a9590d0afc0077c8 |
 
 ## Test inventory
 
-- Test files: **89**
-- Test/testWidgets declarations: **546**
+- Test files: **92**
+- Test/testWidgets declarations: **554**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 

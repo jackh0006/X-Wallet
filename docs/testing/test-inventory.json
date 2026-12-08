@@ -1,5 +1,5 @@
 {
-  "fileCount": 89,
+  "fileCount": 92,
   "files": [
     {
       "lines": 101,
@@ -223,6 +223,24 @@
         "integration"
       ],
       "tests": 3
+    },
+    {
+      "lines": 59,
+      "path": "test/integration/xrp_live_send_test.dart",
+      "sha256": "3e16d29839c3a1c6d8e962f60313a2b068f3a7545f8b1305fae44018526cd439",
+      "tags": [
+        "integration"
+      ],
+      "tests": 1
+    },
+    {
+      "lines": 29,
+      "path": "test/integration/xrp_live_test.dart",
+      "sha256": "e1bd5f3dd12b493f42219437cc1109dff81f5e8b48813add467b14571345977f",
+      "tags": [
+        "integration"
+      ],
+      "tests": 1
     },
     {
       "lines": 132,
@@ -643,9 +661,16 @@
         "kdf"
       ],
       "tests": 3
+    },
+    {
+      "lines": 98,
+      "path": "test/xrp_test.dart",
+      "sha256": "00724d305f20c4e2984ed952005516d9ae18a457b4a4b12872b17889a728130c",
+      "tags": [],
+      "tests": 6
     }
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 546
+  "testCount": 554
 }

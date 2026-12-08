@@ -2661,6 +2661,29 @@
       "hashes": [
         {
           "alg": "SHA-256",
+          "content": "0ed6d6b3f98598455b3a5dc8b0c0b7597a97385704b02c0a5e0a7aed8e84aa14"
+        }
+      ],
+      "name": "xrpl_dart",
+      "properties": [
+        {
+          "name": "dependency_class",
+          "value": "direct main"
+        },
+        {
+          "name": "download_source",
+          "value": "https://pub.dev"
+        }
+      ],
+      "purl": "pkg:dart/xrpl_dart@7.6.0",
+      "scope": "required",
+      "type": "library",
+      "version": "7.6.0"
+    },
+    {
+      "hashes": [
+        {
+          "alg": "SHA-256",
           "content": "f67cdd8e07d3c6329146aaef1ba043542b3134c12489f553ca9a7435d1068aea"
         }
       ],
@@ -2980,7 +3003,7 @@
       "description": "Local, non-custodial multi-chain wallet (deb).",
       "name": "bnb_wallet_gui",
       "type": "application",
-      "version": "2.1.0"
+      "version": "2.2.0"
     },
     "properties": [
       {
@@ -2993,7 +3016,7 @@
       }
     ]
   },
-  "serialNumber": "urn:uuid:7798209a-f5d9-56d4-9a70-7427fa22a607",
+  "serialNumber": "urn:uuid:4d87f97c-bd41-5e9f-9423-03f24cac9632",
   "specVersion": "1.5",
   "version": 1
 }

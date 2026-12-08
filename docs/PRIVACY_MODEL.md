@@ -58,3 +58,11 @@ the trade size. The RPC node still sees:
 The public chain then sees the swap transaction, the router, the input amount
 and the output transfer. That is public blockchain data. The app does not send
 the user's name, contacts, seed, key or other accounts to the router.
+
+## 2.2.0 — XRP
+
+The XRP JSON-RPC node sees the queried classic account, payment destination,
+destination tag, amount, sequence and source IP (unless Tor or a proxy is
+active). It never sees the recovery phrase, BIP39 passphrase or private key.
+XRP history is requested only when the XRP page is open. The XRPL DEX is not
+enabled in this build, so no issued-asset or order-book data is sent.
