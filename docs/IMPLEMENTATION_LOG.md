@@ -453,3 +453,6 @@ entries and mark superseded claims.
   or XRP, plus the UTXO address type. The backup dialog previews the address,
   the chosen type is remembered, and the app opens that network afterwards.
 - **Verification:** fast suite PASS — 92 files; analyzer/format clean.
+- **Artifact:** signed `.deb` `8c69d7c3…4cdec`; installed over 2.4.2 and
+  launched. The installed binary contains Test node, Use on network, Address
+  type and Raw private key strings.
