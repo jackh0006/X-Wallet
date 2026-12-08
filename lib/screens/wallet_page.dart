@@ -20,9 +20,7 @@ import 'backup_quiz_dialog.dart';
 import 'common.dart';
 import 'receipt_page.dart';
 import 'swap_page.dart';
-import 'utxo_page.dart';
 import 'vault_password_dialog.dart';
-import 'xrp_page.dart';
 
 /// Tile for a single vault account with unlock/delete/rename actions.
 class _VaultAccountTile extends StatelessWidget {
@@ -424,89 +422,15 @@ class _WalletPageState extends State<WalletPage>
                 animation: PriceService.instance,
                 builder: (context, _) => _androidDashboard(),
               ),
-              const SizedBox(height: 14),
-              _utxoCard(),
-              const SizedBox(height: 14),
-              _xrpCard(),
             ] else ...[
               _unlockedCard(),
               const SizedBox(height: 14),
               _walletsCard(),
               const SizedBox(height: 14),
               _historyCard(),
-              const SizedBox(height: 14),
-              _utxoCard(),
-              const SizedBox(height: 14),
-              _xrpCard(),
             ],
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _utxoCard() {
-    return InfoCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SectionTitle('Bitcoin, Litecoin & Dogecoin'),
-          const SizedBox(height: 6),
-          const Text(
-            'UTXO chains are separate from EVM accounts. Derive a Bitcoin, '
-            'Litecoin or Dogecoin address from this wallet’s recovery phrase, '
-            'check confirmed UTXOs, review the exact fee and change, then sign '
-            'locally.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
-          ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => const UtxoPage())),
-            icon: const Icon(Icons.currency_bitcoin),
-            label: const Text('Open UTXO wallet'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _xrpCard() {
-    return InfoCard(
-      child: Row(
-        children: [
-          Image.asset(
-            'assets/tokens/xrp.png',
-            width: 36,
-            height: 36,
-            errorBuilder: (_, _, _) =>
-                const Icon(Icons.currency_exchange, size: 36),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'XRP Ledger',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Native XRP wallet, reserves, tags and XRP Ledger history.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute<void>(builder: (_) => const XrpPage())),
-            child: const Text('Open'),
-          ),
-        ],
       ),
     );
   }

@@ -536,3 +536,9 @@ Use the raw URL when the GitHub code browser is unavailable.
 - `test/xrp_test.dart` — offline derivation/address/amount checks.
 - `test/integration/xrp_live_test.dart` — live mainnet read.
 - `test/integration/xrp_live_send_test.dart` — live testnet payment.
+
+## Networks
+
+- `lib/networks.dart` — implemented network catalog and planned labels.
+- `lib/screens/networks_page.dart` — Settings → Networks picker.
+- `test/networks_page_test.dart` — list and routing checks.

@@ -14,15 +14,17 @@ import 'common.dart';
 /// Bitcoin / Litecoin / Dogecoin screen. EVM chains stay on the existing
 /// Wallet/Send screens; this page never pretends the protocols are the same.
 class UtxoPage extends StatefulWidget {
-  const UtxoPage({super.key});
+  const UtxoPage({super.key, this.initialNetwork});
+
+  final UtxoNetworkSpec? initialNetwork;
 
   @override
   State<UtxoPage> createState() => _UtxoPageState();
 }
 
 class _UtxoPageState extends State<UtxoPage> {
-  UtxoNetworkSpec _network = UtxoNetworks.btcMainnet;
-  UtxoAddressKind _kind = UtxoAddressKind.p2wpkh;
+  late UtxoNetworkSpec _network;
+  late UtxoAddressKind _kind;
   UtxoAccount? _account;
   UtxoAccount? _change;
   List<Utxo> _utxos = const [];
@@ -42,6 +44,10 @@ class _UtxoPageState extends State<UtxoPage> {
   @override
   void initState() {
     super.initState();
+    _network = widget.initialNetwork ?? UtxoNetworks.btcMainnet;
+    _kind = _network.addressKinds.contains(UtxoAddressKind.p2wpkh)
+        ? UtxoAddressKind.p2wpkh
+        : _network.addressKinds.first;
     _derive();
   }
 
@@ -386,7 +392,7 @@ class _UtxoPageState extends State<UtxoPage> {
   Widget build(BuildContext context) {
     final account = _account;
     return Scaffold(
-      appBar: AppBar(title: const Text('Bitcoin, Litecoin & Dogecoin')),
+      appBar: AppBar(title: Text(_network.name)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
@@ -402,37 +408,6 @@ class _UtxoPageState extends State<UtxoPage> {
                     'Keys are derived locally with the correct coin type and '
                     'network prefixes. MAINNET means real funds.',
                     style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: _network.key,
-                    decoration: const InputDecoration(
-                      labelText: 'Network',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      for (final network in UtxoNetworks.all)
-                        DropdownMenuItem(
-                          value: network.key,
-                          child: Text(
-                            '${network.name} · ${network.isTestnet ? 'TESTNET' : 'MAINNET'}',
-                          ),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      final network = UtxoNetworks.byKey(value);
-                      setState(() {
-                        _network = network;
-                        _kind = network.addressKinds.first;
-                        _account = null;
-                        _change = null;
-                        _utxos = const [];
-                        _lastTxid = null;
-                        _lastStatus = null;
-                      });
-                      _derive();
-                    },
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<UtxoAddressKind>(

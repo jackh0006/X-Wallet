@@ -1,5 +1,5 @@
 {
-  "fileCount": 92,
+  "fileCount": 93,
   "files": [
     {
       "lines": 101,
@@ -345,6 +345,13 @@
       "tests": 4
     },
     {
+      "lines": 59,
+      "path": "test/networks_page_test.dart",
+      "sha256": "059985e2c9fe3bf01ee245101bd3155827c78e13a24998a24cb8baffe6710aea",
+      "tags": [],
+      "tests": 3
+    },
+    {
       "lines": 277,
       "path": "test/node_manager_test.dart",
       "sha256": "215783028213285ba3b3be72e0aee596005930db7922690b3909ceaefc0af12c",
@@ -475,7 +482,7 @@
     {
       "lines": 134,
       "path": "test/settings_state_test.dart",
-      "sha256": "6868f93bceaafb379533f0ad84c57d0badef096c6271b0913b4c587de426020e",
+      "sha256": "2e62172fde768403be992c9c2d414bf4a8fd6d8b50b6ccd6f264db407831de56",
       "tags": [],
       "tests": 5
     },
@@ -559,7 +566,7 @@
     {
       "lines": 57,
       "path": "test/utxo_page_test.dart",
-      "sha256": "200c1b29267353c65f1068160aa74a06308b28fca7a4df4e700154cfba78547b",
+      "sha256": "495e753b62a37492ba578509f9ff7974476cc6129ee0a7e4c932ef7a034a2ad9",
       "tags": [],
       "tests": 3
     },
@@ -672,5 +679,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 554
+  "testCount": 557
 }

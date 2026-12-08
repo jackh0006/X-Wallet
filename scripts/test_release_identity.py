@@ -47,6 +47,7 @@ FILES = [
     "docs/releases/2.0.1.md",
     "docs/releases/2.1.0.md",
     "docs/releases/2.2.0.md",
+    "docs/releases/2.3.0.md",
 ]
 
 

@@ -3,6 +3,14 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.3.0+24 — unified network picker
+
+- Settings → Networks lists EVM, Bitcoin, Litecoin, Dogecoin and XRP
+  mainnet/testnet with official local marks.
+- Wallet no longer has separate UTXO/XRP cards; native pages no longer carry
+  their own network switches.
+- Solana, Tron and TON/Gram remain planned only.
+
 ## 2.2.0+23 — native XRP wallet
 
 - Add XRP Ledger wallet derivation, classic/X-addresses, optional BIP39

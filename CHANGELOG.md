@@ -3,6 +3,15 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.3.0 — 2026-12-08
+
+- Move all implemented networks into Settings → Networks.
+- EVM choices switch the EVM workspace; BTC/LTC/DOGE/XRP open native pages
+  with the selected network.
+- Remove UTXO and XRP cards from Wallet and local network pickers from the
+  native pages.
+- Show Solana, Tron and TON/Gram as planned only; no fake actions.
+
 ## 2.2.0 — 2026-12-08
 
 - Add a native XRP Ledger wallet: BIP44 coin 144, secp256k1, classic and

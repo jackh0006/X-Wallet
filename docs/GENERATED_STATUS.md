@@ -5,7 +5,7 @@ Regenerate with `python3 scripts/generate_docs.py`.
 
 ## Release status
 
-- Version: `2.2.0+23`
+- Version: `2.3.0+24`
 - Exact source commit: recorded in `release/evidence.json` when a release bundle is published. It is deliberately not embedded here, because a document cannot contain the hash of the commit that contains it.
 - Status: **INCOMPLETE**
 
@@ -19,12 +19,12 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 | Dart | Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on "linux_x64" |
 | pubspec.lock SHA-256 | 446754e360850f160831e8385f635660b263aa0560e720185e741b2018dbfc8d |
 | verification/package-lock.json SHA-256 | c2d5d0a0f38bf460dda3e285eef240bd65fd888e750bcc7adb3c41d85f1ee9c0 |
-| SBOM SHA-256 | 557dddce894b7958460b4d15602742624ffa08de71aaef89a9590d0afc0077c8 |
+| SBOM SHA-256 | 0b96425b119bae3bfab890420155d1baaf280e30c9c53c5fa22df7bed36b1dbc |
 
 ## Test inventory
 
-- Test files: **92**
-- Test/testWidgets declarations: **554**
+- Test files: **93**
+- Test/testWidgets declarations: **557**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 

@@ -385,3 +385,12 @@ entries and mark superseded claims.
   cannot use it, same as the existing BTC/LTC/DOGE page.
 - **Artifact:** signed `.deb` `87c9a93d…37e30`; installed over 2.1.0 and
   launched. The dark first-run screen rendered and the XRP page/asset shipped.
+
+## 2.3.0 — unified network picker
+
+- **Scope:** one Settings → Networks page for EVM, Bitcoin, Litecoin,
+  Dogecoin and XRP mainnet/testnet. Wallet cards and local network switches
+  removed. Solana, Tron and TON/Gram remain visibly planned only.
+- **Verification:** fast suite PASS — 90 files; analyzer/format clean;
+  branding, free-use, inventory, evidence, secret, dependency and licence
+  gates PASS.

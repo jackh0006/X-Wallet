@@ -36,3 +36,6 @@
 
 | LIM-032 | XRP support is send/receive only in 2.2.0. XRPL DEX, trust lines, issued assets, NFTs, escrow, payment channels and multi-account UI are not implemented. XRP is derived from the recovery phrase; raw-key-only wallets cannot use it. | Scope limitation |
 | LIM-033 | XRP send was live-tested on XRP Ledger testnet. A mainnet send has not been performed by the project. XRP payments are irreversible and a wrong destination tag can lose funds at a hosted service. | Testnet verified; mainnet send not performed |
+
+| LIM-034 | Solana, Tron and TON/Gram are listed under Settings → Networks as planned only. They have no key derivation, send, history or swap implementation yet. | Not implemented |
+| LIM-035 | XRP and UTXO networks are opened from Settings → Networks. Their pages no longer have local network switches; the selected network is fixed on entry. | UI decision; documented |

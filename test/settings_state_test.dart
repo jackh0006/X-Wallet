@@ -114,18 +114,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    ChoiceChip chipFor(String label) =>
-        tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
-    expect(chipFor('BNB Smart Chain · 56').selected, isTrue);
+    expect(find.text('BNB Smart Chain'), findsOneWidget);
+    expect(find.text('EVM · chain 56 · BNB'), findsOneWidget);
 
     appState.rpc.setNetwork('testnet');
     await tester.pump();
-    expect(chipFor('BNB Smart Chain Testnet · 97').selected, isTrue);
-    expect(chipFor('BNB Smart Chain · 56').selected, isFalse);
+    expect(find.text('BNB Smart Chain Testnet'), findsOneWidget);
+    expect(find.text('EVM · chain 97 · tBNB'), findsOneWidget);
 
     appState.rpc.setNetwork('ethereum');
     await tester.pump();
-    expect(chipFor('Ethereum · 1').selected, isTrue);
+    expect(find.text('Ethereum'), findsOneWidget);
+    expect(find.text('EVM · chain 1 · ETH'), findsOneWidget);
 
     expect(appState.liteMode, isFalse);
     await appState.setLiteMode(true);

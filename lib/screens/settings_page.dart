@@ -12,7 +12,6 @@ import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, rootBundle;
 
 import '../app_state.dart';
-import '../chains.dart';
 import '../chain_policy.dart';
 import '../app_version.dart';
 import '../models.dart';
@@ -30,6 +29,7 @@ import 'common.dart';
 import 'inspect_page.dart';
 import 'donations_dialog.dart';
 import 'logs_page.dart';
+import 'networks_page.dart';
 import 'privacy_dialogs.dart';
 
 /// Describes when the global-route test does not represent the selected node.
@@ -886,48 +886,58 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _networkSection() {
+    final chain = appState.rpc.chain;
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionTitle('Network'),
+          SectionTitle('Networks'),
           const SizedBox(height: 8),
           const Text(
-            'Each chain has its own nodes, explorer key and tokens. Switching verifies the chain ID before any RPC call.',
+            'Choose the network you want to use. EVM chains switch the EVM '
+            'workspace; Bitcoin, Litecoin, Dogecoin and XRP open their own '
+            'native send/receive pages with the correct keys, fees and '
+            'address format.',
             style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final chain in Chains.all)
-                ChoiceChip(
-                  label: Text('${chain.name} · ${chain.chainId}'),
-                  selected: appState.rpc.network == chain.key,
-                  // A testnet-only build shows mainnet as visibly unavailable
-                  // instead of accepting a tap and throwing later.
-                  onSelected: ChainPolicy.isAllowedNetwork(chain.key)
-                      ? (_) async {
-                          await appState.setNetwork(chain.key);
-                          _rpcController.text = appState.rpc.configuredRpc;
-                          if (mounted) {
-                            showInfo(
-                              context,
-                              'Switched to ${chain.name} '
-                              '(chain ${chain.chainId}).',
-                            );
-                          }
-                        }
-                      : null,
-                ),
-            ],
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: ClipOval(
+              child: Image.asset(
+                chain.isEthereum
+                    ? 'assets/tokens/eth.png'
+                    : 'assets/tokens/bnb.png',
+                width: 34,
+                height: 34,
+                errorBuilder: (_, _, _) => const Icon(Icons.public, size: 30),
+              ),
+            ),
+            title: Text(chain.name),
+            subtitle: Text(
+              'EVM · chain ${chain.chainId} · ${chain.nativeSymbol}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const NetworksPage()),
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const NetworksPage()),
+              ),
+              icon: const Icon(Icons.public, size: 18),
+              label: const Text('Choose network'),
+            ),
           ),
           if (ChainPolicy.testnetOnly) ...[
             const SizedBox(height: 8),
             const Text(
-              'This build is testnet-only. Mainnet chains are disabled here '
-              'and cannot be enabled from a restored configuration.',
+              'This build is testnet-only. Mainnet networks are disabled and '
+              'cannot be enabled from a restored configuration.',
               style: TextStyle(color: Color(0xFFF0B90B), fontSize: 13),
             ),
           ],

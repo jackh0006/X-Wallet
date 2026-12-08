@@ -115,3 +115,12 @@ server_state, account_tx, Payment autofill, local signing, submit and validated
 ledger polling. `lib/screens/xrp_page.dart` owns the XRP UI. XRP is intentionally
 separate from the EVM signing path: it has its own sequence, reserve, drops and
 signature envelope. XRPL DEX is not enabled in this build.
+
+## 2.3.0 network catalog
+
+`lib/networks.dart` is the single implemented-network catalog: EVM chains from
+`Chains`, UTXO chains from `UtxoNetworks`, and XRP from `XrpNetworks`. The
+Settings → Networks page (`lib/screens/networks_page.dart`) is the only picker.
+EVM selections switch the EVM workspace; UTXO and XRP selections push their
+native pages with an `initialNetwork`. The Wallet page no longer embeds UTXO or
+XRP cards. Planned Solana, Tron and TON rows have no action.

@@ -12,14 +12,16 @@ import 'common.dart';
 /// sequences, reserves, drops and a native DEX, so it has its own page and
 /// signing path rather than being forced through the EVM screens.
 class XrpPage extends StatefulWidget {
-  const XrpPage({super.key});
+  const XrpPage({super.key, this.initialNetwork = XrpNetwork.mainnet});
+
+  final XrpNetwork initialNetwork;
 
   @override
   State<XrpPage> createState() => _XrpPageState();
 }
 
 class _XrpPageState extends State<XrpPage> {
-  XrpNetwork _network = XrpNetwork.mainnet;
+  late XrpNetwork _network;
   final _passphrase = TextEditingController();
   final _destination = TextEditingController();
   final _destinationTag = TextEditingController();
@@ -42,6 +44,7 @@ class _XrpPageState extends State<XrpPage> {
   @override
   void initState() {
     super.initState();
+    _network = widget.initialNetwork;
     _service = XrpService(network: _spec);
     appState.addListener(_onAppStateChanged);
     _derive();
@@ -339,23 +342,6 @@ class _XrpPageState extends State<XrpPage> {
     await _refresh();
   }
 
-  void _setNetwork(XrpNetwork network) {
-    if (_network == network) return;
-    _service?.dispose();
-    _accountGeneration++;
-    setState(() {
-      _network = network;
-      _service = XrpService(network: _spec);
-      _info = null;
-      _fees = null;
-      _history = const [];
-      _error = null;
-      _lastHash = null;
-      _loading = false;
-    });
-    _derive();
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -364,21 +350,6 @@ class _XrpPageState extends State<XrpPage> {
       appBar: AppBar(
         title: const Text('XRP'),
         actions: [
-          PopupMenuButton<XrpNetwork>(
-            tooltip: 'XRP network',
-            onSelected: _setNetwork,
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: XrpNetwork.mainnet,
-                child: Text('XRP Ledger mainnet'),
-              ),
-              const PopupMenuItem(
-                value: XrpNetwork.testnet,
-                child: Text('XRP Ledger testnet'),
-              ),
-            ],
-            icon: const Icon(Icons.public),
-          ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: _loading ? null : _refresh,
