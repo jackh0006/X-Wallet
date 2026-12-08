@@ -363,6 +363,6 @@ entries and mark superseded claims.
 - **Tests:** `test/swap_test.dart` covers router pinning, V2 ABI, exact
   approvals, the DEX signing guard and the swap page gate. Full suite result
   is recorded in `docs/releases/2.1.0.md` (full fast suite PASS, 88 files).
-- **Artifact:** signed `.deb` `c1ea0c86…33dbf6`; owner GPG signatures on the
+- **Artifact:** signed `.deb` `f7967042…88a5b3`; owner GPG signatures on the
   deb and `SHA256SUMS` verify. Installed over 2.0.1 and launched; the
   first-run screen rendered dark gold, not blank.
