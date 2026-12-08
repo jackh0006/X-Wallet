@@ -468,3 +468,6 @@ entries and mark superseded claims.
 - **Verification:** fast suite PASS — 93 files; solana_test 7/7; transfer
   signature verified with the independent Ed25519 verifier.
 - **Still missing:** SPL USDT/USDC, Tron, TON/Gram, DEX/swaps.
+- **Artifact:** signed `.deb` `75fd7c91…a9ecb`; installed over 2.4.3 and
+  launched. No live Solana mainnet send was performed; the transaction bytes
+  and Ed25519 signature are covered by offline tests.
