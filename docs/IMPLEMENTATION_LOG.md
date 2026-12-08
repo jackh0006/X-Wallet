@@ -427,3 +427,5 @@ entries and mark superseded claims.
 - **Home:** Vault & wallets card can create another vault, switch/unlock a
   vault, add a wallet and jump to Wallet management.
 - **Verification:** fast suite PASS — 91 files; analyzer/format clean.
+- **Artifact:** signed `.deb` `8a65251b…e45037`; installed over 2.4.0 and
+  launched. The installed binary contains the Home vault/wallet strings.
