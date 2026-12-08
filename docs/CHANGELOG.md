@@ -23,6 +23,8 @@ supported artifacts explicitly.
   `umask 077` in the Linux launcher.
 - Standardized user-facing copy and moved the UI to the black-and-gold brand
   palette across light, dark and AMOLED themes.
+- Linux: disabled Impeller to avoid a blank first-run window on this
+  Ubuntu/Wayland/Mesa combination.
 
 ## 1.6.0+18 — Ethereum and per-chain configuration
 

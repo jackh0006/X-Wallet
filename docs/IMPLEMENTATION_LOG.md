@@ -339,3 +339,10 @@ entries and mark superseded claims.
 - **Not done by owner instruction:** Android APKs, signatures/tags, evidence
   bundle and release-gate status, upload/push. No independent audit or physical
   device run was performed.
+
+- **Linux blank-window fix:** the release build used Flutter's Impeller
+  OpenGLES renderer and showed a blank first-run window on this desktop. The
+  Linux runner now calls `fl_dart_project_set_enable_impeller(project, FALSE)`
+  before creating the view, and the rebuilt package renders the first-run
+  password dialog. Signed `.deb` `d4436a69…37d994`; owner GPG signature and
+  `SHA256SUMS.asc` verify.
