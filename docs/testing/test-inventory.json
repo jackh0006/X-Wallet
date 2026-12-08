@@ -1,5 +1,5 @@
 {
-  "fileCount": 95,
+  "fileCount": 96,
   "files": [
     {
       "lines": 101,
@@ -111,9 +111,9 @@
       "tests": 3
     },
     {
-      "lines": 161,
+      "lines": 162,
       "path": "test/data_boundary_test.dart",
-      "sha256": "e348845fb2d46e9b757d73e5b9696e051745c859c1de3b31049234967063a195",
+      "sha256": "7104abad9ef47eb9e9892f4e395bac7ddad3e38c09617cd4692674e02141415c",
       "tags": [],
       "tests": 5
     },
@@ -359,9 +359,9 @@
       "tests": 4
     },
     {
-      "lines": 61,
+      "lines": 62,
       "path": "test/networks_page_test.dart",
-      "sha256": "04e6c576cab597ecb91e1a5db062d148e59c00424f31599bfef0899041b80681",
+      "sha256": "5fcb1a1a9f36e98546b5b406b4f1ced51d28ced7a306eb41674d274e820a97f8",
       "tags": [],
       "tests": 3
     },
@@ -513,6 +513,13 @@
       "sha256": "28582db2cb820d7647f8f52c7a6c00a78cf856600500a891cd49a7ef20edec6d",
       "tags": [],
       "tests": 1
+    },
+    {
+      "lines": 150,
+      "path": "test/solana_test.dart",
+      "sha256": "7d347133bead1bbdc07e55d8246bdb7329b98e219dcc3b490e8d60e275019895",
+      "tags": [],
+      "tests": 7
     },
     {
       "lines": 115,
@@ -693,5 +700,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 565
+  "testCount": 572
 }

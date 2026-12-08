@@ -18,6 +18,7 @@ import '../vault.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
 import '../utxo/utxo_network.dart';
+import '../solana/solana_wallet.dart';
 import '../utxo/utxo_wallet.dart';
 import '../wallet_core.dart';
 import '../xrp/xrp_wallet.dart';
@@ -25,6 +26,7 @@ import '../widgets/seed_picker.dart';
 import 'backup_quiz_dialog.dart';
 import 'common.dart';
 import 'receipt_page.dart';
+import 'solana_page.dart';
 import 'utxo_page.dart';
 import 'xrp_page.dart';
 import 'swap_page.dart';
@@ -144,6 +146,7 @@ const _privateKeyTargets = <(String, String)>[
   ('utxo:ltc-mainnet', 'Litecoin'),
   ('utxo:doge-mainnet', 'Dogecoin'),
   ('xrp:xrp-mainnet', 'XRP Ledger'),
+  ('solana:solana-mainnet', 'Solana'),
 ];
 
 String _privateKeyTargetLabel(String key) {
@@ -179,6 +182,12 @@ String? _privateKeyPreview(
       return XrpWallet.fromPrivateKeyHex(
         privateKeyHex: WalletCore.privateKeyHex(key),
         network: XrpNetworks.mainnet,
+      ).address;
+    }
+    if (target == 'solana:solana-mainnet') {
+      return SolanaWallet.fromPrivateKeyBytes(
+        privateKey: key.privateKey,
+        network: SolanaNetworks.mainnet,
       ).address;
     }
   } catch (_) {
@@ -532,11 +541,19 @@ class _WalletPageState extends State<WalletPage>
             section: UtxoSection.wallet,
             footer: footer,
           )
-        : XrpPage(
+        : active.isXrp
+        ? XrpPage(
             key: ValueKey('wallet-xrp-${active.key}-$revision'),
             initialNetwork: active.xrp!.network,
             embedded: true,
             section: XrpSection.wallet,
+            footer: footer,
+          )
+        : SolanaPage(
+            key: ValueKey('wallet-sol-${active.key}-$revision'),
+            initialNetwork: active.solana!.network,
+            embedded: true,
+            section: SolanaSection.wallet,
             footer: footer,
           );
     return Scaffold(

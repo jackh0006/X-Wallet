@@ -456,3 +456,15 @@ entries and mark superseded claims.
 - **Artifact:** signed `.deb` `8c69d7c3…4cdec`; installed over 2.4.2 and
   launched. The installed binary contains Test node, Use on network, Address
   type and Raw private key strings.
+
+## 2.5.0 — native Solana
+
+- **Keys:** BIP39 + SLIP-0010 ed25519 at `m/44'/501'/account'/index'`,
+  base58 addresses, raw ed25519 key import via the existing private-key flow.
+- **Send:** legacy SystemProgram transfer built locally (header, keys,
+  blockhash, instruction, signature), base64 broadcast, confirmation poll.
+- **UI:** Solana mainnet/devnet in Networks, Home/Wallet/Send/Activity,
+  history, private-key backup, node override and Test node.
+- **Verification:** fast suite PASS — 93 files; solana_test 7/7; transfer
+  signature verified with the independent Ed25519 verifier.
+- **Still missing:** SPL USDT/USDC, Tron, TON/Gram, DEX/swaps.

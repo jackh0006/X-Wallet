@@ -30,6 +30,7 @@ import '../widgets/journey_map.dart';
 import '../widgets/network_badge.dart';
 import 'cold_wallet_dialogs.dart';
 import 'common.dart';
+import 'solana_page.dart';
 import 'utxo_page.dart';
 import 'xrp_page.dart';
 import 'receipt_page.dart';
@@ -249,11 +250,18 @@ class _SendPageState extends State<SendPage>
             embedded: true,
             section: UtxoSection.send,
           )
-        : XrpPage(
+        : active.isXrp
+        ? XrpPage(
             key: ValueKey('send-xrp-${active.key}-$revision'),
             initialNetwork: active.xrp!.network,
             embedded: true,
             section: XrpSection.send,
+          )
+        : SolanaPage(
+            key: ValueKey('send-sol-${active.key}-$revision'),
+            initialNetwork: active.solana!.network,
+            embedded: true,
+            section: SolanaSection.send,
           );
     return Scaffold(
       appBar: AppBar(title: Text('Send · ${active.shortName}')),

@@ -129,6 +129,7 @@ void main() {
       'lib/screens/settings_page.dart',
       'lib/screens/receipt_page.dart',
       'lib/screens/utxo_page.dart',
+      'lib/screens/solana_page.dart',
     };
     final offenders = <String>[];
     for (final entity in Directory('lib').listSync(recursive: true)) {

@@ -21,6 +21,7 @@ import 'price_service.dart';
 import 'receipt_store.dart';
 import 'rpc_service.dart';
 import 'signing_authority.dart';
+import 'solana/solana_wallet.dart';
 import 'spending_policy.dart';
 import 'rpc_story.dart';
 import 'security.dart';
@@ -136,14 +137,18 @@ class AppState extends ChangeNotifier {
   String nativeEndpointFor(WalletNetwork network) {
     final fallback = network.isUtxo
         ? network.utxo!.indexerBase
-        : network.xrp!.rpcUrl;
+        : network.isXrp
+        ? network.xrp!.rpcUrl
+        : network.solana!.rpcUrl;
     return AppStorage.nativeEndpoint(network.key, fallback);
   }
 
   String nativeExplorerFor(WalletNetwork network) {
     final fallback = network.isUtxo
         ? network.utxo!.explorerBase
-        : network.xrp!.explorerBase;
+        : network.isXrp
+        ? network.xrp!.explorerBase
+        : network.solana!.explorerBase;
     return AppStorage.nativeExplorer(network.key, fallback);
   }
 
@@ -167,6 +172,15 @@ class AppState extends ChangeNotifier {
     if (wallet == null) return network;
     return network.copyWith(
       indexerBase: nativeEndpointFor(wallet),
+      explorerBase: nativeExplorerFor(wallet),
+    );
+  }
+
+  SolanaNetworkSpec effectiveSolanaNetwork(SolanaNetworkSpec network) {
+    final wallet = WalletNetworks.byKey('solana:${network.key}');
+    if (wallet == null) return network;
+    return network.copyWith(
+      rpcUrl: nativeEndpointFor(wallet),
       explorerBase: nativeExplorerFor(wallet),
     );
   }

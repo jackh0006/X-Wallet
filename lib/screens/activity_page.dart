@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../networks.dart';
 import '../models.dart';
 import 'common.dart';
+import 'solana_page.dart';
 import 'utxo_page.dart';
 import 'xrp_page.dart';
 import 'receipt_page.dart';
@@ -76,11 +77,18 @@ class _ActivityPageState extends State<ActivityPage>
             embedded: true,
             section: UtxoSection.activity,
           )
-        : XrpPage(
+        : active.isXrp
+        ? XrpPage(
             key: ValueKey('activity-xrp-${active.key}-$revision'),
             initialNetwork: active.xrp!.network,
             embedded: true,
             section: XrpSection.activity,
+          )
+        : SolanaPage(
+            key: ValueKey('activity-sol-${active.key}-$revision'),
+            initialNetwork: active.solana!.network,
+            embedded: true,
+            section: SolanaSection.activity,
           );
     return Scaffold(
       appBar: AppBar(title: Text('Activity · ${active.shortName}')),

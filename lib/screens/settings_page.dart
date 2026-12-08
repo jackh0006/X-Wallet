@@ -20,6 +20,7 @@ import '../platform_files.dart';
 import '../price_service.dart';
 import '../net/privacy_client.dart';
 import '../security.dart';
+import '../solana/solana_service.dart';
 import '../storage.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
@@ -1104,7 +1105,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           '${probe.height == null ? '' : ' · block ${probe.height}'}.',
                         );
                       }
-                    } else {
+                    } else if (active.isXrp) {
                       final spec = appState
                           .effectiveXrpNetwork(active.xrp!)
                           .copyWith(rpcUrl: url);
@@ -1119,6 +1120,25 @@ class _SettingsPageState extends State<SettingsPage> {
                             context,
                             'Node answered in ${probe.latencyMs} ms · '
                             '${probe.serverState}.',
+                          );
+                        }
+                      } finally {
+                        service.dispose();
+                      }
+                    } else {
+                      final spec = appState
+                          .effectiveSolanaNetwork(active.solana!)
+                          .copyWith(rpcUrl: url);
+                      final service = SolanaService(
+                        network: spec,
+                        killSwitch: () => appState.networkKillSwitch,
+                      );
+                      try {
+                        final probe = await service.testNode();
+                        if (mounted) {
+                          showInfo(
+                            context,
+                            'Node answered in ${probe.latencyMs} ms.',
                           );
                         }
                       } finally {
@@ -2358,7 +2378,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 8),
             Text(
               'History for ${active.name} comes from the selected '
-              '${active.isUtxo ? 'indexer' : 'XRP node'} and the public ledger. '
+              '${active.isUtxo ? 'indexer' : 'RPC node'} and the public ledger. '
               'No explorer API key is needed for this network.',
               style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
             ),

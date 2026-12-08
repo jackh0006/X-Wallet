@@ -3003,7 +3003,7 @@
       "description": "Local, non-custodial multi-chain wallet (deb).",
       "name": "bnb_wallet_gui",
       "type": "application",
-      "version": "2.4.3"
+      "version": "2.5.0"
     },
     "properties": [
       {

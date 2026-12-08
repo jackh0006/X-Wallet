@@ -10,7 +10,7 @@ One place chooses the network: **Settings → Networks**.
 | Litecoin mainnet/testnet | Native UTXO page, send/receive | Working |
 | Dogecoin mainnet/testnet | Native UTXO page, send/receive | Working |
 | XRP Ledger mainnet/testnet | Native XRP page, send/receive | Working |
-| Solana | — | Planned, not implemented |
+| Solana mainnet/devnet | Native SOL page, send/receive/history | Working (SOL only) |
 | Tron | — | Planned, not implemented |
 | TON / Gram | — | Planned, not implemented |
 
@@ -51,3 +51,10 @@ the native workspaces. In Bitcoin/Litecoin/Dogecoin, choose Legacy P2PKH, Nested
 SegWit P2SH-P2WPKH, Native SegWit P2WPKH or Taproot P2TR. In XRP, the key maps to
 a classic `r…` address. A recovery-phrase wallet derives all networks from the
 same BIP39 phrase with each chain's standard coin type.
+
+## Solana (2.5.0)
+
+Solana uses ed25519 SLIP-0010 derivation at `m/44'/501'/account'/index'`.
+Native SOL transfers are built locally as legacy SystemProgram transactions,
+signed with Ed25519 and submitted base64. SPL USDT/USDC tokens, Associated
+Token Accounts and Solana swaps are **not implemented** in this build.

@@ -32,7 +32,8 @@ void main() {
     expect(find.text('Dogecoin'), findsOneWidget);
     expect(find.text('XRP Ledger'), findsWidgets);
     expect(find.text('Not available in this build'), findsOneWidget);
-    expect(find.text('Solana'), findsOneWidget);
+    expect(find.text('Solana'), findsWidgets);
+    expect(find.text('Solana Devnet'), findsOneWidget);
     expect(find.text('Tron'), findsOneWidget);
     expect(find.text('TON / Gram'), findsOneWidget);
   });

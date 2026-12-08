@@ -1,9 +1,10 @@
 import 'chains.dart';
 import 'utxo/utxo_logos.dart';
+import 'solana/solana_wallet.dart';
 import 'utxo/utxo_network.dart';
 import 'xrp/xrp_wallet.dart';
 
-enum NetworkFamily { evm, bitcoin, litecoin, dogecoin, xrp }
+enum NetworkFamily { evm, bitcoin, litecoin, dogecoin, xrp, solana }
 
 /// One network the wallet can actually open.
 ///
@@ -22,6 +23,7 @@ class WalletNetwork {
     this.evmChain,
     this.utxo,
     this.xrp,
+    this.solana,
   });
 
   final String key;
@@ -34,6 +36,7 @@ class WalletNetwork {
   final ChainSpec? evmChain;
   final UtxoNetworkSpec? utxo;
   final XrpNetworkSpec? xrp;
+  final SolanaNetworkSpec? solana;
 
   bool get isEvm => family == NetworkFamily.evm;
   bool get isUtxo =>
@@ -41,6 +44,7 @@ class WalletNetwork {
       family == NetworkFamily.litecoin ||
       family == NetworkFamily.dogecoin;
   bool get isXrp => family == NetworkFamily.xrp;
+  bool get isSolana => family == NetworkFamily.solana;
 
   String get familyLabel => switch (family) {
     NetworkFamily.evm => 'EVM',
@@ -48,6 +52,7 @@ class WalletNetwork {
     NetworkFamily.litecoin => 'Litecoin',
     NetworkFamily.dogecoin => 'Dogecoin',
     NetworkFamily.xrp => 'XRP Ledger',
+    NetworkFamily.solana => 'Solana',
   };
 }
 
@@ -94,6 +99,17 @@ class WalletNetworks {
         logoAsset: 'assets/tokens/xrp.png',
         xrp: network,
       ),
+    for (final network in [SolanaNetworks.mainnet, SolanaNetworks.devnet])
+      WalletNetwork(
+        key: 'solana:${network.key}',
+        name: network.name,
+        shortName: network.isTestnet ? 'SOL Devnet' : 'SOL',
+        symbol: network.nativeSymbol,
+        family: NetworkFamily.solana,
+        isTestnet: network.isTestnet,
+        logoAsset: 'assets/tokens/sol.png',
+        solana: network,
+      ),
   ];
 
   static WalletNetwork? byKey(String key) {
@@ -106,7 +122,6 @@ class WalletNetworks {
   /// Networks that are not implemented yet. The UI lists them only under a
   /// clearly marked "not available" section; it never offers a fake action.
   static const List<(String, String)> planned = [
-    ('Solana', 'SOL'),
     ('Tron', 'TRX'),
     ('TON / Gram', 'TON'),
   ];

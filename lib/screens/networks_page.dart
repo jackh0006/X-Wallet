@@ -73,6 +73,12 @@ class NetworksPage extends StatelessWidget {
               networks.where((n) => n.isXrp).toList(),
             ),
             const SizedBox(height: 14),
+            _section(
+              context,
+              'Solana',
+              networks.where((n) => n.isSolana).toList(),
+            ),
+            const SizedBox(height: 14),
             InfoCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

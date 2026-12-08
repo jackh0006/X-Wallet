@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../networks.dart';
+import '../solana/solana_service.dart';
+import '../solana/solana_wallet.dart';
 import '../utxo/utxo_network.dart';
 import '../utxo/utxo_service.dart';
 import '../utxo/utxo_wallet.dart';
@@ -79,12 +81,20 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
                 network: spec,
                 kind: UtxoAddressKind.p2wpkh,
               ).address;
-      } else {
+      } else if (network.isXrp) {
         final spec = appState.effectiveXrpNetwork(network.xrp!);
         address = (phrase != null && phrase.isNotEmpty)
             ? XrpWallet.derive(phrase: phrase, network: spec).address
             : XrpWallet.fromPrivateKeyHex(
                 privateKeyHex: WalletCore.privateKeyHex(imported!),
+                network: spec,
+              ).address;
+      } else {
+        final spec = appState.effectiveSolanaNetwork(network.solana!);
+        address = (phrase != null && phrase.isNotEmpty)
+            ? SolanaWallet.derive(phrase: phrase, network: spec).address
+            : SolanaWallet.fromPrivateKeyBytes(
+                privateKey: imported!.privateKey,
                 network: spec,
               ).address;
       }
@@ -128,7 +138,7 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
               .where((utxo) => utxo.confirmed)
               .fold<int>(0, (sum, utxo) => sum + utxo.valueSatoshi),
         );
-      } else {
+      } else if (network.isXrp) {
         final spec = appState.effectiveXrpNetwork(network.xrp!);
         final service = XrpService(
           network: spec,
@@ -137,6 +147,17 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
         try {
           final info = await service.accountInfo(address);
           balance = info.balanceDrops;
+        } finally {
+          service.dispose();
+        }
+      } else {
+        final spec = appState.effectiveSolanaNetwork(network.solana!);
+        final service = SolanaService(
+          network: spec,
+          killSwitch: () => appState.networkKillSwitch,
+        );
+        try {
+          balance = await service.balance(address);
         } finally {
           service.dispose();
         }
@@ -160,7 +181,11 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
   String? get _formatted {
     final balance = _balance;
     if (balance == null) return null;
-    final decimals = widget.network.isUtxo ? 8 : 6;
+    final decimals = widget.network.isUtxo
+        ? 8
+        : widget.network.isSolana
+        ? 9
+        : 6;
     return '${WalletCore.formatUnits(balance, decimals)} $_symbol';
   }
 

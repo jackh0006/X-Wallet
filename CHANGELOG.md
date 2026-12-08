@@ -3,6 +3,14 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.5.0 — 2026-12-09
+
+- Add native Solana mainnet/devnet: BIP44/SLIP-0010 ed25519 keys, base58
+  addresses, balance, receive, locally signed SystemProgram transfers,
+  history, private-key backup and node tests.
+- Private-key creation/import can target Solana.
+- SPL USDT/USDC tokens are not implemented yet.
+
 ## 2.4.3 — 2026-12-09
 
 - Add Test node for native indexers/RPC with automated probe tests.
