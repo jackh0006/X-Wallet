@@ -427,6 +427,9 @@ entries and mark superseded claims.
 - **Home:** Vault & wallets card can create another vault, switch/unlock a
   vault, add a wallet and jump to Wallet management.
 - **Verification:** fast suite PASS — 91 files; analyzer/format clean.
+- **Artifact:** signed `.deb` `f3aabaac…a83d0`; installed over 2.4.1 and
+  launched. The installed binary contains the Saved wallets, native history and
+  Private key backup strings.
 - **Artifact:** signed `.deb` `8a65251b…e45037`; installed over 2.4.0 and
   launched. The installed binary contains the Home vault/wallet strings.
 
@@ -438,3 +441,6 @@ entries and mark superseded claims.
 - **Private key:** reveal/copy inside the native account view, so the exported
   WIF/hex always matches the displayed address type or XRP passphrase.
 - **Verification:** fast suite PASS — 91 files; analyzer/format clean.
+- **Artifact:** signed `.deb` `f3aabaac…a83d0`; installed over 2.4.1 and
+  launched. The installed binary contains the Saved wallets, native history and
+  Private key backup strings.
