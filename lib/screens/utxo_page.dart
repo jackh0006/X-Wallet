@@ -245,10 +245,21 @@ class _UtxoPageState extends State<UtxoPage> {
                   ),
                   onPressed: account == null
                       ? null
-                      : () => Scrollable.ensureVisible(
-                          _sendKey.currentContext!,
-                          duration: const Duration(milliseconds: 250),
-                        ),
+                      : () {
+                          // In the global workspace the send form lives on
+                          // the Send tab, not below the overview.
+                          if (widget.embedded && !_showSend) {
+                            appState.focusTab(2);
+                            return;
+                          }
+                          final target = _sendKey.currentContext;
+                          if (target != null) {
+                            Scrollable.ensureVisible(
+                              target,
+                              duration: const Duration(milliseconds: 250),
+                            );
+                          }
+                        },
                   icon: const Icon(Icons.send),
                   label: const Text('Send'),
                 ),

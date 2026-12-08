@@ -37,6 +37,7 @@ class _XrpPageState extends State<XrpPage> {
   final _passphrase = TextEditingController();
   final _destination = TextEditingController();
   final _destinationTag = TextEditingController();
+  final _sendKey = GlobalKey();
   final _amount = TextEditingController();
   XrpService? _service;
   XrpAccount? _account;
@@ -590,10 +591,21 @@ class _XrpPageState extends State<XrpPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () =>
-                        copyText(context, account.address, 'XRP address'),
-                    icon: const Icon(Icons.copy, size: 17),
-                    label: const Text('Copy'),
+                    onPressed: () {
+                      if (widget.embedded && !_showSend) {
+                        appState.focusTab(2);
+                        return;
+                      }
+                      final target = _sendKey.currentContext;
+                      if (target != null) {
+                        Scrollable.ensureVisible(
+                          target,
+                          duration: const Duration(milliseconds: 250),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.send, size: 17),
+                    label: const Text('Send'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                       side: BorderSide(
@@ -649,6 +661,7 @@ class _XrpPageState extends State<XrpPage> {
   );
 
   Widget _sendCard(XrpAccount? account) => InfoCard(
+    key: _sendKey,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

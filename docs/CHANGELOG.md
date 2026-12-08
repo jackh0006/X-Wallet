@@ -3,6 +3,12 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.4.1+26 — native action fixes and Home vault entry
+
+- Native Wallet Send opens the Send tab.
+- XRP hero has Send.
+- Home can create/switch/unlock a vault and add or manage wallets.
+
 ## 2.4.0+25 — one workspace for all implemented networks
 
 - Global network context drives Wallet, Send, Activity, nodes and fees.

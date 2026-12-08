@@ -418,3 +418,12 @@ entries and mark superseded claims.
   private-key and network-picker strings.
 - **Still missing:** Solana, Tron and TON/Gram wallets; XRPL DEX; swaps for
   UTXO chains; native token registries.
+
+## 2.4.1 — native action fixes and Home vault entry
+
+- **Fixed:** the UTXO Wallet overview Send button now switches to the Send tab
+  instead of targeting an unmounted form (reported on DOGE). XRP hero Send does
+  the same.
+- **Home:** Vault & wallets card can create another vault, switch/unlock a
+  vault, add a wallet and jump to Wallet management.
+- **Verification:** fast suite PASS — 91 files; analyzer/format clean.

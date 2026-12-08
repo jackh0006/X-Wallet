@@ -11,6 +11,7 @@ import '../token_logos.dart';
 import '../token_registry.dart';
 import 'common.dart';
 import 'native_home_card.dart';
+import 'vault_actions.dart';
 import 'swap_page.dart';
 import 'wallet_page.dart';
 
@@ -190,6 +191,8 @@ class _HomePageState extends State<HomePage>
                 ),
               ],
               const SizedBox(height: 14),
+              _vaultCard(),
+              const SizedBox(height: 14),
               _noticeCard(),
               const SizedBox(height: 14),
               _storyCard(rpc),
@@ -205,6 +208,8 @@ class _HomePageState extends State<HomePage>
                   ),
                   network: active,
                 ),
+              const SizedBox(height: 14),
+              _vaultCard(),
               const SizedBox(height: 14),
               _noticeCard(),
             ],
@@ -612,6 +617,77 @@ class _HomePageState extends State<HomePage>
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _vaultCard() {
+    final vaults = appState.vaults;
+    final hasVault = appState.hasVault;
+    final unlocked = appState.vaultUnlocked;
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Vault & wallets'),
+          const SizedBox(height: 6),
+          Text(
+            hasVault
+                ? 'Active vault: ${appState.activeVaultLabel}'
+                      '${unlocked ? ' · open' : ' · locked'}'
+                : 'No encrypted vault yet. Create one, then add wallets to it.',
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'A vault is one encrypted file with its own password. Inside it, '
+            'each wallet can be created from one recovery phrase or imported '
+            'from a private key. The same wallet works across every network.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (vaults.length < AppState.maxVaults)
+                OutlinedButton.icon(
+                  onPressed: () => showCreateVaultFlow(context),
+                  icon: const Icon(Icons.add_box_outlined, size: 17),
+                  label: Text(
+                    hasVault ? 'Create another vault' : 'Create vault',
+                  ),
+                ),
+              if (hasVault)
+                OutlinedButton.icon(
+                  onPressed: () => showSwitchVaultFlow(context),
+                  icon: const Icon(Icons.swap_horiz, size: 17),
+                  label: const Text('Switch vault'),
+                ),
+              if (hasVault && !appState.unlocked)
+                FilledButton.icon(
+                  onPressed: () =>
+                      showUnlockVaultDialog(context, jumpToWalletTab: true),
+                  icon: const Icon(Icons.lock_open, size: 17),
+                  label: const Text('Open vault'),
+                ),
+              if (appState.unlocked)
+                FilledButton.icon(
+                  onPressed: () => showCreateWalletDialog(context),
+                  icon: const Icon(Icons.add, size: 17),
+                  label: const Text('Add wallet'),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => appState.focusTab(1),
+                icon: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  size: 17,
+                ),
+                label: const Text('Manage wallets'),
+              ),
+            ],
           ),
         ],
       ),

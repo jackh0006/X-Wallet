@@ -3,6 +3,12 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.4.1 — 2026-12-08
+
+- Fix the native Wallet Send button (DOGE/LTC/BTC) to switch to the Send tab.
+- Add Send to the XRP hero and the same tab navigation.
+- Add a Home Vault & wallets card: create/switch/unlock vault, add wallet.
+
 ## 2.4.0 — 2026-12-08
 
 - Make network selection global for every implemented chain; Wallet, Send,
