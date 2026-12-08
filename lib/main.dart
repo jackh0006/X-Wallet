@@ -29,7 +29,70 @@ void main() async {
   await MemoryProtection.initialize();
   AppStorage.requireMetadataUnlock();
   NetworkGate.enterCold();
-  runApp(const MaterialApp(home: _MetadataUnlock()));
+  runApp(
+    MaterialApp(
+      title: 'X Wallet',
+      debugShowCheckedModeBanner: false,
+      theme: _metadataTheme(),
+      home: const _MetadataUnlock(),
+    ),
+  );
+}
+
+/// The first-run screen is shown before the saved theme preference is
+/// available. Use the product's dark gold palette so it never looks like a
+/// blank white window, and so the password dialog matches the app.
+ThemeData _metadataTheme() {
+  const gold = Color(0xFFF0B90B);
+  const bg = Color(0xFF0B0B0D);
+  const surface = Color(0xFF141416);
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: gold,
+        brightness: Brightness.dark,
+      ).copyWith(
+        primary: gold,
+        onPrimary: const Color(0xFF1A1500),
+        secondary: const Color(0xFFFFD666),
+        surface: surface,
+        surfaceContainerHighest: const Color(0xFF1F1F22),
+        onSurface: const Color(0xFFF8F4E8),
+        onSurfaceVariant: const Color(0xFFB9B2A2),
+        outlineVariant: const Color(0xFF2E2C27),
+      );
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: bg,
+    dialogTheme: DialogThemeData(
+      backgroundColor: surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: gold,
+        foregroundColor: const Color(0xFF1A1500),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: gold),
+    ),
+    textTheme: const TextTheme(
+      bodyMedium: TextStyle(
+        fontSize: 15,
+        height: 1.4,
+        color: Color(0xFFD6DCE2),
+      ),
+      bodySmall: TextStyle(
+        fontSize: 13,
+        height: 1.35,
+        color: Color(0xFFC2C9D0),
+      ),
+    ),
+  );
 }
 
 class _MetadataUnlock extends StatefulWidget {
