@@ -383,3 +383,5 @@ entries and mark superseded claims.
   TON/Gram and cross-chain swaps. No placeholder buttons for them.
 - **Scope:** XRP is derived from the recovery phrase; raw-key-only wallets
   cannot use it, same as the existing BTC/LTC/DOGE page.
+- **Artifact:** signed `.deb` `87c9a93d…37e30`; installed over 2.1.0 and
+  launched. The dark first-run screen rendered and the XRP page/asset shipped.
