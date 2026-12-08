@@ -364,4 +364,5 @@ entries and mark superseded claims.
   approvals, the DEX signing guard and the swap page gate. Full suite result
   is recorded in `docs/releases/2.1.0.md` (full fast suite PASS, 88 files).
 - **Artifact:** signed `.deb` `c1ea0c86…33dbf6`; owner GPG signatures on the
-  deb and `SHA256SUMS` verify.
+  deb and `SHA256SUMS` verify. Installed over 2.0.1 and launched; the
+  first-run screen rendered dark gold, not blank.
