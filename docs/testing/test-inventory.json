@@ -1,5 +1,5 @@
 {
-  "fileCount": 94,
+  "fileCount": 95,
   "files": [
     {
       "lines": 101,
@@ -329,6 +329,13 @@
       "sha256": "68cb15940daef78720e5c950f1a5eca5128e44deaf5e5888847cda7d617be8ad",
       "tags": [],
       "tests": 2
+    },
+    {
+      "lines": 61,
+      "path": "test/native_node_probe_test.dart",
+      "sha256": "8980522eec7f0524ce4f2ce6ee39fdee3af6aa2ba71e0aa9dce6f3b8084e9b09",
+      "tags": [],
+      "tests": 4
     },
     {
       "lines": 309,
@@ -686,5 +693,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 561
+  "testCount": 565
 }

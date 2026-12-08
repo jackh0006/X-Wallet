@@ -147,6 +147,19 @@ class AppState extends ChangeNotifier {
     return AppStorage.nativeExplorer(network.key, fallback);
   }
 
+  String? rawUtxoKindFor(String networkKey, String walletAddress) =>
+      AppStorage.rawUtxoKind(walletAddress, networkKey);
+
+  Future<void> rememberRawUtxoKind(
+    String networkKey,
+    String walletAddress,
+    String kind,
+  ) async {
+    await AppStorage.setRawUtxoKind(walletAddress, networkKey, kind);
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
   int get nativeEndpointRevision => _nativeEndpointRevision;
 
   UtxoNetworkSpec effectiveUtxoNetwork(UtxoNetworkSpec network) {

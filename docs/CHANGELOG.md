@@ -3,6 +3,12 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.4.3+28 — native node tests and private-key targeting
+
+- Test node for native indexers/RPC; probes covered by tests.
+- Private-key creation targets a network and UTXO address type.
+- Address preview and remembered raw-key address type.
+
 ## 2.4.2+27 — native Wallet parity
 
 - Saved wallets, history and private-key backup on native Wallet.

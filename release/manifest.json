@@ -22,22 +22,22 @@
     "name": "X Wallet",
     "repository": "https://github.com/jackh0006/X-Wallet"
   },
-  "releaseEvidence": "docs/releases/2.4.2.md",
+  "releaseEvidence": "docs/releases/2.4.3.md",
   "sbom": {
     "path": "docs/SBOM.json",
-    "sha256": "36ac3d02ab2a8e914cb5efe09cff832290817bcc5a04074d648b0a7c9022bdde"
+    "sha256": "832add4e6e6928dc5b26f611c7d220d94d0c408c415fbb7ea3a256f477ff1ee5"
   },
   "schemaVersion": 1,
   "tests": {
-    "files": 94,
+    "files": 95,
     "matches": true,
     "path": "docs/testing/test-inventory.json",
-    "recordedFiles": 94,
-    "sha256": "53c2010bb89b84032038675837aa74a290831a64346b4ddf0519ded58b99eaa8"
+    "recordedFiles": 95,
+    "sha256": "00dd601566ff4bdc53bb70da30ab4afef967904123c119d50e3452baa4d42126"
   },
   "toolchain": {
     "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
     "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
   },
-  "version": "2.4.2+27"
+  "version": "2.4.3+28"
 }

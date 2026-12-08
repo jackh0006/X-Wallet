@@ -444,3 +444,12 @@ entries and mark superseded claims.
 - **Artifact:** signed `.deb` `f3aabaac…a83d0`; installed over 2.4.1 and
   launched. The installed binary contains the Saved wallets, native history and
   Private key backup strings.
+
+## 2.4.3 — native node tests and private-key targeting
+
+- **Nodes:** Test node for Esplora, BlockCypher and XRP server_info; four
+  automated probe tests cover success, height parsing, latency and kill switch.
+- **Keys:** New/existing private-key creation chooses BNB/ETH, BTC, LTC, DOGE
+  or XRP, plus the UTXO address type. The backup dialog previews the address,
+  the chosen type is remembered, and the app opens that network afterwards.
+- **Verification:** fast suite PASS — 92 files; analyzer/format clean.

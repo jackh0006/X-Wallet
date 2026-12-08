@@ -25,6 +25,18 @@ class UtxoTransactionStatus {
   final int confirmations;
 }
 
+class UtxoNodeProbe {
+  const UtxoNodeProbe({
+    required this.latencyMs,
+    required this.height,
+    required this.endpoint,
+  });
+
+  final int latencyMs;
+  final int? height;
+  final String endpoint;
+}
+
 class UtxoHistoryRow {
   const UtxoHistoryRow({
     required this.txid,
@@ -78,6 +90,53 @@ class UtxoService {
       throw const UtxoServiceException(
         'The network kill switch is on: no UTXO request is allowed.',
       );
+    }
+  }
+
+  /// One real request to the configured indexer, used by Settings -> Nodes.
+  /// It proves DNS/TLS/proxy reachability without touching any address.
+  Future<UtxoNodeProbe> testNode(UtxoNetworkSpec network) async {
+    _guard();
+    final stopwatch = Stopwatch()..start();
+    switch (network.indexerKind) {
+      case UtxoIndexerKind.esplora:
+        final response = await _transport
+            .get(Uri.parse('${network.indexerBase}/blocks/tip/height'))
+            .timeout(const Duration(seconds: 15));
+        if (response.statusCode != 200) {
+          throw UtxoServiceException(
+            'Indexer test failed (HTTP ${response.statusCode}).',
+          );
+        }
+        final height = int.tryParse(response.body.trim());
+        if (height == null) {
+          throw const UtxoServiceException(
+            'Indexer answered, but not with a block height.',
+          );
+        }
+        return UtxoNodeProbe(
+          latencyMs: stopwatch.elapsedMilliseconds,
+          height: height,
+          endpoint: network.indexerBase,
+        );
+      case UtxoIndexerKind.blockCypher:
+        final response = await _transport
+            .get(Uri.parse(network.indexerBase))
+            .timeout(const Duration(seconds: 15));
+        if (response.statusCode != 200) {
+          throw UtxoServiceException(
+            'Indexer test failed (HTTP ${response.statusCode}).',
+          );
+        }
+        final decoded = jsonDecode(response.body);
+        final height = decoded is Map
+            ? (decoded['height'] as num?)?.toInt()
+            : null;
+        return UtxoNodeProbe(
+          latencyMs: stopwatch.elapsedMilliseconds,
+          height: height,
+          endpoint: network.indexerBase,
+        );
     }
   }
 

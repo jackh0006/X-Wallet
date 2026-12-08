@@ -18,7 +18,9 @@ import '../vault.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
 import '../utxo/utxo_network.dart';
+import '../utxo/utxo_wallet.dart';
 import '../wallet_core.dart';
+import '../xrp/xrp_wallet.dart';
 import '../widgets/seed_picker.dart';
 import 'backup_quiz_dialog.dart';
 import 'common.dart';
@@ -121,6 +123,8 @@ class _CreateWalletConfig {
   final String derivationPath;
   final String pathLabel;
   final String? existingPrivateKey;
+  final String privateKeyTarget;
+  final UtxoAddressKind privateKeyUtxoKind;
 
   const _CreateWalletConfig({
     required this.kind,
@@ -129,8 +133,66 @@ class _CreateWalletConfig {
     this.derivationPath = '',
     this.pathLabel = '',
     this.existingPrivateKey,
+    this.privateKeyTarget = 'evm',
+    this.privateKeyUtxoKind = UtxoAddressKind.p2wpkh,
   });
 }
+
+const _privateKeyTargets = <(String, String)>[
+  ('evm', 'BNB Smart Chain / Ethereum'),
+  ('utxo:btc-mainnet', 'Bitcoin'),
+  ('utxo:ltc-mainnet', 'Litecoin'),
+  ('utxo:doge-mainnet', 'Dogecoin'),
+  ('xrp:xrp-mainnet', 'XRP Ledger'),
+];
+
+String _privateKeyTargetLabel(String key) {
+  for (final target in _privateKeyTargets) {
+    if (target.$1 == key) return target.$2;
+  }
+  return 'BNB Smart Chain / Ethereum';
+}
+
+UtxoNetworkSpec? _privateKeyUtxoSpec(String key) => switch (key) {
+  'utxo:btc-mainnet' => UtxoNetworks.btcMainnet,
+  'utxo:ltc-mainnet' => UtxoNetworks.ltcMainnet,
+  'utxo:doge-mainnet' => UtxoNetworks.dogeMainnet,
+  _ => null,
+};
+
+String? _privateKeyPreview(
+  EthPrivateKey key,
+  String target,
+  UtxoAddressKind kind,
+) {
+  try {
+    if (target == 'evm') return key.address.eip55With0x;
+    final utxo = _privateKeyUtxoSpec(target);
+    if (utxo != null) {
+      return UtxoWallet.fromHex(
+        privateKeyHex: WalletCore.privateKeyHex(key),
+        network: utxo,
+        kind: kind,
+      ).address;
+    }
+    if (target == 'xrp:xrp-mainnet') {
+      return XrpWallet.fromPrivateKeyHex(
+        privateKeyHex: WalletCore.privateKeyHex(key),
+        network: XrpNetworks.mainnet,
+      ).address;
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}
+
+String _utxoKindLabel(UtxoAddressKind kind) => switch (kind) {
+  UtxoAddressKind.p2pkh => 'Legacy P2PKH',
+  UtxoAddressKind.p2shP2wpkh => 'Nested SegWit',
+  UtxoAddressKind.p2wpkh => 'Native SegWit',
+  UtxoAddressKind.p2tr => 'Taproot',
+};
 
 /// Numbered phrase grid. Every word is visible at once, in order, so the
 /// screen can never be mistaken for the three-word backup check that follows.
@@ -2208,6 +2270,8 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
   var kind = _CreateKind.phrase;
   var wordCount = 24;
   var pathLabel = WalletCore.standardPaths.keys.first;
+  var privateKeyTarget = 'evm';
+  var privateKeyUtxoKind = UtxoAddressKind.p2wpkh;
   var passphrase = '';
   var obscurePassphrase = true;
   var obscureExistingKey = true;
@@ -2517,6 +2581,90 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
                           'send it to a website, support agent or anyone else.',
                     ),
                   ],
+                  if (kind != _CreateKind.phrase) ...[
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: privateKeyTarget,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Use on network',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final target in _privateKeyTargets)
+                          DropdownMenuItem(
+                            value: target.$1,
+                            child: Text(target.$2),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => privateKeyTarget = value);
+                      },
+                    ),
+                    if (_privateKeyUtxoSpec(privateKeyTarget) != null) ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<UtxoAddressKind>(
+                        initialValue: privateKeyUtxoKind,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Address type',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          for (final kind in UtxoAddressKind.values)
+                            DropdownMenuItem(
+                              value: kind,
+                              child: Text(_utxoKindLabel(kind)),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => privateKeyUtxoKind = value);
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    const Text(
+                      'A raw secp256k1 private key has no derivation path. '
+                      'This choice sets the preview address and opens that '
+                      'network after the wallet is created. The same key '
+                      'remains available on every network.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+                    ),
+                    if (kind == _CreateKind.existingPrivateKey) ...[
+                      const SizedBox(height: 6),
+                      Builder(
+                        builder: (_) {
+                          final normalized = normalizeImportedPrivateKey(
+                            existingKeyController.text,
+                          );
+                          if (normalized == null) {
+                            return const Text(
+                              'Paste a valid key to preview its address.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF6E6E6E),
+                              ),
+                            );
+                          }
+                          final key = WalletCore.privateKeyFromHex(normalized);
+                          final preview = _privateKeyPreview(
+                            key,
+                            privateKeyTarget,
+                            privateKeyUtxoKind,
+                          );
+                          return SelectableText(
+                            'Address: ${preview ?? '—'}',
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
                   if (validationError != null) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -2589,6 +2737,8 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
                   _CreateWalletConfig(
                     kind: _CreateKind.existingPrivateKey,
                     existingPrivateKey: text,
+                    privateKeyTarget: privateKeyTarget,
+                    privateKeyUtxoKind: privateKeyUtxoKind,
                   ),
                 );
               },
@@ -2707,26 +2857,65 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
 
   if (config.kind == _CreateKind.newPrivateKey) {
     final key = WalletCore.generatePrivateKey();
-    final backedUp = await _confirmNewPrivateKey(context, key);
+    final targetLabel = _privateKeyTargetLabel(config.privateKeyTarget);
+    final address = _privateKeyPreview(
+      key,
+      config.privateKeyTarget,
+      config.privateKeyUtxoKind,
+    );
+    final backedUp = await _confirmNewPrivateKey(
+      context,
+      key,
+      targetLabel: targetLabel,
+      address: address,
+      addressType: _privateKeyUtxoSpec(config.privateKeyTarget) == null
+          ? null
+          : _utxoKindLabel(config.privateKeyUtxoKind),
+    );
     if (backedUp != true || !context.mounted) return;
     await _finishCreatedWallet(
       context,
       key,
-      summary: 'Generated private key (no recovery phrase)',
-      path: 'No derivation path — raw private key',
+      summary: 'Generated private key · $targetLabel',
+      path: 'Raw private key · no derivation path',
     );
+    if (context.mounted) await _applyPrivateKeyTarget(context, key, config);
     return;
   }
 
   try {
     final key = WalletCore.privateKeyFromHex(config.existingPrivateKey!);
+    final targetLabel = _privateKeyTargetLabel(config.privateKeyTarget);
     await _finishCreatedWallet(
       context,
       key,
-      summary: 'Existing private key',
-      path: 'No derivation path — raw private key',
+      summary: 'Existing private key · $targetLabel',
+      path: 'Raw private key · no derivation path',
       offerVaultSave: false,
     );
+    if (context.mounted) await _applyPrivateKeyTarget(context, key, config);
+  } catch (error) {
+    if (context.mounted) showError(context, error);
+  }
+}
+
+Future<void> _applyPrivateKeyTarget(
+  BuildContext context,
+  EthPrivateKey key,
+  _CreateWalletConfig config,
+) async {
+  if (config.privateKeyTarget == 'evm') return;
+  final network = WalletNetworks.byKey(config.privateKeyTarget);
+  if (network == null) return;
+  if (network.isUtxo) {
+    await appState.rememberRawUtxoKind(
+      'utxo:${network.utxo!.key}',
+      key.address.eip55With0x,
+      config.privateKeyUtxoKind.name,
+    );
+  }
+  try {
+    await appState.selectWalletNetwork(network);
   } catch (error) {
     if (context.mounted) showError(context, error);
   }
@@ -2734,8 +2923,11 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
 
 Future<bool> _confirmNewPrivateKey(
   BuildContext context,
-  EthPrivateKey key,
-) async {
+  EthPrivateKey key, {
+  String? targetLabel,
+  String? address,
+  String? addressType,
+}) async {
   var saved = false;
   final keyHex = WalletCore.privateKeyHex(key);
   final result = await showDialog<bool>(
@@ -2783,6 +2975,23 @@ Future<bool> _confirmNewPrivateKey(
                   'it. Do not photograph it or save it in a notes app.',
                   style: TextStyle(fontSize: 12),
                 ),
+                if (targetLabel != null) ...[
+                  const SizedBox(height: 8),
+                  _SummaryRow(label: 'Use on', value: targetLabel),
+                  if (addressType != null)
+                    _SummaryRow(label: 'Address type', value: addressType),
+                  if (address != null) ...[
+                    const SizedBox(height: 4),
+                    const Text('Address', style: TextStyle(fontSize: 12)),
+                    SelectableText(
+                      address,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
                 const SizedBox(height: 8),
                 CheckboxListTile(
                   value: saved,

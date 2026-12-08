@@ -75,6 +75,20 @@ class _UtxoPageState extends State<UtxoPage> {
     _kind = _network.addressKinds.contains(UtxoAddressKind.p2wpkh)
         ? UtxoAddressKind.p2wpkh
         : _network.addressKinds.first;
+    final savedKind = appState.rawUtxoKindFor(
+      'utxo:${_network.key}',
+      appState.address ?? '',
+    );
+    if ((appState.mnemonic == null || appState.mnemonic!.isEmpty) &&
+        appState.privateKey != null &&
+        savedKind != null) {
+      for (final kind in _network.addressKinds) {
+        if (kind.name == savedKind) {
+          _kind = kind;
+          break;
+        }
+      }
+    }
     appState.addListener(_onAppStateChanged);
     _derive();
   }

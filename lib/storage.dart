@@ -1372,6 +1372,21 @@ class AppStorage {
   static Future<void> setActiveWalletNetwork(String key) =>
       prefs.setString('active_wallet_network', key);
 
+  /// Preferred address type for a raw private-key wallet on a UTXO network.
+  /// Keys are chain-agnostic; this remembers how the user chose to present
+  /// the same key for Bitcoin/Litecoin/Dogecoin.
+  static String? rawUtxoKind(String walletAddress, String networkKey) => prefs
+      .getString('raw_utxo_kind_${networkKey}_${walletAddress.toLowerCase()}');
+
+  static Future<void> setRawUtxoKind(
+    String walletAddress,
+    String networkKey,
+    String kind,
+  ) => prefs.setString(
+    'raw_utxo_kind_${networkKey}_${walletAddress.toLowerCase()}',
+    kind,
+  );
+
   /// Per-network endpoint override. The built-in default is used until the
   /// user saves a different node/indexer for that exact network.
   static String nativeEndpoint(String networkKey, String fallback) {

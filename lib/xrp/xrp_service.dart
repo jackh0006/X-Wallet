@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:xrpl_dart/xrpl_dart.dart';
@@ -40,6 +41,18 @@ class XrpHttpService with XRPServiceProvider {
       statusCode: response.statusCode,
     );
   }
+}
+
+class XrpNodeProbe {
+  const XrpNodeProbe({
+    required this.latencyMs,
+    required this.endpoint,
+    required this.serverState,
+  });
+
+  final int latencyMs;
+  final String endpoint;
+  final String serverState;
 }
 
 class XrpAccountInfo {
@@ -124,16 +137,50 @@ class XrpService {
     bool Function()? killSwitch,
   }) {
     _client = client ?? createRpcClient();
+    _endpoint = rpcUrl ?? network.rpcUrl;
     _provider = XRPProvider(
-      XrpHttpService(rpcUrl ?? network.rpcUrl, _client, killSwitch: killSwitch),
+      XrpHttpService(_endpoint, _client, killSwitch: killSwitch),
     );
   }
 
   final XrpNetworkSpec network;
+  late final String _endpoint;
   late final http.Client _client;
   late final XRPProvider _provider;
 
   XRPProvider get provider => _provider;
+
+  /// One JSON-RPC `server_info` call. It proves the node is reachable and is
+  /// used by Settings -> Nodes; it does not query any account.
+  Future<XrpNodeProbe> testNode() async {
+    final stopwatch = Stopwatch()..start();
+    final response = await _client
+        .post(
+          Uri.parse(_endpoint),
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'method': 'server_info',
+            'params': [<String, dynamic>{}],
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw StateError('XRP node test failed (HTTP ${response.statusCode}).');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map || decoded['result'] is! Map) {
+      throw StateError('XRP node answered without a result.');
+    }
+    final info = (decoded['result'] as Map)['info'];
+    final state = info is Map
+        ? '${info['server_state'] ?? 'unknown'}'
+        : 'unknown';
+    return XrpNodeProbe(
+      latencyMs: stopwatch.elapsedMilliseconds,
+      endpoint: _endpoint,
+      serverState: state,
+    );
+  }
 
   Future<XrpAccountInfo> accountInfo(String address) async {
     try {

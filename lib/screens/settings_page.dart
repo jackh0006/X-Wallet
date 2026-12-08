@@ -23,7 +23,9 @@ import '../security.dart';
 import '../storage.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
+import '../utxo/utxo_service.dart';
 import '../wallet_core.dart';
+import '../xrp/xrp_service.dart';
 import 'backup_quiz_dialog.dart';
 import 'cold_wallet_dialogs.dart';
 import 'common.dart';
@@ -1078,6 +1080,58 @@ class _SettingsPageState extends State<SettingsPage> {
             spacing: 10,
             runSpacing: 10,
             children: [
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final url = _nativeRpcController.text.trim();
+                  if (!url.startsWith('https://') &&
+                      !url.startsWith('http://127.0.0.1') &&
+                      !url.startsWith('http://localhost')) {
+                    showError(context, 'Use an HTTPS URL.');
+                    return;
+                  }
+                  try {
+                    if (active.isUtxo) {
+                      final spec = appState
+                          .effectiveUtxoNetwork(active.utxo!)
+                          .copyWith(indexerBase: url);
+                      final probe = await UtxoService(
+                        killSwitch: () => appState.networkKillSwitch,
+                      ).testNode(spec);
+                      if (mounted) {
+                        showInfo(
+                          context,
+                          'Node answered in ${probe.latencyMs} ms'
+                          '${probe.height == null ? '' : ' · block ${probe.height}'}.',
+                        );
+                      }
+                    } else {
+                      final spec = appState
+                          .effectiveXrpNetwork(active.xrp!)
+                          .copyWith(rpcUrl: url);
+                      final service = XrpService(
+                        network: spec,
+                        killSwitch: () => appState.networkKillSwitch,
+                      );
+                      try {
+                        final probe = await service.testNode();
+                        if (mounted) {
+                          showInfo(
+                            context,
+                            'Node answered in ${probe.latencyMs} ms · '
+                            '${probe.serverState}.',
+                          );
+                        }
+                      } finally {
+                        service.dispose();
+                      }
+                    }
+                  } catch (error) {
+                    if (mounted) showError(context, error);
+                  }
+                },
+                icon: const Icon(Icons.network_check),
+                label: const Text('Test node'),
+              ),
               OutlinedButton.icon(
                 onPressed: () async {
                   try {
