@@ -394,3 +394,7 @@ entries and mark superseded claims.
 - **Verification:** fast suite PASS — 90 files; analyzer/format clean;
   branding, free-use, inventory, evidence, secret, dependency and licence
   gates PASS.
+- **Artifact:** signed `.deb` `775e8876…e3104a`; installed over 2.2.0 and
+  launched. The installed binary contains the Networks page strings.
+- **Still missing:** Solana, Tron and TON/Gram wallets; XRPL DEX; swaps for
+  UTXO chains.
