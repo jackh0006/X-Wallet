@@ -1300,7 +1300,12 @@ class _SwapPageState extends State<SwapPage> {
           PopupMenuButton<int>(
             tooltip: 'Slippage tolerance',
             onSelected: (value) {
-              setState(() => _slippageBps = value);
+              _quoteSequence++;
+              setState(() {
+                _slippageBps = value;
+                _quote = null;
+                _error = null;
+              });
               if (_tokenIn != null && _tokenOut != null) _requestQuote();
             },
             itemBuilder: (context) => [
