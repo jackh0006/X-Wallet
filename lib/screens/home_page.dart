@@ -10,6 +10,7 @@ import '../rpc_story.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
 import 'common.dart';
+import 'swap_page.dart';
 import 'wallet_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -797,34 +798,73 @@ class _HomePageState extends State<HomePage>
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => appState.focusTab(2),
-                  icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                  label: const Text('Send'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF5A4300),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => showQrDialog(context, address),
-                  icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                  label: const Text('Receive'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.6),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = (constraints.maxWidth - 16) / 3;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: FilledButton.icon(
+                      onPressed: () => appState.focusTab(2),
+                      icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                      label: const Text('Send'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF5A4300),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 14,
+                        ),
+                        textStyle: const TextStyle(fontSize: 14),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
+                  SizedBox(
+                    width: width,
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const SwapPage()),
+                      ),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                      label: const Text('Swap'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.6),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 14,
+                        ),
+                        textStyle: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: OutlinedButton.icon(
+                      onPressed: () => showQrDialog(context, address),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                      label: const Text('Receive'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.6),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 14,
+                        ),
+                        textStyle: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),

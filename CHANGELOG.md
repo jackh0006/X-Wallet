@@ -3,6 +3,16 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.1.0 — 2026-12-08
+
+- Add an on-chain DEX swap page for BNB Chain and Ethereum mainnet.
+- Quote the best output across PancakeSwap, BakerySwap and BiSwap (BSC) and
+  Uniswap and SushiSwap (Ethereum) through their V2 router contracts directly.
+- Use exact-amount approvals only, with a zero reset for USDT-style tokens.
+- Simulate the swap, estimate gas with a 20% buffer, enforce a reviewed minimum
+  received, show price impact, and support 0.1/0.5/1.0% slippage.
+- Add a Swap action to Home and Wallet. No remote aggregator API is used.
+
 ## 2.0.1 — 2026-12-08
 
 - Port the 1.6.1/1.6.2 security hardening into the 2.0 multi-chain line:

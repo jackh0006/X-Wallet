@@ -56,3 +56,18 @@ This is the single user-facing risk register. Technical audit evidence lives in
 4. Independent rebuild.
 5. Independent professional audit.
 6. Recovery drill on a clean device.
+
+## Swaps (2.1.0)
+
+- V2 routers only; Uniswap V3, concentrated liquidity and external aggregator
+  APIs are not used. Another aggregator may find a better route.
+- A swap can revert if the pool moves below the minimum received; gas is still
+  paid.
+- Token approvals are exact amounts, but an existing on-chain allowance is not
+  automatically revoked by the app. The review states the spender and amount;
+  approving zero is the manual revoke path.
+- The native per-transaction limit and frozen switch apply to swaps. Token-unit
+  and cumulative limits are not enforced, and a send-recipient allowlist is not
+  applied to DEX contract calls.
+- The quote, simulation and fee are only as honest as the selected RPC node.
+  Use a node you trust or Tor, and compare the route before signing.

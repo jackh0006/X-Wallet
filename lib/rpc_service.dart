@@ -1522,6 +1522,9 @@ class RpcService extends ChangeNotifier {
     Transaction transaction,
     EthPrivateKey key, {
     bool Function()? isAuthorized,
+    bool dexOperation = false,
+    String? dexRouter,
+    String? dexSpender,
   }) async {
     if (isAuthorized != null && !isAuthorized()) {
       throw StateError(
@@ -1537,15 +1540,32 @@ class RpcService extends ChangeNotifier {
     // The authoritative gate runs here, not only on the send screen, so a
     // direct service call cannot sign around the spending policy, the session
     // or the chain allowlist.
-    SigningAuthority.requireNativeTransfer(
-      action: 'signing',
-      chainId: chainId,
-      from: key.address.eip55With0x,
-      recipient: transaction.to?.eip55With0x,
-      valueWei: transaction.value?.getInWei ?? BigInt.zero,
-      nativeSymbol: chain.nativeSymbol,
-      isAuthorized: isAuthorized,
-    );
+    if (dexOperation) {
+      final router = dexRouter;
+      if (router == null || router.isEmpty) {
+        throw StateError('A DEX signing request has no reviewed router.');
+      }
+      SigningAuthority.requireDexOperation(
+        action: 'signing',
+        chainId: chainId,
+        from: key.address.eip55With0x,
+        valueWei: transaction.value?.getInWei ?? BigInt.zero,
+        nativeSymbol: chain.nativeSymbol,
+        router: router,
+        spender: dexSpender,
+        isAuthorized: isAuthorized,
+      );
+    } else {
+      SigningAuthority.requireNativeTransfer(
+        action: 'signing',
+        chainId: chainId,
+        from: key.address.eip55With0x,
+        recipient: transaction.to?.eip55With0x,
+        valueWei: transaction.value?.getInWei ?? BigInt.zero,
+        nativeSymbol: chain.nativeSymbol,
+        isAuthorized: isAuthorized,
+      );
+    }
     final signed = await _client!.signTransaction(
       key,
       transaction,
@@ -1583,6 +1603,36 @@ class RpcService extends ChangeNotifier {
       ).catchError((_) {}),
     );
     return hash;
+  }
+
+  /// Sends one read-only `eth_call` and returns the raw hex result.
+  ///
+  /// This is the public door the swap quoter uses for router and allowance
+  /// reads. It never signs, never broadcasts, and refuses non-address targets
+  /// or malformed calldata before opening a socket.
+  Future<String> callRaw({
+    required String to,
+    required String data,
+    BigInt? value,
+    String tag = 'latest',
+  }) async {
+    await ensureConnected();
+    final target = EthereumAddress.fromHex(to).eip55With0x;
+    final clean = data.trim();
+    if (!RegExp(r'^0x[0-9a-fA-F]*$').hasMatch(clean) || clean.length.isOdd) {
+      throw ArgumentError('eth_call data must be 0x-prefixed hex bytes.');
+    }
+    final payload = <String, dynamic>{
+      'to': target,
+      if (clean.length > 2) 'data': clean,
+      if (value != null && value > BigInt.zero)
+        'value': '0x${value.toRadixString(16)}',
+    };
+    final result = await _rpcPost(_activeRpc!, 'eth_call', [payload, tag]);
+    if (result is! String || !result.startsWith('0x')) {
+      throw StateError('The node did not return hex data for eth_call.');
+    }
+    return result;
   }
 
   /// The exact on-chain simulation the send flow runs before signing. If it

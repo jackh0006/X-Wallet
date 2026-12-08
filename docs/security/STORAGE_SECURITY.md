@@ -269,3 +269,11 @@ where a clean install created a 0755 directory and then refused to proceed.
 The repair is best-effort (`chmod`), and the existing fail-closed mode check
 still runs immediately afterwards.
 
+
+## 2.1.0 — swap records
+
+Swap transactions are stored in the same encrypted activity archive as sends.
+The local receipt records the router, input token and amount, minimum output,
+gas and fee facts; it does not grant any additional key access. Token approvals
+are exact-amount and are never stored as reusable unlimited allowances by the
+app. The on-chain allowance remains until the user resets it or spends it.

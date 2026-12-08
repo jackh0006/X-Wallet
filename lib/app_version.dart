@@ -2,6 +2,6 @@
 ///
 /// Keep this in sync with `pubspec.yaml`. `scripts/check_branding.py` fails
 /// when the two disagree, so the About panel cannot silently drift again.
-const String appVersion = '2.0.1';
-const String appBuildNumber = '21';
+const String appVersion = '2.1.0';
+const String appBuildNumber = '22';
 const String appVersionFull = '$appVersion+$appBuildNumber';

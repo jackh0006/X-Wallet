@@ -6,3 +6,4 @@ export 'send_page.dart';
 export 'inspect_page.dart';
 export 'logs_page.dart';
 export 'settings_page.dart';
+export 'swap_page.dart';

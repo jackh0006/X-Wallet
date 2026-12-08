@@ -289,3 +289,13 @@ flutter analyze --no-pub
 ---
 
 *Update this file at every milestone completion. Record actual outputs, not expectations.*
+
+## 2.1.0 development build — swap
+
+A new exact-input DEX swap page is included for BNB Smart Chain and Ethereum
+mainnet. It quotes PancakeSwap/BakerySwap/BiSwap (BSC) and Uniswap/SushiSwap
+(Ethereum) directly through their V2 routers, chooses the best output, uses
+exact-amount approvals, simulates before signing, and records an encrypted
+local receipt. V2-only scope, no aggregator API, no cross-chain swap and no
+token-unit spending limit. Internal development build only; not independently
+audited and not approved for large amounts.

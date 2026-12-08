@@ -17,3 +17,13 @@ This self-assessment covers candidate source `1d38f85`, the 1.6.1 documentation 
 | **Total** | **63/100** | No category was raised over the prior unreleased assessment. |
 
 The candidate remains restricted to testnet only. No independent professional audit, physical cold-signing trial, independent rebuild, or host-wide DNS capture has been completed.
+
+## 2.1.0 swap addendum
+
+The swap feature adds a reviewed V2 router allowlist, exact-amount approvals,
+on-chain simulation, a fixed minimum received and a separate
+`SigningAuthority.requireDexOperation` gate. The internal score is deliberately
+unchanged: no independent audit, no physical-device swap run, no live mainnet
+swap evidence and no token-unit/cumulative spending limits were added. V2-only
+routing is narrower than a production aggregator, and price impact can change
+before inclusion. Treat the swap feature as small-amount, test-first software.

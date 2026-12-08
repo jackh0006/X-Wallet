@@ -2980,7 +2980,7 @@
       "description": "Local, non-custodial multi-chain wallet (deb).",
       "name": "bnb_wallet_gui",
       "type": "application",
-      "version": "2.0.1"
+      "version": "2.1.0"
     },
     "properties": [
       {

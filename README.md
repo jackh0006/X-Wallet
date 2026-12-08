@@ -13,7 +13,7 @@
 </div>
 
 <!-- BEGIN GENERATED:status -->
-> **X Wallet 2.0.1+21** · 88 test files · 533 test declarations
+> **X Wallet 2.1.0+22** · 89 test files · 546 test declarations
 >
 > [Download the latest release](https://github.com/jackh0006/X-Wallet/releases/latest) · [Full test evidence](docs/TEST_EVIDENCE.md) · [Release status](docs/GENERATED_STATUS.md)
 <!-- END GENERATED:status -->
@@ -77,6 +77,15 @@ phone and on their desktop, without an account or a cloud.
 - **Verification evidence.** Tests, targeted mutation checks, CodeQL, an SBOM,
   fixed-path reproducibility checks, and an ethers.js cross-check are documented
   with their scope in the test evidence.
+- **On-chain DEX swaps.** Exact-input swaps on BNB Chain and Ethereum. The
+  wallet quotes PancakeSwap, BakerySwap and BiSwap (BSC) and Uniswap and
+  SushiSwap (Ethereum) through their V2 router contracts, chooses the best
+  output, and never sends the address to an aggregator API.
+- **Exact approvals.** Token approvals are for the exact amount, never
+  unlimited. USDT-style tokens get a zero reset first.
+- **Swap safety.** The swap is simulated, gas is estimated with a 20% buffer,
+  slippage and minimum received are fixed before signing, and high price impact
+  is shown in the review.
 - **Ethereum and BNB.** One EVM engine, explicit chain IDs, independent nodes, explorers and token lists.
 - **Ethereum tokens.** USDT, USDC and XAUT (Tether Gold) are shipped with canonical contracts.
 - **Price choice.** Pick CoinMarketCap, CoinGecko, Binance or automatic; the wallet never silently switches.
@@ -88,7 +97,8 @@ phone and on their desktop, without an account or a cloud.
 
 Version **2.0.1** supports **BNB Smart Chain** mainnet (56) / testnet (97),
 **Ethereum** mainnet (1) / Sepolia (11155111), and **Bitcoin**, **Litecoin**
-and **Dogecoin** mainnet/testnet. Each EVM chain has its own nodes, explorer
+and **Dogecoin** mainnet/testnet. Swaps are available on BNB Smart Chain and
+Ethereum mainnet; the other chains remain send/receive only. Each EVM chain has its own nodes, explorer
 key and token list. Additional EVM networks are planned; support begins only
 when a release documents it.
 
@@ -101,14 +111,14 @@ Get the latest release from:
 ```bash
 # 1. Download the package and checksums from the release page.
 # 2. Verify the download.
-sha256sum x-wallet-1.6.0-amd64.deb
+sha256sum x-wallet-2.1.0-amd64.deb
 sha256sum -c SHA256SUMS
 gpg --import x-wallet-signing-key.asc
 gpg --fingerprint CC819EF5E109A1518E840379D8C0CEC84BCCE06B
 gpg --verify SHA256SUMS.asc SHA256SUMS
 
 # 3. Install.
-sudo apt install ./x-wallet-1.6.0-amd64.deb
+sudo apt install ./x-wallet-2.1.0-amd64.deb
 ```
 
 The Debian package is `x-wallet`. It replaces `bnb-wallet`, preserves the
@@ -123,9 +133,9 @@ independent channel before trusting it.
 
 Download the APK that matches the phone:
 
-- `x-wallet-1.6.0-android-arm64.apk` — almost every modern Android phone,
+- `x-wallet-2.1.0-android-arm64.apk` — almost every modern Android phone,
   including the Huawei Y9 2019.
-- `x-wallet-1.6.0-android-universal.apk` — ARM 32-bit and 64-bit phones if you
+- `x-wallet-2.1.0-android-universal.apk` — ARM 32-bit and 64-bit phones if you
   are not sure about the CPU. It no longer carries the x86_64 emulator slice,
   so it is smaller than the 1.5.1 universal build.
 
@@ -133,7 +143,7 @@ Download the APK that matches the phone:
 (`2a96a384eb0db55bb4fb0fb2107df386ecc595b38bc46225ef9b18309d93ba9a`).
 Android will not install it as an in-place upgrade over a 1.5.1 build signed
 by `db12869c…9748d3`. Export a portable backup first, then uninstall the old
-app and install 1.6.0. Uninstalling removes app data; the backup is the
+app and install 2.1.0. Uninstalling removes app data; the backup is the
 recovery path.
 
 The Android app uses the same logo, label, vault, tokens, spending controls,
@@ -362,6 +372,7 @@ control the security boundary.
 | [Network guide](docs/network/NETWORK_GUIDE.md) | RPC, Tor, proxies, and privacy |
 | [Privacy setup](docs/PRIVACY_SETUP.md) | VPN/VLESS before Tor, Tor chaining, proxy commands, and logs |
 | [Rename compatibility](docs/RENAME_COMPATIBILITY.md) | Preserved identifiers and package migration |
+| [Swap](docs/SWAP.md) | Venues, quote, exact approvals, fees and limits |
 | [Risk controls](docs/RISK_CONTROLS.md) | Spending controls and operational guidance |
 | [Data control and AI boundary](docs/DATA_CONTROL.md) | What stays local and what leaves the device |
 | [Historical runtime-access assessment](docs/NO_RUNTIME_ACCESS.md) | Internal checks and limits on claims about AI and builder access |

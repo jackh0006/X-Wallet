@@ -346,3 +346,20 @@ entries and mark superseded claims.
   before creating the view, and the rebuilt package renders the first-run
   password dialog. Signed `.deb` `1e44b368…e7a4`; owner GPG signature and
   `SHA256SUMS.asc` verify.
+
+## 2026-12-08 — X Wallet 2.1.0+22 (on-chain DEX swaps)
+
+- **Swap page:** exact-input swaps on BNB Smart Chain and Ethereum mainnet.
+  Quotes are read directly from reviewed V2 routers (PancakeSwap, BakerySwap,
+  BiSwap on BSC; Uniswap, SushiSwap on Ethereum); the best output is chosen
+  locally. No remote aggregator API receives the address.
+- **Approvals:** exact amount only, never unlimited; USDT-style zero reset.
+  The spender is the reviewed router and is checked by the signing boundary.
+- **Safety:** on-chain simulation, gas estimate with 20% buffer, reviewed
+  minimum received, slippage choices, price-impact warnings, hold-to-confirm,
+  pending-record persistence before broadcast, encrypted local receipt.
+- **Scope limits:** V2 only; no V3/aggregator/cross-chain/limit orders; token
+  unit and cumulative limits are not enforced; swap reverts still cost gas.
+- **Tests:** `test/swap_test.dart` covers router pinning, V2 ABI, exact
+  approvals, the DEX signing guard and the swap page gate. Full suite result
+  is recorded in `docs/releases/2.1.0.md` (full fast suite PASS, 88 files).

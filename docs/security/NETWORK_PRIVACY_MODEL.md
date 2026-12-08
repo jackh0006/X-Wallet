@@ -225,3 +225,12 @@ log adds a line. Price lookups remain opt-in and are not sent on resume or
 window focus. These changes reduce unsolicited traffic; they do not hide the
 destination or source IP when a request is actually sent. Use Tor or a trusted
 proxy for that.
+
+## 2.1.0 — swap quote path
+
+The swap page performs `eth_call` requests against the reviewed V2 router
+contracts (`getAmountsOut` and ERC-20 `allowance`). It does not contact a
+third-party quote or aggregator service. Each quote therefore reveals the
+token pair and amount to the selected node, exactly like a balance read; it
+does not reveal it to an additional API operator. Tor/proxy routing and the
+network kill switch apply to these calls through the same `RpcService` path.

@@ -29,3 +29,7 @@
 | LIM-026 | The UTXO UI derives only from a wallet with a recovery phrase; raw-key-only wallets cannot open it. | Scope limitation |
 | LIM-027 | The signing services enforce the live session, signer address and stored spending policy for the **native** amount. Token-unit limits and a cumulative per-period budget are not enforced, and a policy change does not bump a review generation. | Partial control; documented |
 | LIM-028 | A testnet-only package is built only with `XWALLET_TESTNET_ONLY=1`. The default 2.0.x build is mainnet-capable, and anyone can rebuild the source without the flag. | Build choice; documented |
+
+| LIM-029 | Swaps use reviewed V2 routers only. Uniswap V3, concentrated liquidity, aggregator APIs, cross-chain swaps, limit orders and gasless permits are not implemented. The best V2 output is not a guarantee that no external aggregator could find a better route. | Scope limitation |
+| LIM-030 | Swap token-unit and cumulative limits are not enforced by the spending policy; the native per-transaction limit and frozen switch do apply. A configured send-recipient allowlist is not applied to DEX contract calls; the exact input amount approval is the control. | Partial control; documented |
+| LIM-031 | A swap can revert after broadcast if the pool moves below the reviewed minimum. Gas is still paid. Price impact and minimum received are estimates from the pool state at quote time. | Documented residual risk |

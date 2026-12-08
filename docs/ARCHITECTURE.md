@@ -90,3 +90,18 @@ code paths are exercised through `testNodeDeep`'s checklist rows only in
 manual verification against live nodes — the automated suite stays
 offline-deterministic by design (`RpcService()` is never constructed in
 pure tests; the deb machine is weak, so the suite is sequential).
+
+## 2.1.0 swap module
+
+`lib/dex_venues.dart` pins the reviewed V2 router and wrapped-native address for
+each supported chain. `lib/swap.dart` builds and decodes the small V2 ABI
+surface (`getAmountsOut`, `allowance`, `approve`, and the three swap variants),
+reads quotes directly from the router, and chooses the best output across the
+compiled venues. `lib/screens/swap_page.dart` owns the quote UI, exact-amount
+approval flow, fee choice, on-chain simulation, review and hold-to-confirm.
+
+The signing boundary is still `RpcService.signOnly` → `SigningAuthority`.
+`requireDexOperation` verifies the chain, live session, frozen switch, native
+per-transaction limit and the exact compiled router/spender. It deliberately
+does not apply the send-recipient allowlist to contract calls; the exact
+approval amount is the control. No remote aggregator API is involved.

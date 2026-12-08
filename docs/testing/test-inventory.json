@@ -1,5 +1,5 @@
 {
-  "fileCount": 88,
+  "fileCount": 89,
   "files": [
     {
       "lines": 101,
@@ -490,6 +490,13 @@
       "tests": 10
     },
     {
+      "lines": 348,
+      "path": "test/swap_test.dart",
+      "sha256": "13a6edab7e25ef3530615ee4aff21ac316fa07b98bc245c2981c33aa226e3502",
+      "tags": [],
+      "tests": 13
+    },
+    {
       "lines": 258,
       "path": "test/tls_pinning_test.dart",
       "sha256": "3bac5b43734a7163b0d2c0d5e01bec5843fe0129455ec661a5088cfc9bb8ba54",
@@ -640,5 +647,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 533
+  "testCount": 546
 }

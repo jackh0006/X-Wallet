@@ -44,3 +44,17 @@ reveals the destination and the request to that provider. Tor or a trusted
 proxy is still required to hide the source IP and destination from the local
 ISP.
 
+
+## 2.1.0 — DEX swap visibility
+
+A swap quote is read directly from the compiled DEX router contracts through
+the selected RPC node. No remote aggregator API receives the wallet address or
+the trade size. The RPC node still sees:
+
+- the router address and pool path it is asked to quote;
+- every quoted amount and the final `eth_estimateGas` / `eth_sendRawTransaction`;
+- the wallet's IP unless Tor or a proxy is active.
+
+The public chain then sees the swap transaction, the router, the input amount
+and the output transfer. That is public blockchain data. The app does not send
+the user's name, contacts, seed, key or other accounts to the router.

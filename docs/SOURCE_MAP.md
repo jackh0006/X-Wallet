@@ -520,3 +520,10 @@ Use the raw URL when the GitHub code browser is unavailable.
 | `verification/package-lock.json` | 4102 | `7acabf6ebcbe8ef19d492a07f21e32e4d29476e7` | https://raw.githubusercontent.com/jackh0006/X-Wallet/951d24bfa2d683b8855fbaf8aed913840fd824fc/verification/package-lock.json |
 | `verification/package.json` | 277 | `3392d75270f4b7cb3de814167a00db1781008f7f` | https://raw.githubusercontent.com/jackh0006/X-Wallet/951d24bfa2d683b8855fbaf8aed913840fd824fc/verification/package.json |
 | `verification/verify.cjs` | 4744 | `7400366f81087619fdb992626592b94b255c674d` | https://raw.githubusercontent.com/jackh0006/X-Wallet/951d24bfa2d683b8855fbaf8aed913840fd824fc/verification/verify.cjs |
+
+## Swap
+
+- `lib/dex_venues.dart` — reviewed router and wrapped-native constants.
+- `lib/swap.dart` — V2 ABI, quote aggregation, allowance and swap calldata.
+- `lib/screens/swap_page.dart` — swap UI, approval flow and signing.
+- `test/swap_test.dart` — ABI, router, approval, DEX signing guard and UI gate.

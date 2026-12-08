@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import 'chain_policy.dart';
+import 'dex_venues.dart';
 import 'spending_policy.dart';
 import 'storage.dart';
+import 'wallet_core.dart';
 
 /// Refusal raised by [SigningAuthority].
 ///
@@ -122,6 +124,70 @@ class SigningAuthority {
     // Nothing above awaited, so the decision still describes the transaction
     // about to be serialized. Callers that await must call this method again
     // immediately before signing.
+    _requireCaller(isAuthorized);
+  }
+
+  /// Enforces the signing controls for a reviewed DEX operation.
+  ///
+  /// A swap is not a send to a user-chosen recipient: the transaction target
+  /// must be one of the compiled, reviewed routers in [DexVenues], and an
+  /// approval's spender must be that same router. The send-recipient
+  /// allowlist is therefore not applied here; applying it to a token contract
+  /// would make ordinary approvals impossible. Frozen signing and the native
+  /// per-transaction limit still apply, and every approval is exact-amount.
+  /// This method is only called by the swap path after its own router check.
+  static void requireDexOperation({
+    required String action,
+    required int chainId,
+    required String from,
+    required BigInt valueWei,
+    required String nativeSymbol,
+    required String router,
+    String? spender,
+    bool Function()? isAuthorized,
+  }) {
+    _requireCaller(isAuthorized);
+    try {
+      ChainPolicy.requireChain(chainId, action: action);
+    } on StateError catch (error) {
+      throw SigningRefused(error.message);
+    }
+    _requireSession(from, action: action);
+
+    final SpendingPolicy policy;
+    try {
+      policy = loadPolicy();
+    } catch (_) {
+      throw SigningRefused(
+        'The stored spending policy could not be read, so signing was '
+        'refused. Unlock the wallet and try again.',
+      );
+    }
+    if (policy.frozen) {
+      throw SigningRefused(
+        'Signing is frozen in Settings → Spending safety. Unfreeze it '
+        'deliberately before swapping.',
+      );
+    }
+    if (!DexVenues.isKnownRouter(chainId, router)) {
+      throw SigningRefused(
+        'This swap does not target a reviewed DEX router on this chain, so '
+        'signing was refused.',
+      );
+    }
+    if (spender != null && !DexVenues.isKnownRouter(chainId, spender)) {
+      throw SigningRefused(
+        'This approval spender is not the reviewed DEX router, so signing was '
+        'refused.',
+      );
+    }
+    if (policy.hasMaxPerTx && valueWei > policy.maxPerTxWei) {
+      throw SigningRefused(
+        'This swap sends more than your per-transaction safety limit '
+        '${WalletCore.formatEther(policy.maxPerTxWei)} $nativeSymbol. '
+        'Raise the limit in Settings → Spending safety if this is intentional.',
+      );
+    }
     _requireCaller(isAuthorized);
   }
 

@@ -3,6 +3,17 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.1.0+22 — on-chain DEX swaps
+
+- New Swap page for BNB Smart Chain and Ethereum mainnet.
+- Best-output quoting across reviewed V2 routers: PancakeSwap, BakerySwap and
+  BiSwap on BSC; Uniswap and SushiSwap on Ethereum.
+- Exact-amount token approvals only; no unlimited allowance. USDT zero-reset
+  path included.
+- On-chain simulation, gas estimate with 20% buffer, fixed minimum received,
+  visible price impact, slippage choices and hold-to-confirm review.
+- Swap entry points on Home and Wallet. No aggregator API receives the address.
+
 ## 2.0.1+21 — development build
 
 - Merged the 1.6.1/1.6.2 security hardening into the 2.0 multi-chain line:

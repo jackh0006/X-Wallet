@@ -19,6 +19,7 @@ import '../widgets/seed_picker.dart';
 import 'backup_quiz_dialog.dart';
 import 'common.dart';
 import 'receipt_page.dart';
+import 'swap_page.dart';
 import 'utxo_page.dart';
 import 'vault_password_dialog.dart';
 
@@ -561,24 +562,63 @@ class _WalletPageState extends State<WalletPage>
                 },
               ),
               const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => appState.focusTab(2),
-                      icon: const Icon(Icons.send_rounded, size: 18),
-                      label: const Text('Send'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => showQrDialog(context, address),
-                      icon: const Icon(Icons.qr_code_2, size: 18),
-                      label: const Text('Receive'),
-                    ),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = (constraints.maxWidth - 16) / 3;
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      SizedBox(
+                        width: width,
+                        child: FilledButton.icon(
+                          onPressed: () => appState.focusTab(2),
+                          icon: const Icon(Icons.send_rounded, size: 18),
+                          label: const Text('Send'),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 14,
+                            ),
+                            textStyle: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const SwapPage()),
+                          ),
+                          icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                          label: const Text('Swap'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 14,
+                            ),
+                            textStyle: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: OutlinedButton.icon(
+                          onPressed: () => showQrDialog(context, address),
+                          icon: const Icon(Icons.qr_code_2, size: 18),
+                          label: const Text('Receive'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 14,
+                            ),
+                            textStyle: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ],
           ),
