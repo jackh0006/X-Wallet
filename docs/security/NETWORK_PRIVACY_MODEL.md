@@ -215,3 +215,13 @@ Displays for each connection:
 ---
 
 *This model describes the intended architecture and tested guarantees. Real-world privacy depends on correct configuration, trusted Tor/proxy operators, and an uncompromised device.*
+
+## 2.0.1 development build — request timing
+
+The application no longer opens an RPC socket during startup. It connects when
+the first visible page needs a balance or block. Hidden tabs are not built, and
+an open page refreshes only when wallet data changes, not when the connection
+log adds a line. Price lookups remain opt-in and are not sent on resume or
+window focus. These changes reduce unsolicited traffic; they do not hide the
+destination or source IP when a request is actually sent. Use Tor or a trusted
+proxy for that.

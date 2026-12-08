@@ -7,7 +7,7 @@ Regenerate with `python3 scripts/generate_docs.py`.
 
 - Version: `2.0.1+21`
 - Exact source commit: recorded in `release/evidence.json` when a release bundle is published. It is deliberately not embedded here, because a document cannot contain the hash of the commit that contains it.
-- Status: **INCOMPLETE (development build; not release-gated)**
+- Status: **INCOMPLETE**
 
 Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY VERIFIED` means source checks passed but a release-only check is missing; `INCOMPLETE` means a required result is absent; `FAILED` means a recorded check or artifact failed.
 
@@ -17,14 +17,14 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 |---|---|
 | Flutter | Flutter 3.47.6 • channel stable • https://github.com/flutter/flutter.git |
 | Dart | Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on "linux_x64" |
-| pubspec.lock SHA-256 | bf585470ce1cdce5ddc37de5da6eefc2653c4ab85814c0f50cc014d1d47b0b0c |
-| verification/package-lock.json SHA-256 | ad659384d423e91d21aab1d3f7b32d73eb78f6019effa9f6c6b638031363e5e7 |
-| SBOM SHA-256 | 2915e20e69b01177e270ac226c47858c106c2074810af0fcc2c6e1fbe39635d7 |
+| pubspec.lock SHA-256 | 2b638201f38224b9d03ddf7a07212d11395c3b9484f17dd8eecc06967e3faa40 |
+| verification/package-lock.json SHA-256 | c2d5d0a0f38bf460dda3e285eef240bd65fd888e750bcc7adb3c41d85f1ee9c0 |
+| SBOM SHA-256 | 399175823544bce8075c2f57d95426d9929f945d04b9e0711952bf3b580457a5 |
 
 ## Test inventory
 
-- Test files: **80**
-- Test/testWidgets declarations: **459**
+- Test files: **88**
+- Test/testWidgets declarations: **533**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 
@@ -88,4 +88,4 @@ Measured on: architecture=x86_64, cpuCount=2, dart=3.13.5, flutter=3.47.6 stable
 
 ## Open gate problems
 
-- no committed evidence bundle for this source commit
+- no committed evidence bundle for this version and source commit

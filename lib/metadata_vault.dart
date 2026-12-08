@@ -164,6 +164,12 @@ class MetadataPreferences implements WalletPreferences {
   final MetadataVault vault;
   final String _password;
   final String _device;
+
+  /// The unlock secret for this process session only. It is never written to
+  /// disk. AppState may reuse it to try the wallet vault with the same
+  /// password, so a matching pair does not ask the user twice.
+  String get sessionPassword => _password;
+
   Map<String, dynamic> _values;
   @override
   String? getString(String key) => _values[key] as String?;

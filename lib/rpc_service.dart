@@ -524,7 +524,7 @@ class RpcService extends ChangeNotifier {
       if (!seen.add(url)) continue;
       if (!nodeUrlAllowed(url)) continue;
       final host = Uri.tryParse(url)?.host ?? url;
-      _tell('Knocking on $host…', kind: RpcStoryKind.wait);
+      _tell('Connecting to $host…', kind: RpcStoryKind.wait);
       final transport = _transportFor(url);
       final client = transport.$1;
       final owned = transport.$2;
@@ -595,8 +595,8 @@ class RpcService extends ChangeNotifier {
     final host = Uri.tryParse(url)?.host ?? url;
     if (!nodeUrlAllowed(url)) {
       _tell(
-        '$host is not an HTTPS/localhost/LAN/.onion door. I never knock on '
-        'unsafe doors.',
+        '$host is not an HTTPS, localhost, LAN or .onion endpoint. Unsafe '
+        'addresses are refused.',
         kind: RpcStoryKind.fail,
         detail: 'HTTP addresses would send everything in the clear.',
       );
@@ -622,8 +622,8 @@ class RpcService extends ChangeNotifier {
       await candidate.dispose();
       disposed = true;
       _tell(
-        '$host said it is chain ${chain.toInt()} in $ms ms.'
-        '${matches ? ' That is the network I expect.' : ' That is NOT the network I expect (I want $chainId).'}',
+        '$host reported chain ${chain.toInt()} in $ms ms.'
+        '${matches ? ' Expected network confirmed.' : ' Wrong network (expected $chainId).'}',
         kind: matches ? RpcStoryKind.ok : RpcStoryKind.fail,
         detail: block >= 0 ? 'Latest block: $block' : null,
       );
@@ -647,7 +647,7 @@ class RpcService extends ChangeNotifier {
         '$host did not answer.',
         kind: RpcStoryKind.fail,
         detail: error is TimeoutException
-            ? 'I waited 10 seconds and it stayed silent.'
+            ? 'Timed out after 10 seconds.'
             : (error.toString().length > 140
                   ? '${error.toString().substring(0, 140)}…'
                   : error.toString()),
@@ -689,8 +689,8 @@ class RpcService extends ChangeNotifier {
     const zero = '0x0000000000000000000000000000000000000000';
     if (!nodeUrlAllowed(url)) {
       _tell(
-        '$host is not an HTTPS/localhost/LAN/.onion door. I never knock '
-        'on unsafe doors.',
+        '$host is not an HTTPS, localhost, LAN or .onion endpoint. Unsafe '
+        'addresses are refused.',
         kind: RpcStoryKind.fail,
         detail: 'HTTP addresses would send everything in the clear.',
       );
@@ -698,12 +698,12 @@ class RpcService extends ChangeNotifier {
         NodeCheckRow(
           'Address policy',
           false,
-          'HTTPS everywhere — HTTP only for localhost/LAN doors or a .onion '
-              'address over Tor. This address is neither.',
+          'HTTPS is required. HTTP is only allowed for localhost, LAN or a '
+              '.onion address over Tor. This address is neither.',
         ),
       ];
     }
-    _tell('Running the full checklist on $host…', kind: RpcStoryKind.wait);
+    _tell('Running full node checks on $host…', kind: RpcStoryKind.wait);
     final rows = <NodeCheckRow>[];
     void addRow(String label, bool ok, String detail) =>
         rows.add(NodeCheckRow(label, ok, detail));
@@ -723,9 +723,9 @@ class RpcService extends ChangeNotifier {
         'Right chain',
         !chainMismatch,
         chainMismatch
-            ? 'Reports chain $chain but a $side door must report $expected. '
-                  'THIS BLOCKS SAVING the node.'
-            : 'Reports chain $chain — that is our $side side.',
+            ? 'Reports chain $chain but a $side node must report $expected. '
+                  'This blocks saving the node.'
+            : 'Reports chain $chain, the expected $side network.',
       );
     } catch (error) {
       _tell(

@@ -84,26 +84,28 @@ class SendEventNote {
 
 SendEventNote sendEventNote(SendEvent event) => switch (event) {
   SendEvent.prepared => const SendEventNote(
-    'I checked the recipient and amount before anything else.',
+    'Recipient, amount and network checked.',
   ),
   SendEvent.simulated => const SendEventNote(
-    'I rehearsed this exact transfer on the chain: it is what you will see — no surprise gas, no revert waiting for you.',
+    'Transaction simulation passed. The review shows the expected gas and '
+    'revert result.',
   ),
   SendEvent.feePicked => const SendEventNote(
-    'You picked the network fee tier from live data; the maximum it can ever reserve is shown on the review.',
+    'Network fee tier selected from live data. The maximum reserve is shown '
+    'on the review.',
   ),
   SendEvent.refused => const SendEventNote(
-    'I stopped before signing — nothing left this device.',
+    'Stopped before signing. Nothing left this device.',
     kind: RpcStoryKind.fail,
   ),
   SendEvent.signed => const SendEventNote(
-    'You confirmed every character. I signed locally — your key never leaves this device.',
+    'Transaction signed locally. Your key never left this device.',
   ),
   SendEvent.broadcast => const SendEventNote(
     'The raw public transaction went to the node. The network decides the rest.',
   ),
   SendEvent.acceptedKnown => const SendEventNote(
-    'The node already knew this exact signed transaction — it was in the network before the answer came back. Nothing is duplicated.',
+    'The node already had this signed transaction. Nothing was duplicated.',
     kind: RpcStoryKind.ok,
   ),
   SendEvent.pending => const SendEventNote(

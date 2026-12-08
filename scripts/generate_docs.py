@@ -145,7 +145,13 @@ def evidence_only_ok(source_commit: str) -> bool:
 
 def gate_summary(manifest: dict) -> dict:
     bundle = load(EVIDENCE, None)
-    if bundle and evidence_only_ok(bundle.get("sourceCommit", "")):
+    # Old evidence for another version must never be presented as this
+    # build's status, even when the only later changes are docs or tooling.
+    if (
+        bundle
+        and bundle.get("version") == manifest.get("version")
+        and evidence_only_ok(bundle.get("sourceCommit", ""))
+    ):
         return {
             "status": bundle.get("status", "INCOMPLETE"),
             "problems": bundle.get("problems", []),
@@ -154,7 +160,9 @@ def gate_summary(manifest: dict) -> dict:
         }
     return {
         "status": "INCOMPLETE",
-        "problems": ["no committed evidence bundle for this source commit"],
+        "problems": [
+            "no committed evidence bundle for this version and source commit"
+        ],
         "checks": [],
         "artifacts": [],
     }

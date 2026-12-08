@@ -24,6 +24,8 @@ class _ActivityPageState extends State<ActivityPage>
   List<LocalReceipt>? _receipts;
   bool _loading = true;
   int _filter = 0; // 0 all, 1 pending, 2 done, 3 failed
+  String? _dataKey;
+  String? _uiKey;
 
   @override
   bool get wantKeepAlive => true;
@@ -32,6 +34,8 @@ class _ActivityPageState extends State<ActivityPage>
   void initState() {
     super.initState();
     appState.addListener(_onStateChanged);
+    _dataKey = _currentDataKey();
+    _uiKey = _currentUiKey();
     _load();
   }
 
@@ -41,8 +45,23 @@ class _ActivityPageState extends State<ActivityPage>
     super.dispose();
   }
 
+  String _currentDataKey() =>
+      '${appState.unlocked}|${appState.address}|${appState.dataRevision}';
+
+  String _currentUiKey() =>
+      '${_currentDataKey()}|${appState.pendingTxs.length}';
+
   void _onStateChanged() {
-    if (mounted) unawaited(_load());
+    if (!mounted) return;
+    final uiKey = _currentUiKey();
+    if (uiKey != _uiKey) {
+      _uiKey = uiKey;
+      setState(() {});
+    }
+    final key = _currentDataKey();
+    if (key == _dataKey) return;
+    _dataKey = key;
+    unawaited(_load());
   }
 
   Future<void> _load() async {

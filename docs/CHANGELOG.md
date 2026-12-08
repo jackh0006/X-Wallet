@@ -3,6 +3,27 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.0.1+21 — development build
+
+- Merged the 1.6.1/1.6.2 security hardening into the 2.0 multi-chain line:
+  service-side signing authorization, encrypted device metadata, SOCKS5
+  reply validation, cold-mode network gates, User-Agent scrubbing, archive
+  preservation and safer replacement/cancellation broadcasting.
+- Kept the 2.0.x mainnet-capable build. Testnet-only packaging is now an
+  explicit `XWALLET_TESTNET_ONLY=1` choice.
+- Fixed the unlock-then-lock bug: keyboard activity counts, the idle clock is
+  monotonic, a successful unlock resets it and gets a five-second grace, and
+  the default auto-lock is five minutes.
+- Reduced unsolicited traffic: hidden tabs are not built, startup does not
+  open an RPC socket, pages refresh only on wallet-data changes, and price
+  lookups are not sent on resume.
+- Added settings-only recovery for a forgotten app password. Wallet vault
+  files and the device key are preserved.
+- Repaired 0755 application-data directories to 0700 on startup and set
+  `umask 077` in the Linux launcher.
+- Standardized user-facing copy and moved the UI to the black-and-gold brand
+  palette across light, dark and AMOLED themes.
+
 ## 1.6.0+18 — Ethereum and per-chain configuration
 
 - `lib/chains.dart` registry for BNB mainnet/testnet and Ethereum

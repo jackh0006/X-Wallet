@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/icon/x-wallet-256.png" alt="X Wallet" width="128" />
   <h1>X Wallet</h1>
-  <p><strong>Your keys. Your device. Your EVM wallet.</strong></p>
+  <p><strong>Your keys. Your device. Your wallet.</strong></p>
   <p>A free, open-source, self-custodial wallet for Android and Linux.</p>
 
   [![Latest release](https://img.shields.io/github/v/release/jackh0006/X-Wallet?label=release&sort=semver)](https://github.com/jackh0006/X-Wallet/releases/latest)
@@ -13,7 +13,7 @@
 </div>
 
 <!-- BEGIN GENERATED:status -->
-> **X Wallet 2.0.1+21** · development build · multi-chain
+> **X Wallet 2.0.1+21** · 88 test files · 533 test declarations
 >
 > [Download the latest release](https://github.com/jackh0006/X-Wallet/releases/latest) · [Full test evidence](docs/TEST_EVIDENCE.md) · [Release status](docs/GENERATED_STATUS.md)
 <!-- END GENERATED:status -->
@@ -64,7 +64,7 @@ phone and on their desktop, without an account or a cloud.
   accepted; a live strength meter shows Very weak through Very strong.
 - **USDT and USDC by default.** BNB, USDT, and USDC appear in every BSC wallet
   with contracts read from the chain.
-- **Verified public RPC doors.** Default nodes include BNB Chain, PublicNode,
+- **Verified public RPC nodes.** Default nodes include BNB Chain, PublicNode,
   1RPC, Blast, and 48.club public endpoints.
 - **Privacy is a setting, not an afterthought.** Tor, SOCKS5, HTTPS proxies,
   custom RPC nodes, TLS pinning, and fail-closed routing.
@@ -86,10 +86,11 @@ phone and on their desktop, without an account or a cloud.
 
 ## Supported networks
 
-Version **1.6.0** supports **BNB Smart Chain** mainnet (56) / testnet (97) and
-**Ethereum** mainnet (1) / Sepolia (11155111). Each chain has its own nodes,
-explorer key and token list. Additional
-EVM networks are planned; support begins only when a release documents it.
+Version **2.0.1** supports **BNB Smart Chain** mainnet (56) / testnet (97),
+**Ethereum** mainnet (1) / Sepolia (11155111), and **Bitcoin**, **Litecoin**
+and **Dogecoin** mainnet/testnet. Each EVM chain has its own nodes, explorer
+key and token list. Additional EVM networks are planned; support begins only
+when a release documents it.
 
 ## Download, verify, install
 
@@ -148,10 +149,10 @@ payloads, so the app never needs broad storage permission.
 ## Quick start
 
 1. Install X Wallet and open it from your application menu.
-2. Create a new wallet using test keys reserved for this candidate.
+2. Create a new wallet or import an existing BIP-39 recovery phrase.
 3. Write the recovery phrase on paper and verify the backup.
 4. Check the derived address against an independent record.
-5. Select a testnet explicitly, then use only testnet assets for transactions.
+5. Receive a small amount first, then send a small test transaction.
 6. Choose a custom RPC node or enable Tor/SOCKS routing if you want more
    control over network privacy.
 

@@ -2948,7 +2948,7 @@
       "hashes": [
         {
           "alg": "SHA512",
-          "content": "56ca76f1bec345c8a6150bebaaed967a4df3d626310c25aa1d807c42c9e4fd2e117da090ccf18fc8136e563255ddc77a5222ad52da7ab0d33bee05afcdc087fa"
+          "content": "d6bcd60d237434e8b7b69c201ec404c63591a0a506b630a427681945a691b738582dba0ccad388f698fd3d4ef20a0637edabaa75de0ec8ba1f6436e47ae6663c"
         }
       ],
       "licenses": [
@@ -2966,21 +2966,21 @@
         },
         {
           "name": "download_source",
-          "value": "https://registry.npmjs.org/ws/-/ws-8.21.0.tgz"
+          "value": "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz"
         }
       ],
-      "purl": "pkg:npm/ws@8.21.0",
+      "purl": "pkg:npm/ws@8.23.1",
       "scope": "required",
       "type": "library",
-      "version": "8.21.0"
+      "version": "8.23.1"
     }
   ],
   "metadata": {
     "component": {
-      "description": "Local, non-custodial EVM wallet (deb).",
+      "description": "Local, non-custodial multi-chain wallet (deb).",
       "name": "bnb_wallet_gui",
       "type": "application",
-      "version": "1.6.2"
+      "version": "2.0.1"
     },
     "properties": [
       {
@@ -2993,7 +2993,7 @@
       }
     ]
   },
-  "serialNumber": "urn:uuid:7e6742ec-d23a-5cd8-9354-589d91e300d0",
+  "serialNumber": "urn:uuid:7798209a-f5d9-56d4-9a70-7427fa22a607",
   "specVersion": "1.5",
   "version": 1
 }

@@ -19,3 +19,28 @@ The experimental [systemd user profile](../packaging/systemd/x-wallet-cold.servi
 Pending records with a recorded vault ID are staged in encrypted metadata until the owning wallet is unlocked. The wallet reopens the updated account envelope before removing the staged records. Records without an owner stay in device metadata. The metadata envelope uses its own password-derived key and salt even if both passwords match.
 
 A metadata migration removes legacy preference keys only after reopening and authenticating the encrypted copy. Filesystem snapshots, backups, legacy data-directory copies and old blocks on wear-levelled storage may retain earlier plaintext. Logical deletion cannot guarantee physical erasure.
+
+## 2.0.1 development build
+
+- Startup no longer opens an RPC socket. The first visible page connects when it
+  needs a balance or block, and hidden tabs are not built.
+- Pages refresh when wallet data changes, not on every connection-log line. A
+  page that is merely sitting open does not poll.
+- USD price requests remain opt-in (`Show USD` is off by default) and are not
+  sent when the app resumes or merely regains focus.
+- The app password and the wallet-vault password may be the same. When they
+  match, the saved-wallet list opens once per session without a second prompt.
+  If they differ, the vault asks for its own password; the app password is
+  never written to disk.
+- The idle lock uses a monotonic clock, counts keyboard input, and gives a
+  fresh unlock a short grace period. The wallet still clears signing keys when
+  it goes to the background.
+- The package launcher sets `umask 077`, and the application repairs a
+  group/world-readable data directory to mode 0700 before using it.
+
+These changes reduce background traffic and accidental locking. They do not
+change the observer table: a direct RPC, explorer or price request still
+reveals the destination and the request to that provider. Tor or a trusted
+proxy is still required to hide the source IP and destination from the local
+ISP.
+

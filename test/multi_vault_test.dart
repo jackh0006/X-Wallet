@@ -229,4 +229,23 @@ void main() {
     await appState.switchVault(main.id, 'a');
     expect(appState.pendingTxs, hasLength(1));
   });
+
+  test('recovers vault files when the registry is missing', () async {
+    await addVault('Main', 'recover-password', _keyA);
+    final original = appState.vaults.single;
+    final vaultFile = File(original.file);
+    expect(await vaultFile.exists(), isTrue);
+
+    final legacy = await SharedPreferences.getInstance();
+    await legacy.remove('vault_registry_v1');
+    await legacy.remove('vault_active_id');
+    AppStorage.resetPreferencesForTest();
+    await AppStorage.init();
+    await AppStorage.ensureVaultRegistry();
+
+    final recovered = AppStorage.getVaultEntries();
+    expect(recovered, hasLength(1));
+    expect(recovered.single.file, vaultFile.path);
+    expect(AppStorage.activeVaultEntry?.file, vaultFile.path);
+  });
 }

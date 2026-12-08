@@ -65,8 +65,8 @@ Future<void> copyText(BuildContext context, String text, String label) async {
     if (context.mounted) {
       showError(
         context,
-        'I never copy seed words or private keys to the clipboard through '
-        'this helper — they stay inside the unlocked wallet only.',
+        'Secrets cannot be copied from this screen. Use the backup or reveal '
+        'flow instead.',
       );
     }
     return;
@@ -286,16 +286,16 @@ Future<Map<String, BigInt>> loadBalances(String address) async {
 String explorerUrl(String network, String path) =>
     '${Chains.byKey(network).explorerBase}$path';
 
-/// Writes a secret to a file for the user to export. Used only for explicit
-/// backup actions; the file is never uploaded.
+/// Writes an explicit export to a private temporary file. The file is for the
+/// user's own import/backup action and is never uploaded.
 Future<String?> exportToFile(String fileName, String content) async {
   if (PlatformFiles.isAndroid) {
     final saved = await PlatformFiles.saveText(fileName, content);
     return saved ? 'the location you chose' : null;
   }
-  final dir = Directory.systemTemp;
-  final file = File('${dir.path}/$fileName');
+  final file = await _privateExportFile(fileName);
   await file.writeAsString(content, flush: true);
+  await _restrictExport(file);
   return file.path;
 }
 
@@ -308,8 +308,35 @@ Future<String?> exportBytesToFile(String fileName, List<int> bytes) async {
     );
     return saved ? 'the location you chose' : null;
   }
-  final dir = Directory.systemTemp;
-  final file = File('${dir.path}/$fileName');
+  final file = await _privateExportFile(fileName);
   await file.writeAsBytes(bytes, flush: true);
+  await _restrictExport(file);
   return file.path;
+}
+
+String _safeExportName(String name) {
+  final base = name.replaceAll(RegExp(r'[/\\:\x00-\x1f]'), '_').trim();
+  return base.isEmpty ? 'x-wallet-export' : base;
+}
+
+Future<File> _privateExportFile(String fileName) async {
+  final dir = await Directory.systemTemp.createTemp('x-wallet-export-');
+  if (Platform.isLinux || Platform.isMacOS) {
+    try {
+      await Process.run('chmod', ['700', dir.path]);
+    } catch (_) {
+      // Best effort; the file itself is restricted below.
+    }
+  }
+  return File('${dir.path}/${_safeExportName(fileName)}');
+}
+
+Future<void> _restrictExport(File file) async {
+  if (!Platform.isLinux && !Platform.isMacOS) return;
+  try {
+    await Process.run('chmod', ['600', file.path]);
+  } catch (_) {
+    // The platform may not expose chmod. The app data directory remains the
+    // primary boundary; this is defense in depth.
+  }
 }

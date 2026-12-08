@@ -10,6 +10,7 @@ import '../password_strength.dart';
 Future<String?> showVaultPasswordDialog(
   BuildContext context, {
   required String title,
+  String? description,
   String label = 'Vault password',
   bool requireConfirm = false,
   bool showStrength = false,
@@ -37,6 +38,19 @@ Future<String?> showVaultPasswordDialog(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (description != null) ...[
+                    Text(
+                      description,
+                      style: TextStyle(
+                        color: Theme.of(dialogContext)
+                            .colorScheme
+                            .onSurfaceVariant,
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   TextField(
                     controller: controller,
                     autofocus: true,
@@ -88,9 +102,15 @@ Future<String?> showVaultPasswordDialog(
                   ],
                   if (!showStrength) ...[
                     const SizedBox(height: 8),
-                    const Text(
-                      'The password is not trimmed and spaces are significant.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF8A8A8A)),
+                    Text(
+                      'Spaces and capitalization are significant. The password '
+                      'is never trimmed.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(dialogContext)
+                            .colorScheme
+                            .onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ],

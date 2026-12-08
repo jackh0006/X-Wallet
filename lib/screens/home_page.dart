@@ -27,6 +27,7 @@ class _HomePageState extends State<HomePage>
   RpcProbeResult? _manualProbe;
   String? _error;
   bool _loading = false;
+  String? _dataKey;
 
   @override
   bool get wantKeepAlive => true;
@@ -35,6 +36,7 @@ class _HomePageState extends State<HomePage>
   void initState() {
     super.initState();
     appState.addListener(_onStateChanged);
+    _dataKey = _currentDataKey();
     _refresh();
   }
 
@@ -48,12 +50,19 @@ class _HomePageState extends State<HomePage>
   Timer? _stateDebounce;
   bool _refreshing = false;
 
+  String _currentDataKey() =>
+      '${appState.unlocked}|${appState.address}|${appState.rpc.network}|'
+      '${appState.rpc.configuredRpc}|${appState.dataRevision}';
+
   void _onStateChanged() {
     if (!mounted) return;
-    // Round-5 freeze fix: the connection-story lines from RPC work notify
-    // this same state. Refreshing instantly on every notify re-entered the
-    // story bus (81k+ stack frames in production — the Ubuntu "Force
-    // Quit / Wait"). Wait for 400 ms of quiet instead.
+    // The connection story notifies this object for every RPC line. Rebuild
+    // the visible page, but only fetch again when wallet data actually
+    // changed. This stops a story notification from starting a network loop.
+    setState(() {});
+    final key = _currentDataKey();
+    if (key == _dataKey) return;
+    _dataKey = key;
     _stateDebounce?.cancel();
     _stateDebounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) _refresh();
@@ -81,6 +90,9 @@ class _HomePageState extends State<HomePage>
       _error = null;
     });
     try {
+      if (appState.showUsd) {
+        unawaited(PriceService.instance.refresh());
+      }
       final balances = await loadBalances(appState.address!);
       final rpc = appState.rpc;
       await rpc.ensureConnected();
@@ -191,12 +203,12 @@ class _HomePageState extends State<HomePage>
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
-                  'Connection story — what just happened, in plain words',
+                  'Network activity',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),
               IconButton(
-                tooltip: tr(context, 'Forget the story'),
+                tooltip: tr(context, 'Clear activity'),
                 onPressed: rpc.clearStory,
                 icon: const Icon(Icons.clear_all, size: 20),
               ),
@@ -205,9 +217,8 @@ class _HomePageState extends State<HomePage>
           const SizedBox(height: 8),
           if (lines.isEmpty)
             const Text(
-              'Nothing yet. Every time I check the blockchain I will write one '
-              'line here telling you what I did, whom I asked, how long it '
-              'took, and your keys never left this device.',
+              'No network requests yet. Requests and their results appear here. '
+              'Your keys never leave this device.',
               style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
             )
           else
@@ -315,7 +326,7 @@ class _HomePageState extends State<HomePage>
                       connected
                           ? 'Node: ${_host(rpc.activeRpc)}'
                                 '${rpc.strictModeOn ? ' · strict, no fallback' : ' · fallbacks allowed'}'
-                          : 'RPC not connected · tap Refresh or check the node',
+                          : 'Node not connected. Tap Refresh or open Settings → Network.',
                       style: const TextStyle(
                         color: Color(0xFF6E6E6E),
                         fontSize: 12.5,
@@ -373,7 +384,7 @@ class _HomePageState extends State<HomePage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Answer time',
+                    'Latency',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   Text(
@@ -613,7 +624,7 @@ class _HomePageState extends State<HomePage>
                   : () => appState.focusTab(1),
               icon: Icon(appState.hasVault ? Icons.lock_open : Icons.add),
               label: Text(
-                appState.hasVault ? 'Open my saved wallet' : 'Create a wallet',
+                appState.hasVault ? 'Open saved wallet' : 'Create a wallet',
               ),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -679,11 +690,11 @@ class _HomePageState extends State<HomePage>
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2563EB), Color(0xFF1E3A8A)],
+          colors: [Color(0xFF1E1B12), Color(0xFF0A0A0A)],
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1D4ED8).withValues(alpha: 0.22),
+            color: const Color(0xFFF0B90B).withValues(alpha: 0.18),
             blurRadius: 28,
             offset: const Offset(0, 12),
           ),
@@ -795,7 +806,7 @@ class _HomePageState extends State<HomePage>
                   label: const Text('Send'),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF1D4ED8),
+                    foregroundColor: const Color(0xFF5A4300),
                   ),
                 ),
               ),

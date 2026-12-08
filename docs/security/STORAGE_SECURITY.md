@@ -259,3 +259,13 @@ Old blocks, snapshots, backups and legacy directory copies may retain plaintext.
 ---
 
 *This document describes the implemented storage architecture. All cryptographic claims are qualified in SECURITY_CLAIMS.md.*
+
+## 2.0.1 development build — directory permissions
+
+A desktop session commonly starts apps with umask 022. The application now
+repairs its own support directory to mode 0700 before opening a vault, and the
+packaged Linux launcher sets `umask 077`. This removes the previous failure
+where a clean install created a 0755 directory and then refused to proceed.
+The repair is best-effort (`chmod`), and the existing fail-closed mode check
+still runs immediately afterwards.
+

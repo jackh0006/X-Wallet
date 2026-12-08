@@ -252,6 +252,8 @@ class _WalletPageState extends State<WalletPage>
   Timer? _historyDebounce;
   Map<String, BigInt>? _balances;
   List<LocalReceipt>? _receipts;
+  String? _dataKey;
+  String? _uiKey;
 
   @override
   bool get wantKeepAlive => true;
@@ -260,6 +262,8 @@ class _WalletPageState extends State<WalletPage>
   void initState() {
     super.initState();
     appState.addListener(_onStateChanged);
+    _dataKey = _currentDataKey();
+    _uiKey = _currentUiKey();
     _loadHistory();
     _loadBalancesSummary();
     _loadReceipts();
@@ -272,12 +276,27 @@ class _WalletPageState extends State<WalletPage>
     super.dispose();
   }
 
+  String _currentDataKey() =>
+      '${appState.unlocked}|${appState.address}|${appState.rpc.network}|'
+      '${appState.rpc.configuredRpc}|${appState.explorerKey}|'
+      '${appState.dataRevision}';
+
+  String _currentUiKey() =>
+      '${_currentDataKey()}|${appState.showUsd}|'
+      '${appState.themeModeIndex}|${appState.pendingTxs.length}';
+
   void _onStateChanged() {
     if (!mounted) return;
+    final uiKey = _currentUiKey();
+    if (uiKey != _uiKey) {
+      _uiKey = uiKey;
+      setState(() {});
+    }
+    final key = _currentDataKey();
+    if (key == _dataKey) return;
+    _dataKey = key;
     // Many notifies can arrive in one burst (connection story lines, RPC
-    // transitions). Coalesce them: wait 400 ms of quiet before fetching
-    // history again, so the change-notify storm cannot start a fetch per
-    // line on weak machines.
+    // transitions). Coalesce them and only reload when wallet data changed.
     _historyDebounce?.cancel();
     _historyDebounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) {
@@ -800,11 +819,11 @@ class _WalletPageState extends State<WalletPage>
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF2563EB), Color(0xFF1E3A8A)],
+              colors: [Color(0xFF1E1B12), Color(0xFF0A0A0A)],
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF1D4ED8).withValues(alpha: 0.22),
+                color: const Color(0xFFF0B90B).withValues(alpha: 0.18),
                 blurRadius: 28,
                 offset: const Offset(0, 12),
               ),
@@ -1305,9 +1324,17 @@ class _WalletPageState extends State<WalletPage>
   }
 
   Future<void> _unlockVaultForManagement() async {
+    if (await appState.tryUnlockVaultWithSessionPassword()) {
+      if (mounted) setState(() {});
+      return;
+    }
+    if (!mounted) return;
     final password = await showVaultPasswordDialog(
       context,
       title: 'Unlock encrypted vault',
+      description:
+          'Enter the vault password. If it matches the password you use for '
+          'local settings, this list stays open for the rest of the session.',
       label: 'Vault password',
       confirmLabel: 'Unlock',
     );
@@ -2970,19 +2997,30 @@ Future<void> showUnlockVaultDialog(
     );
     return;
   }
-  final password = await showVaultPasswordDialog(
-    context,
-    title: 'Unlock encrypted vault',
-    label: 'Vault password',
-    confirmLabel: 'Unlock',
-  );
-  if (password == null || !context.mounted) return;
-  List<VaultAccount> accounts;
-  try {
-    accounts = await appState.unlockVaultAccounts(password);
-  } catch (error) {
-    if (context.mounted) showError(context, _vaultOpenError(error));
-    return;
+  final cached = await appState.tryUnlockVaultWithSessionPassword()
+      ? appState.vaultAccountsCache
+      : null;
+  final List<VaultAccount> accounts;
+  if (cached != null) {
+    accounts = cached;
+  } else {
+    if (!context.mounted) return;
+    final password = await showVaultPasswordDialog(
+      context,
+      title: 'Unlock encrypted vault',
+      description:
+          'Enter the vault password. If it matches the password you use for '
+          'local settings, this list stays open for the rest of the session.',
+      label: 'Vault password',
+      confirmLabel: 'Unlock',
+    );
+    if (password == null || !context.mounted) return;
+    try {
+      accounts = await appState.unlockVaultAccounts(password);
+    } catch (error) {
+      if (context.mounted) showError(context, _vaultOpenError(error));
+      return;
+    }
   }
   if (accounts.isEmpty) {
     if (context.mounted) {

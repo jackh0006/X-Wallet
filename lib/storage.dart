@@ -1095,7 +1095,6 @@ class AppStorage {
       } catch (_) {
         _proxyPasswordCache = null;
         _torUpstreamPasswordCache = null;
-        _torUpstreamPasswordCache = null;
       }
     }
     // Register the legacy single vault as "Main" without moving it. The
@@ -1261,6 +1260,14 @@ class AppStorage {
 
   static bool get metadataLocked => _metadataRequired && _metadata == null;
   static bool get metadataUnlocked => _metadata != null;
+
+  /// Session-only metadata password. Never persisted. Null when the
+  /// metadata vault is locked.
+  static String? get metadataSessionPassword {
+    final metadata = _metadata;
+    return metadata is MetadataPreferences ? metadata.sessionPassword : null;
+  }
+
   static Future<File> metadataFile() async =>
       File('${(await getDataDirectory()).path}/x-wallet-metadata.bin');
 
@@ -1283,6 +1290,42 @@ class AppStorage {
       create: create,
     );
     _metadata = MetadataPreferences(vault, password, device, values);
+  }
+
+  /// Deletes the encrypted metadata vault and its atomic temp files while
+  /// keeping wallet vaults, receipts, logs and the device key. This is the
+  /// last-resort recovery path for a forgotten settings password. The user
+  /// still needs each wallet vault password, so funds are never bypassed.
+  static Future<bool> resetMetadataForRecovery() async {
+    try {
+      final file = await metadataFile();
+      var ok = true;
+      if (!await _shredAndUnlink(file.path)) ok = false;
+      try {
+        await for (final entity in file.parent.list(followLinks: false)) {
+          if (entity is! File) continue;
+          final name = _basenameOf(entity.path);
+          if (!name.startsWith('.x-wallet-metadata.bin-')) continue;
+          if (!await _shredAndUnlink(entity.path)) ok = false;
+        }
+      } catch (_) {
+        ok = false;
+      }
+      // Remove any legacy plaintext settings that a partial migration left
+      // behind. Do not touch secure storage or vault files.
+      try {
+        final legacy = _prefs ?? await SharedPreferences.getInstance();
+        await legacy.clear();
+        _prefs = legacy;
+      } catch (_) {
+        ok = false;
+      }
+      _metadata = null;
+      _metadataRequired = true;
+      return ok && !await file.exists();
+    } catch (_) {
+      return false;
+    }
   }
 
   // During device-key bootstrap the legacy registry locates existing vaults.
@@ -1317,6 +1360,7 @@ class AppStorage {
     }
     return ChainPolicy.sanitizeNetwork(saved);
   }
+
   static Future<void> setNetwork(String value) =>
       prefs.setString('network', ChainPolicy.sanitizeNetwork(value));
 
@@ -1675,17 +1719,49 @@ class AppStorage {
 
   /// Registers the pre-multi-vault single file as "Main" on first run.
   /// No file is moved, so a downgrade still opens the same vault.
+  ///
+  /// If the encrypted metadata (and therefore the vault registry) was lost or
+  /// deliberately reset, recover vault files from the current `vaults/`
+  /// directory instead of pretending there is no wallet. This never imports a
+  /// key: the file is still opened with its own password.
   static Future<void> ensureVaultRegistry() async {
     if (getVaultEntries().isNotEmpty) return;
     final file = await _legacyVaultFile();
-    if (!await file.exists()) return;
-    final entry = VaultEntry(
-      id: 'legacy',
-      label: 'Main',
-      file: file.path,
-      createdAt: DateTime.now().toUtc().toIso8601String(),
-    );
-    await saveVaultEntries([entry], activeId: entry.id);
+    if (await file.exists()) {
+      final entry = VaultEntry(
+        id: 'legacy',
+        label: 'Main',
+        file: file.path,
+        createdAt: DateTime.now().toUtc().toIso8601String(),
+      );
+      await saveVaultEntries([entry], activeId: entry.id);
+      return;
+    }
+    try {
+      final dir = await vaultsDirectory();
+      final files = <File>[];
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is File && entity.path.endsWith('.bnb')) {
+          files.add(entity);
+        }
+      }
+      if (files.isEmpty) return;
+      files.sort((a, b) => a.path.compareTo(b.path));
+      final now = DateTime.now().toUtc().toIso8601String();
+      final entries = [
+        for (var i = 0; i < files.length; i++)
+          VaultEntry(
+            id: 'recovered-${i + 1}',
+            label: files.length == 1 ? 'Main' : 'Wallet ${i + 1}',
+            file: files[i].path,
+            createdAt: now,
+          ),
+      ];
+      await saveVaultEntries(entries, activeId: entries.first.id);
+    } catch (_) {
+      // Recovery is best-effort. A real read failure is reported when the
+      // user opens the vault, never by silently overwriting a file.
+    }
   }
 
   static Future<Directory> vaultsDirectory() async {
@@ -1693,11 +1769,11 @@ class AppStorage {
     final dir = Directory('${base.path}/vaults');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
-      if (Platform.isLinux || Platform.isMacOS) {
-        try {
-          await Process.run('/bin/chmod', ['700', dir.path]);
-        } catch (_) {}
-      }
+    }
+    if (Platform.isLinux || Platform.isMacOS) {
+      try {
+        await Process.run('/bin/chmod', ['700', dir.path]);
+      } catch (_) {}
     }
     return dir;
   }
@@ -1774,6 +1850,13 @@ class AppStorage {
       }
     }
     if (Platform.isLinux || Platform.isMacOS) {
+      // Restrict after the symlink check so chmod cannot follow a planted
+      // link. A desktop umask of 022 must not produce a 0755 wallet folder.
+      try {
+        await Process.run('/bin/chmod', ['700', dir.path]);
+      } catch (_) {
+        // The mode check below still fails closed if this did not work.
+      }
       final mode = await dir.stat();
       if (mode.type == FileSystemEntityType.directory) {
         final perms = mode.mode & _kPermMask;
@@ -1814,6 +1897,14 @@ class AppStorage {
       await parent.create(recursive: true);
     }
     if (Platform.isLinux || Platform.isMacOS) {
+      // The process umask on a desktop session is commonly 022. Creating the
+      // directory with the platform default would leave it world-readable and
+      // then fail the fail-closed check below. Restrict it before checking.
+      try {
+        await Process.run('/bin/chmod', ['700', parent.path]);
+      } catch (_) {
+        // The check below still fails closed if the mode stayed open.
+      }
       final mode = await parent.stat();
       if (mode.type == FileSystemEntityType.directory) {
         final perms = mode.mode & _kPermMask;
@@ -1855,6 +1946,15 @@ class AppStorage {
           );
         }
       }
+      // A desktop umask of 022 would create a world-readable directory. The
+      // app must work on a clean install without asking the user to change
+      // the session umask, so restrict the directory before the check. This
+      // runs after the symlink check so chmod never follows a planted link.
+      try {
+        Process.runSync('/bin/chmod', ['700', dir.path]);
+      } catch (_) {
+        // The mode check below still fails closed.
+      }
     }
     if (Platform.isLinux) {
       final mode = dir.statSync();
@@ -1872,6 +1972,9 @@ class AppStorage {
       await dir.create(recursive: true);
     }
     if (Platform.isMacOS) {
+      try {
+        await Process.run('/bin/chmod', ['700', dir.path]);
+      } catch (_) {}
       final mode = await dir.stat();
       if (mode.type == FileSystemEntityType.directory) {
         final perms = mode.mode & _kPermMask;
@@ -2586,7 +2689,7 @@ class AppStorage {
 
   // ---- auto-lock + privacy preferences ----
 
-  static int get autoLockSeconds => prefs.getInt('auto_lock_seconds') ?? 60;
+  static int get autoLockSeconds => prefs.getInt('auto_lock_seconds') ?? 300;
   static Future<void> setAutoLockSeconds(int seconds) =>
       prefs.setInt('auto_lock_seconds', seconds);
 

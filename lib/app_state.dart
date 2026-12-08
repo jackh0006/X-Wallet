@@ -466,15 +466,21 @@ class AppState extends ChangeNotifier {
     }
     _initialised = true;
     notifyListeners();
-    // The cold signer never opens a socket. Other modes connect in the
-    // background so the UI can show status without blocking startup.
-    if (_walletModeIndex != 1) {
-      rpc.connect().catchError((_) => null);
-    }
+    // Do not open a socket merely because the app started. The first visible
+    // page connects when it needs a balance; hidden tabs and the lock screen
+    // remain offline.
   }
+
+  /// Increments when wallet-visible data changes (pending transactions,
+  /// receipts, address, network). Pages use it to avoid refetching on every
+  /// connection-story notification.
+  int _dataRevision = 0;
+  int get dataRevision => _dataRevision;
+  void _bumpDataRevision() => _dataRevision++;
 
   Future<void> unlock(EthPrivateKey key, {String? mnemonic}) async {
     _signingSessionGeneration++;
+    _bumpDataRevision();
     _key = key;
     _mnemonic = mnemonic;
     _watchAddress = null;
@@ -512,6 +518,7 @@ class AppState extends ChangeNotifier {
     }
     final normalized = WalletCore.checksumAddress(address.trim());
     _signingSessionGeneration++;
+    _bumpDataRevision();
     _key = null;
     _mnemonic = null;
     _watchAddress = normalized;
@@ -538,6 +545,7 @@ class AppState extends ChangeNotifier {
 
   void lock() {
     _signingSessionGeneration++;
+    _bumpDataRevision();
     if (_key != null) {
       // The append captures the key synchronously before the first await, so
       // this line is readable even though the key is dropped right after.
@@ -596,6 +604,7 @@ class AppState extends ChangeNotifier {
     // Refused before any state changes when the build does not allow the
     // chain. rpc.setNetwork runs the same check as a second guard.
     ChainPolicy.requireNetwork(network, action: 'switching networks');
+    _bumpDataRevision();
     rpc.setNetwork(network); // notifies right away: UI flips immediately
     // Restore this chain's own saved node. A BNB node must never become the
     // Ethereum node merely because it was the last one used.
@@ -611,6 +620,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setRpc(String url) async {
+    _bumpDataRevision();
     rpc.setConfiguredRpc(url);
     await AppStorage.setRpc(url, rpc.network);
     notifyListeners();
@@ -644,10 +654,10 @@ class AppState extends ChangeNotifier {
     await AppStorage.setStrictNode(value);
     rpc.note(
       value
-          ? 'Strict node mode is ON: I will ask ONLY the node you picked — no '
-                'other door, ever. If it is down, nothing is sent.'
-          : 'Strict node mode is off: I may double-check fees and receipts '
-                'with other public doors again.',
+          ? 'Strict node mode enabled. Only the selected node will be '
+                'contacted. If it is unavailable, nothing is sent.'
+          : 'Strict node mode disabled. Other public nodes may be asked to '
+                'check fees and receipts.',
       kind: RpcStoryKind.info,
     );
     notifyListeners();
@@ -680,14 +690,16 @@ class AppState extends ChangeNotifier {
         enabled: enabled,
       );
     rpc.note(
-      'Door "${node.label}" is now ${enabled ? 'usable' : 'switched OFF — I will not ask it anything'}.',
+      enabled
+          ? 'Node "${node.label}" enabled.'
+          : 'Node "${node.label}" disabled. It will not be contacted.',
     );
     await AppStorage.setNodes(_nodes);
     _syncNodePool();
     if (!enabled && node.url.toLowerCase() == rpc.configuredRpc.toLowerCase()) {
       await setRpc(BnbNetworks.defaultRpcs[rpc.network]!);
       rpc.note(
-        'It was the door I was talking to, so I went back to the official one.',
+        'The active node was disabled; switched back to the default node.',
         kind: RpcStoryKind.info,
       );
     }
@@ -969,9 +981,7 @@ class AppState extends ChangeNotifier {
     _nodes = [..._nodes, node];
     await AppStorage.setNodes(_nodes);
     _syncNodePool();
-    rpc.note(
-      'Node "${node.label}" saved to my little phone book (${node.network}).',
-    );
+    rpc.note('Node "${node.label}" saved (${node.network}).');
     notifyListeners();
   }
 
@@ -1010,7 +1020,7 @@ class AppState extends ChangeNotifier {
       );
     }
     rpc.note(
-      'Everyone I will talk to is now "${node.label}" (${node.network}).',
+      'Active node set to "${node.label}" (${node.network}).',
       kind: RpcStoryKind.wait,
     );
     await setRpc(node.url);
@@ -1022,12 +1032,12 @@ class AppState extends ChangeNotifier {
     _nodes = [..._nodes]..removeAt(index);
     await AppStorage.setNodes(_nodes);
     _syncNodePool();
-    rpc.note('Node "${gone.label}" was removed from the phone book.');
+    rpc.note('Node "${gone.label}" removed.');
     final wasActive = gone.url == rpc.configuredRpc;
     if (wasActive) {
       await setRpc(BnbNetworks.defaultRpcs[rpc.network]!);
       rpc.note(
-        'It was the node I was talking to, so I went back to the official one.',
+        'The active node was removed; switched back to the default node.',
         kind: RpcStoryKind.info,
       );
     }
@@ -1212,6 +1222,20 @@ class AppState extends ChangeNotifier {
     };
     notifyListeners();
     return accounts;
+  }
+
+  /// Tries the session-only app password against the active vault. Returns
+  /// true when the vault opened, false when it has a different password or no
+  /// vault exists. Never displays a dialog and never logs the password.
+  Future<bool> tryUnlockVaultWithSessionPassword() async {
+    final password = AppStorage.metadataSessionPassword;
+    if (password == null || password.isEmpty) return false;
+    try {
+      await unlockVaultAccounts(password);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   List<VaultAccount> _accountsFromJson(List<Map<String, dynamic>>? list) {
@@ -1477,11 +1501,10 @@ class AppState extends ChangeNotifier {
     if (_drawerNoteShown) return;
     _drawerNoteShown = true;
     rpc.note(
-      'On this computer I keep the second key of your vault in my own '
-      'locked drawer (owner-only file, bound to this machine). The desktop '
-      'keyring is deliberately off the hot path — its calls froze weak '
-      'machines. Your vault stays inert on any other computer without '
-      'this device.',
+      'The second vault key is stored in an owner-only file on this computer. '
+      'The desktop keyring is intentionally not used because it froze '
+      'low-memory systems. The vault cannot be opened on another computer '
+      'without this device.',
       kind: RpcStoryKind.info,
     );
   }
@@ -1502,7 +1525,7 @@ class AppState extends ChangeNotifier {
     }
     _noteDeviceHome();
     rpc.note(
-      'I stretch 64 MB of memory into armor for your vault — one moment…',
+      'Encrypting the vault with Argon2id (64 MiB)…',
       kind: RpcStoryKind.wait,
     );
     final watch = Stopwatch()..start();
@@ -1513,8 +1536,8 @@ class AppState extends ChangeNotifier {
     ]);
     watch.stop();
     rpc.note(
-      'Vault locked in ${watch.elapsedMilliseconds} ms — the same armor as before, '
-      'stretched on a helper worker so this window never freezes.',
+      'Vault encrypted in ${watch.elapsedMilliseconds} ms on a helper worker; '
+      'the window stayed responsive.',
       kind: RpcStoryKind.ok,
     );
     return blob;
@@ -1530,7 +1553,7 @@ class AppState extends ChangeNotifier {
     }
     _noteDeviceHome();
     rpc.note(
-      'Opening the armor: stretching 64 MB of memory — one moment…',
+      'Decrypting the vault (Argon2id, 64 MiB)…',
       kind: RpcStoryKind.wait,
     );
     final watch = Stopwatch()..start();
@@ -1802,6 +1825,7 @@ class AppState extends ChangeNotifier {
         jsonEncode([for (final t in snapshot) t.toJson()]),
       );
     }
+    _bumpDataRevision();
     notifyListeners();
   }
 
@@ -1877,7 +1901,10 @@ class AppState extends ChangeNotifier {
           return true;
         }),
       );
-      if (saved) notifyListeners();
+      if (saved) {
+        _bumpDataRevision();
+        notifyListeners();
+      }
       return saved;
     } catch (_) {
       return false;

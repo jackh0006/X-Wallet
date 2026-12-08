@@ -785,9 +785,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _autoLockSection() {
     const choices = <int, String>{
-      0: 'Background only',
-      60: '60 seconds',
+      0: 'When app leaves foreground',
+      60: '1 minute',
       300: '5 minutes',
+      900: '15 minutes',
+      1800: '30 minutes',
     };
     return InfoCard(
       child: Column(
@@ -795,15 +797,21 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           SectionTitle('Auto-lock'),
           const SizedBox(height: 8),
-          const Text(
-            'Locks the wallet when it has been idle. The lock also happens immediately '
-            'whenever the app goes to the background. Times are measured with a '
-            'monotonic timer, not the wall clock.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+          Text(
+            'Locks the wallet after this much keyboard or pointer inactivity. '
+            'A fresh unlock always gets a short grace period, so the wallet '
+            'cannot lock in the same moment you open it. Going to the '
+            'background still clears signing keys immediately.',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 13,
+              height: 1.35,
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 10,
+            runSpacing: 8,
             children: [
               for (final entry in choices.entries)
                 ChoiceChip(
@@ -1006,28 +1014,27 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionTitle('RPC nodes — the little phone book of doors'),
+          SectionTitle('RPC nodes'),
           const SizedBox(height: 8),
           const Text(
-            'These are the only computers I may ask about balances and blocks. '
-            'Each one is pinned to one chain: BNB mainnet/testnet or Ethereum '
+            'These nodes answer balance, block and history requests. Each one '
+            'is pinned to one chain: BNB mainnet/testnet or Ethereum '
             'mainnet/Sepolia. A BNB node is never used as an Ethereum node. '
-            'The switch on every row turns a door off — a '
-            'switched-off door is never asked anything. Book order is '
-            'priority order: move doors with the ▲▼ actions.',
+            'Toggle a node off to stop using it. List order is priority order; '
+            'use the arrow actions to move a node.',
             style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
           ),
           const SizedBox(height: 6),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Use ONLY my node (strict)'),
+            title: const Text('Use only this node (strict)'),
             subtitle: Text(
               appState.strictNodeMode
-                  ? 'Every network question goes to the chosen door ONLY — '
-                        'no built-in door, no fallback, nothing else. If it is '
-                        'down, nothing is sent.'
-                  : 'The chosen door is preferred, but built-in public doors '
-                        'may double-check fees and receipts.',
+                  ? 'Every network request goes to the selected node only. '
+                        'There is no fallback. If it is unavailable, nothing '
+                        'is sent.'
+                  : 'The selected node is preferred, but built-in public nodes '
+                        'may be used to check fees and receipts.',
               style: const TextStyle(fontSize: 12),
             ),
             value: appState.strictNodeMode,
@@ -1042,8 +1049,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 6),
           if (appState.currentNetworkNodes.isEmpty)
             const Text(
-              'No phone book entries for this side yet — I will use the '
-              'official door until you add one.',
+              'No saved nodes for this network. The default public node is '
+              'used until you add one.',
               style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
             )
           else
@@ -1063,12 +1070,12 @@ class _SettingsPageState extends State<SettingsPage> {
               OutlinedButton.icon(
                 onPressed: _importNodesFlow,
                 icon: const Icon(Icons.move_to_inbox_outlined),
-                label: const Text('Import doors…'),
+                label: const Text('Import nodes…'),
               ),
               OutlinedButton.icon(
                 onPressed: _exportNodesFlow,
                 icon: const Icon(Icons.drive_file_move_outlined),
-                label: const Text('Export doors'),
+                label: const Text('Export nodes'),
               ),
               OutlinedButton.icon(
                 onPressed: _confirmResetNodes,
@@ -1082,8 +1089,8 @@ class _SettingsPageState extends State<SettingsPage> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 '${appState.nodes.length - appState.currentNetworkNodes.length} '
-                'more door(s) live on the other side — switch the network there '
-                'to see them.',
+                'more node(s) belong to the other network. Switch networks to '
+                'see them.',
                 style: const TextStyle(color: Color(0xFF808080), fontSize: 12),
               ),
             ),
@@ -1105,21 +1112,21 @@ class _SettingsPageState extends State<SettingsPage> {
       label: 'Address — https:// (or http:// for localhost/LAN/.onion)',
       validator: (v) => nodeUrlAllowed(v.trim())
           ? null
-          : 'HTTPS everywhere. HTTP is only ever allowed for a localhost/LAN '
-                'door or a .onion address reached over Tor.',
+          : 'HTTPS is required. HTTP is allowed only for localhost, LAN, or a '
+                '.onion address reached over Tor.',
     );
     if (url == null || !mounted) return;
     if (!appState.isNodeWarned(url.trim())) {
       final understood = await confirmDialog(
         context,
-        title: 'What this door will see',
+        title: 'What this node can see',
         message:
             'A node you add can see your IP address (unless you route through '
-            'Tor) and every question you ask it — balances, prices, blocks — '
-            'and can associate those questions with one another.\n'
-            'It can NOT see your keys or seed words, and it never learns '
-            'transaction contents.\n'
-            'I will not show this notice again for this address.',
+            'Tor) and every request you send it, including balances, fees and '
+            'blocks. It can associate those requests with one another.\n'
+            'It cannot see your keys, recovery phrase, password or signed '
+            'transaction until you broadcast one.\n'
+            'This notice will not be shown again for this address.',
         confirmLabel: 'I understand',
       );
       if (!understood) return;
@@ -1339,8 +1346,8 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       subtitle: Text(
         '${Uri.tryParse(node.url)?.host ?? node.url}'
-        '${active ? ' — I talk to THIS one now' : ''}'
-        '${node.enabled ? '' : ' — switched OFF, never asked'}'
+        '${active ? ' — active' : ''}'
+        '${node.enabled ? '' : ' — disabled'}'
         '\nTransport: $transportLabel',
         style: TextStyle(
           color: active && node.enabled
@@ -1837,7 +1844,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle('Where can I find contract addresses?'),
+        const SectionTitle('Where to find contract addresses'),
         const SizedBox(height: 8),
         if (!AppStorage.tokenSourcesNoticeSeen) ...[
           Container(
@@ -1935,8 +1942,8 @@ class _SettingsPageState extends State<SettingsPage> {
         const SizedBox(height: 10),
         Text(
           userLinks.isEmpty
-              ? 'Your own trusted links: none yet — you can add ones you verified yourself.'
-              : 'Your own trusted links (add / reorder / remove):',
+              ? 'Your trusted links: none yet. Add only links you have verified yourself.'
+              : 'Your trusted links (add, reorder or remove):',
           style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
         ),
         for (var i = 0; i < userLinks.length; i++)

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 import 'dart:ui' show AppExitResponse;
 
 import 'localized_text.dart';
@@ -11,10 +11,10 @@ import 'app_state.dart';
 import 'storage.dart';
 import 'screens/vault_password_dialog.dart';
 import 'net/network_gate.dart';
-import 'price_service.dart';
 import 'screens/screens.dart';
 import 'security.dart';
 import 'memory_protection.dart';
+import 'session_lock.dart';
 import 'tor_manager.dart';
 import 'l10n/app_localizations.dart';
 
@@ -40,7 +40,68 @@ class _MetadataUnlock extends StatefulWidget {
 
 class _MetadataUnlockState extends State<_MetadataUnlock> {
   bool busy = false;
+  bool _hasMetadata = false;
   String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshMetadataState();
+  }
+
+  Future<void> _refreshMetadataState() async {
+    try {
+      final exists = await (await AppStorage.metadataFile()).exists();
+      if (mounted && exists != _hasMetadata) {
+        setState(() => _hasMetadata = exists);
+      }
+    } catch (_) {
+      // The Open action reports storage failures with more context.
+    }
+  }
+
+  Future<void> _resetLocalSettings() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset local settings?'),
+        content: const Text(
+          'This deletes local settings, activity and saved-wallet shortcuts. '
+          'Wallet vault files and the device key are kept. You will still '
+          'need each wallet vault password to reopen a wallet. This cannot '
+          'be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Reset settings'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final ok = await AppStorage.resetMetadataForRecovery();
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      _hasMetadata = !ok;
+      if (!ok) {
+        error =
+            'Could not fully remove local settings. Close the app and try '
+            'again, or keep the current password.';
+      }
+    });
+    if (ok && mounted) await open();
+  }
+
   Future<void> open() async {
     if (busy) return;
     setState(() {
@@ -50,25 +111,53 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
     try {
       final create = !await (await AppStorage.metadataFile()).exists();
       if (!mounted) return;
+      final dataDir = await AppStorage.getDataDirectory();
+      final hasLegacyVault = await File('${dataDir.path}/bnb-wallet-vault.bnb')
+          .exists();
+      if (!mounted) return;
       final password = await showVaultPasswordDialog(
         context,
-        title: create
-            ? 'Create device metadata vault'
-            : 'Unlock device metadata vault',
+        title: create ? 'Protect local settings' : 'Unlock X Wallet',
+        description: create
+            ? (hasLegacyVault
+                  ? 'Enter your existing wallet password. It will protect local '
+                        'settings too, so you only need one password. If it is '
+                        'different, the wallet asks for the vault password when '
+                        'you open a saved wallet.'
+                  : 'Choose a password for local settings. Use the same password '
+                        'you will use for your wallet vault so you only need one.')
+            : 'Enter the password for local settings. If it matches your wallet '
+                  'vault password, the saved-wallet list opens automatically.',
+        label: create && !hasLegacyVault ? 'App password' : 'Wallet password',
         requireConfirm: create,
         showStrength: create,
+        confirmLabel: create ? 'Create password' : 'Unlock',
       );
       if (password == null) return;
       await AppStorage.unlockMetadata(password, create: create);
       await appState.init();
+      // The device settings and the wallet vault can share one password. If
+      // they do, open the saved-wallet list now so the user is not asked for
+      // the same secret twice. A different vault password is requested later,
+      // only when the user actually opens that vault. When the optional app
+      // PIN is enabled, wait for that gate before caching vault secrets.
+      if (!appState.usePin) {
+        try {
+          await appState.unlockVaultAccounts(password);
+        } catch (_) {
+          // Different password, no vault yet, or a device-key mismatch. The
+          // normal vault unlock path remains available and reports the reason.
+        }
+      }
       appState.tab = Platform.isAndroid ? 1 : 0;
-      unawaited(PriceService.instance.refresh());
       runApp(const XWalletApp());
     } catch (_) {
       NetworkGate.enterCold();
       if (mounted) {
         setState(
-          () => error = 'Could not open device metadata. Check the password and device storage.',
+          () => error =
+              'Could not open local settings. Check the password, the device '
+              'key and the storage permissions, then try again.',
         );
       }
     } finally {
@@ -77,26 +166,97 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Device metadata vault'),
-            const Text(
-              'Unlock local settings and activity to start the wallet.',
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Image.asset(
+                      'assets/icon/x-wallet-1024.png',
+                      width: 88,
+                      height: 88,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'X Wallet',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Unlock local settings and activity to start.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 14,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  if (error != null) ...[
+                    Text(
+                      error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: scheme.error,
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  FilledButton.icon(
+                    onPressed: busy ? null : open,
+                    icon: busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.lock_open),
+                    label: Text(busy ? 'Opening…' : 'Open X Wallet'),
+                  ),
+                  if (_hasMetadata) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: busy ? null : _resetLocalSettings,
+                      child: const Text(
+                        'Forgot password? Reset local settings',
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'One password can protect both local settings and your '
+                    'wallet vault. Nothing leaves this device.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            if (error != null) Text(error!),
-            FilledButton(
-              onPressed: busy ? null : open,
-              child: const Text('Open vault'),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class XWalletApp extends StatefulWidget {
@@ -107,14 +267,23 @@ class XWalletApp extends StatefulWidget {
 }
 
 class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
-  DateTime _lastActivity = DateTime.now();
+  /// Monotonic idle-lock policy shared with unit tests.
+  final SessionLockPolicy _sessionLock = SessionLockPolicy();
+
   Timer? _idleTimer;
   AppLifecycleListener? _lifecycle;
+  AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
+  bool _wasUnlocked = false;
+  bool _wasVaultUnlocked = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _wasUnlocked = appState.unlocked;
+    _wasVaultUnlocked = appState.vaultUnlocked;
+    appState.addListener(_onAppStateChanged);
+    HardwareKeyboard.instance.addHandler(_onKeyEvent);
     _lifecycle = AppLifecycleListener(
       onExitRequested: () async {
         await TorManager.instance.stop();
@@ -129,48 +298,80 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    appState.removeListener(_onAppStateChanged);
+    HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     _lifecycle?.dispose();
     _idleTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  void _activity() => _lastActivity = DateTime.now();
+  void _activity() {
+    _sessionLock.noteActivity();
+  }
+
+  /// Keyboard and pointer input both count as activity. Typing a long vault
+  /// password used to leave the old pointer timestamp in place, which made a
+  /// freshly unlocked wallet lock on the next one-second tick.
+  bool _onKeyEvent(KeyEvent event) {
+    if (event is KeyDownEvent || event is KeyRepeatEvent) _activity();
+    return false;
+  }
+
+  void _onAppStateChanged() {
+    final unlocked = appState.unlocked;
+    final vaultUnlocked = appState.vaultUnlocked;
+    if ((unlocked && !_wasUnlocked) || (vaultUnlocked && !_wasVaultUnlocked)) {
+      _sessionLock.noteUnlock();
+    }
+    _wasUnlocked = unlocked;
+    _wasVaultUnlocked = vaultUnlocked;
+  }
 
   /// Idle auto-lock: budget comes from settings (0 = background-only lock).
   void _checkIdle() {
-    final budget = appState.autoLockSeconds;
-    if (budget <= 0) return;
-    if (appState.appLocked) return;
-    if (DateTime.now().difference(_lastActivity).inSeconds >= budget) {
-      // The vault is locked even when no PIN is configured. The PIN only
-      // gates the unlock screen; it is not the lock itself.
-      if (appState.usePin) appState.lockApp();
-      if (appState.unlocked && !appState.watchOnly) appState.lock();
+    // Background transitions already lock explicitly. Do not run a second
+    // path over a paused/hidden app.
+    if (_lifecycleState != AppLifecycleState.resumed) return;
+    if (!_sessionLock.shouldLock(
+      budgetSeconds: appState.autoLockSeconds,
+      appLocked: appState.appLocked,
+    )) {
+      return;
     }
+    // The vault is locked even when no PIN is configured. The PIN only gates
+    // the unlock screen; it is not the lock itself.
+    if (appState.usePin) appState.lockApp();
+    if (appState.unlocked && !appState.watchOnly) appState.lock();
+    _sessionLock.stopGrace();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycleState = state;
     if (state == AppLifecycleState.resumed) {
-      // Prices are cached; refreshing on resume keeps USD values current.
-      unawaited(PriceService.instance.refresh());
+      // Returning to the foreground starts a fresh idle window. Prices are
+      // deliberately not fetched here: a wallet should not open a socket just
+      // because the window regained focus.
+      _activity();
+      return;
     }
     if (state == AppLifecycleState.detached) {
       // Best effort: the window is gone, so do not leave our private Tor
       // daemon running in the background. Only the captured child is killed.
       unawaited(TorManager.instance.stop());
     }
-    // Only a real background transition may lock the vault, and only when
-    // the optional app lock is enabled. `inactive` happens for dialogs,
-    // permission sheets, and the notification shade on Android; locking there
-    // interrupted transfers and made the vault feel as if it locked itself.
+    // Only a real background transition may lock the vault. `inactive`
+    // happens for dialogs, permission sheets and the notification shade on
+    // Android; locking there interrupted transfers and made the vault feel
+    // as if it locked itself.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       // Always clear signing keys when the app leaves the foreground. A
       // watch-only profile has no key to clear and stays readable.
       if (appState.usePin) appState.lockApp();
       if (appState.unlocked && !appState.watchOnly) appState.lock();
+      _sessionLock.stopGrace();
     }
   }
 
@@ -208,64 +409,64 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
   }
 
   ThemeData _lightTheme() {
-    const blue = Color(0xFF2563EB);
-    const bg = Color(0xFFF4F7FC);
-    const surface = Color(0xFFFFFFFF);
+    const gold = Color(0xFFB8860B);
+    const bg = Color(0xFFF8F5EC);
+    const surface = Color(0xFFFFFDF7);
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: blue,
+          seedColor: gold,
           brightness: Brightness.light,
         ).copyWith(
-          primary: const Color(0xFF1D4ED8),
+          primary: const Color(0xFF7A5A00),
           onPrimary: Colors.white,
-          secondary: const Color(0xFF0EA5E9),
+          secondary: const Color(0xFF9A6B00),
           surface: surface,
-          surfaceContainerHighest: const Color(0xFFF1F5F9),
-          onSurface: const Color(0xFF0F172A),
-          onSurfaceVariant: const Color(0xFF5B6472),
-          outlineVariant: const Color(0xFFE2E8F0),
+          surfaceContainerHighest: const Color(0xFFF2ECDD),
+          onSurface: const Color(0xFF17140C),
+          onSurfaceVariant: const Color(0xFF5E5749),
+          outlineVariant: const Color(0xFFE6DECB),
         );
     return _baseTheme(scheme, Brightness.light, bg, surface);
   }
 
   ThemeData _darkTheme() {
-    const blue = Color(0xFF7AA2FF);
-    const bg = Color(0xFF0B1120);
-    const surface = Color(0xFF111827);
+    const gold = Color(0xFFF0B90B);
+    const bg = Color(0xFF0B0B0D);
+    const surface = Color(0xFF141416);
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: blue,
+          seedColor: gold,
           brightness: Brightness.dark,
         ).copyWith(
-          primary: blue,
-          onPrimary: const Color(0xFF081226),
-          secondary: const Color(0xFF22D3EE),
+          primary: gold,
+          onPrimary: const Color(0xFF1A1500),
+          secondary: const Color(0xFFFFD666),
           surface: surface,
-          surfaceContainerHighest: const Color(0xFF1A2233),
-          onSurface: const Color(0xFFF8FAFC),
-          onSurfaceVariant: const Color(0xFFA7B0C0),
-          outlineVariant: const Color(0xFF263244),
+          surfaceContainerHighest: const Color(0xFF1F1F22),
+          onSurface: const Color(0xFFF8F4E8),
+          onSurfaceVariant: const Color(0xFFB9B2A2),
+          outlineVariant: const Color(0xFF2E2C27),
         );
     return _baseTheme(scheme, Brightness.dark, bg, surface);
   }
 
   ThemeData _amoledTheme() {
-    const blue = Color(0xFF8AB4FF);
+    const gold = Color(0xFFF5C842);
     const bg = Color(0xFF000000);
-    const surface = Color(0xFF0F1420);
+    const surface = Color(0xFF101012);
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: blue,
+          seedColor: gold,
           brightness: Brightness.dark,
         ).copyWith(
-          primary: blue,
-          onPrimary: const Color(0xFF081226),
-          secondary: const Color(0xFF22D3EE),
+          primary: gold,
+          onPrimary: const Color(0xFF171200),
+          secondary: const Color(0xFFFFD666),
           surface: surface,
-          surfaceContainerHighest: const Color(0xFF171E2C),
-          onSurface: const Color(0xFFF8FAFC),
-          onSurfaceVariant: const Color(0xFFA7B0C0),
-          outlineVariant: const Color(0xFF243044),
+          surfaceContainerHighest: const Color(0xFF18181B),
+          onSurface: const Color(0xFFF8F4E8),
+          onSurfaceVariant: const Color(0xFFB9B2A2),
+          outlineVariant: const Color(0xFF292927),
         );
     return _baseTheme(scheme, Brightness.dark, bg, surface);
   }
@@ -544,54 +745,106 @@ class _AppLockScreenState extends State<AppLockScreen> {
   @override
   Widget build(BuildContext context) {
     final lockedOut = _wait > Duration.zero;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  'assets/icon/x-wallet-1024.png',
-                  width: 84,
-                  height: 84,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [scheme.surface, scheme.primary.withValues(alpha: 0.10)],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.outlineVariant),
+                          boxShadow: [
+                            BoxShadow(
+                              color: scheme.primary.withValues(alpha: 0.16),
+                              blurRadius: 28,
+                              offset: const Offset(0, 12),
+                            ),
+                          ],
+                        ),
+                        child: Image.asset(
+                          'assets/icon/x-wallet-1024.png',
+                          width: 72,
+                          height: 72,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      'X Wallet',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                          ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      lockedOut
+                          ? 'Too many failed attempts. Try again in ${_wait.inSeconds} seconds.'
+                          : 'Enter your PIN to continue',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: lockedOut
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
+                        fontSize: 14,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: _pin,
+                      autofocus: true,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      enableIMEPersonalizedLearning: false,
+                      enabled: !lockedOut,
+                      decoration: InputDecoration(
+                        labelText: 'PIN',
+                        errorText: _error,
+                        prefixIcon: const Icon(Icons.lock_outline),
+                      ),
+                      onSubmitted: (_) => _unlock(),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      onPressed: lockedOut ? null : _unlock,
+                      icon: const Icon(Icons.lock_open),
+                      label: const Text('Unlock'),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Keys are cleared when the app leaves the foreground.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 18),
-                const Text(
-                  'X Wallet',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  lockedOut
-                      ? 'Too many failed attempts. Try again in ${_wait.inSeconds} s.'
-                      : 'Enter your PIN to continue',
-                  style: TextStyle(
-                    color: lockedOut ? Colors.orange : Colors.white70,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: _pin,
-                  obscureText: true,
-                  keyboardType: TextInputType.number,
-                  enableIMEPersonalizedLearning: false,
-                  enabled: !lockedOut,
-                  decoration: InputDecoration(
-                    labelText: 'PIN',
-                    errorText: _error,
-                    border: const OutlineInputBorder(),
-                  ),
-                  onSubmitted: (_) => _unlock(),
-                ),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: lockedOut ? null : _unlock,
-                  icon: const Icon(Icons.lock_open),
-                  label: const Text('Unlock'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -608,6 +861,12 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  /// Pages are created only when first visited. An IndexedStack used to build
+  /// Home, Wallet, Send, Activity and Settings at once, so every hidden page
+  /// fetched balances or history before the user asked for it. Keeping the
+  /// old states alive preserves scroll position and form input.
+  final List<Widget?> _pages = List<Widget?>.filled(5, null);
+
   @override
   void initState() {
     super.initState();
@@ -626,18 +885,34 @@ class _ShellState extends State<Shell> {
     if (mounted) setState(() {});
   }
 
+  Widget _pageAt(int index) {
+    final existing = _pages[index];
+    if (existing != null) return existing;
+    final page = switch (index) {
+      0 => const HomePage(),
+      1 => const WalletPage(),
+      2 => const SendPage(),
+      3 => const ActivityPage(),
+      _ => const SettingsPage(),
+    };
+    _pages[index] = page;
+    return page;
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
-    final pages = [
-      const HomePage(),
-      const WalletPage(),
-      const SendPage(),
-      const ActivityPage(),
-      const SettingsPage(),
-    ];
     return Scaffold(
-      body: IndexedStack(index: appState.tab, children: pages),
+      body: IndexedStack(
+        index: appState.tab,
+        children: [
+          for (var i = 0; i < 5; i++)
+            if (i == appState.tab)
+              _pageAt(i)
+            else
+              _pages[i] ?? const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: appState.tab,
         onDestinationSelected: (i) => appState.focusTab(i),

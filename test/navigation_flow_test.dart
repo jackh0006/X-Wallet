@@ -130,9 +130,9 @@ void main() {
       appState.tab = 2;
       await tester.pumpWidget(const MaterialApp(home: SendPage()));
       await tester.pumpAndSettle();
-      expect(find.text('Open my vault'), findsOneWidget);
+      expect(find.text('Open vault'), findsOneWidget);
 
-      await tester.tap(find.text('Open my vault'));
+      await tester.tap(find.text('Open vault'));
       await tester.pumpAndSettle();
       expect(find.text('Unlock encrypted vault'), findsOneWidget);
       final dialogField = find
@@ -220,7 +220,7 @@ void main() {
     );
     await tester.pumpWidget(const MaterialApp(home: HomePage()));
     await tester.pumpAndSettle();
-    final open = find.text('Open my saved wallet');
+    final open = find.text('Open saved wallet');
     expect(open, findsOneWidget);
     await tester.ensureVisible(open);
     await tester.tap(open);

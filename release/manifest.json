@@ -13,8 +13,8 @@
   "generatedFrom": "working-tree source facts; the exact commit is bound by release/evidence.json",
   "knownLimitations": "docs/KNOWN_LIMITATIONS.md",
   "lockfiles": {
-    "pubspec.lock": "bf585470ce1cdce5ddc37de5da6eefc2653c4ab85814c0f50cc014d1d47b0b0c",
-    "verification/package-lock.json": "ad659384d423e91d21aab1d3f7b32d73eb78f6019effa9f6c6b638031363e5e7"
+    "pubspec.lock": "2b638201f38224b9d03ddf7a07212d11395c3b9484f17dd8eecc06967e3faa40",
+    "verification/package-lock.json": "c2d5d0a0f38bf460dda3e285eef240bd65fd888e750bcc7adb3c41d85f1ee9c0"
   },
   "project": {
     "author": "Jack Hudson <jackh109867@gmail.com>",
@@ -22,18 +22,18 @@
     "name": "X Wallet",
     "repository": "https://github.com/jackh0006/X-Wallet"
   },
-  "releaseEvidence": "docs/releases/2.0.0-rc.1.md",
+  "releaseEvidence": "docs/releases/2.0.1.md",
   "sbom": {
     "path": "docs/SBOM.json",
-    "sha256": "2915e20e69b01177e270ac226c47858c106c2074810af0fcc2c6e1fbe39635d7"
+    "sha256": "399175823544bce8075c2f57d95426d9929f945d04b9e0711952bf3b580457a5"
   },
   "schemaVersion": 1,
   "tests": {
-    "files": 80,
+    "files": 88,
     "matches": true,
     "path": "docs/testing/test-inventory.json",
-    "recordedFiles": 80,
-    "sha256": "619033dbde470a95dd71542a3bdfafe5428838c30eb02036b005d2f673c0c426"
+    "recordedFiles": 88,
+    "sha256": "91b2d173eab518b69be3327c09954bfde4600bd5f7da5bd943eb038b11326a46"
   },
   "toolchain": {
     "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",

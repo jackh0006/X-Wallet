@@ -308,3 +308,34 @@ entries and mark superseded claims.
   candidate.
 - **Not implemented:** token-unit and cumulative spend limits, review
   invalidation on policy change, hardware wallets, Android signing.
+
+## 2026-12-08 — X Wallet 2.0.1+21 development build (owner taste build)
+
+- **Base:** `v2.0.0-rc.2` with the 1.6.1/1.6.2 security hardening merged in.
+  The merge resolves the 1.6.2 signing authority, encrypted metadata, SOCKS5
+  reply validation, cold-mode network gate, archive preservation and
+  replacement/cancellation broadcast work against the 2.0 multi-chain tree.
+- **Unlock/lock fix:** the idle policy is monotonic, keyboard input counts as
+  activity, a fresh unlock resets the clock and gets a five-second grace, and
+  the default auto-lock is five minutes. Locking on a real background
+  transition still clears signing keys.
+- **Fewer unsolicited requests:** startup no longer opens an RPC socket, hidden
+  tabs are not built, page refreshes are gated on wallet-data changes, and
+  price lookups are not sent on resume. `Show USD` remains opt-in.
+- **Same password, one prompt:** the app password and vault password can match.
+  A successful app unlock tries the active vault once; a different vault
+  password is requested only when the user opens that vault.
+- **Recovery:** a forgotten app password can reset local settings without
+  deleting wallet vault files, receipts, logs or the device key. The vault
+  registry recovers `.bnb` files from the `vaults/` directory.
+- **Storage permissions:** a 0755 application-data directory is repaired to
+  0700 before use, after the symlink check; the packaged launcher sets
+  `umask 077`.
+- **Verification (local, uncommitted artifact):** format 166 files/0 changed;
+  analyze no issues; fast suite PASS 87 files; `session_lock_test` 6/6;
+  `metadata_recovery_test` 2/2; `multi_vault_test` 8/8; ethers.js cold oracle
+  PASS with 8 substitutions rejected; npm audit 0 vulnerabilities; secret,
+  dependency and licence scripts PASS.
+- **Not done by owner instruction:** Android APKs, signatures/tags, evidence
+  bundle and release-gate status, upload/push. No independent audit or physical
+  device run was performed.

@@ -412,15 +412,14 @@ class _SendPageState extends State<SendPage>
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'I found your encrypted vault on this device',
+                  'Encrypted vault found',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Tell me your vault password and I will open it — then you '
-                  'can send right away. Nothing is copied anywhere; the key '
-                  'stays in this phone.',
+                  'Enter your vault password to open it and continue. Nothing '
+                  'is copied; keys stay on this device.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
                 ),
@@ -428,7 +427,7 @@ class _SendPageState extends State<SendPage>
                 FilledButton.icon(
                   onPressed: () => showUnlockVaultDialog(context),
                   icon: const Icon(Icons.lock_open),
-                  label: const Text('Open my vault'),
+                  label: const Text('Open vault'),
                 ),
               ],
             ),

@@ -61,6 +61,9 @@ cat > "$STAGE/usr/bin/x-wallet" <<'LAUNCHER'
 #!/bin/sh
 # X Wallet launcher for Linux.
 set -eu
+# Desktop sessions commonly use umask 022. Private wallet data must never be
+# created group- or world-readable.
+umask 077
 APP_DIR="/usr/lib/x-wallet"
 exec "$APP_DIR/bnb_wallet_gui" "$@"
 LAUNCHER
