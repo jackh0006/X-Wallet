@@ -413,3 +413,8 @@ entries and mark superseded claims.
 - **Verification:** fast suite PASS — 91 files; analyzer/format clean;
   branding, free-use, inventory, evidence, secret, dependency and licence
   gates PASS.
+- **Artifact:** signed `.deb` `36c93ee3…e881941e`; installed over 2.3.0 and
+  launched. The installed binary contains the global-workspace, native
+  private-key and network-picker strings.
+- **Still missing:** Solana, Tron and TON/Gram wallets; XRPL DEX; swaps for
+  UTXO chains; native token registries.
