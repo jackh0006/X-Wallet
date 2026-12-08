@@ -115,17 +115,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('BNB Smart Chain'), findsOneWidget);
-    expect(find.text('EVM · chain 56 · BNB'), findsOneWidget);
+    expect(find.text('EVM · chain 56 · BNB · MAINNET'), findsOneWidget);
 
     appState.rpc.setNetwork('testnet');
     await tester.pump();
     expect(find.text('BNB Smart Chain Testnet'), findsOneWidget);
-    expect(find.text('EVM · chain 97 · tBNB'), findsOneWidget);
+    expect(find.text('EVM · chain 97 · tBNB · TESTNET'), findsOneWidget);
 
     appState.rpc.setNetwork('ethereum');
     await tester.pump();
     expect(find.text('Ethereum'), findsOneWidget);
-    expect(find.text('EVM · chain 1 · ETH'), findsOneWidget);
+    expect(find.text('EVM · chain 1 · ETH · MAINNET'), findsOneWidget);
 
     expect(appState.liteMode, isFalse);
     await appState.setLiteMode(true);

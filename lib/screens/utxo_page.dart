@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,12 +13,24 @@ import '../utxo/utxo_wallet.dart';
 import '../wallet_core.dart';
 import 'common.dart';
 
-/// Bitcoin / Litecoin / Dogecoin screen. EVM chains stay on the existing
-/// Wallet/Send screens; this page never pretends the protocols are the same.
+/// Which part of a native UTXO wallet a tab should show. The standalone page
+/// shows all sections; the Shell embeds one section per tab so choosing a
+/// network never opens a separate screen.
+enum UtxoSection { all, overview, send, activity }
+
+/// Bitcoin / Litecoin / Dogecoin workspace. EVM chains stay on the existing
+/// Wallet/Send screens; this widget never pretends the protocols are the same.
 class UtxoPage extends StatefulWidget {
-  const UtxoPage({super.key, this.initialNetwork});
+  const UtxoPage({
+    super.key,
+    this.initialNetwork,
+    this.embedded = false,
+    this.section = UtxoSection.all,
+  });
 
   final UtxoNetworkSpec? initialNetwork;
+  final bool embedded;
+  final UtxoSection section;
 
   @override
   State<UtxoPage> createState() => _UtxoPageState();
@@ -32,11 +46,16 @@ class _UtxoPageState extends State<UtxoPage> {
   String? _error;
   String? _lastTxid;
   UtxoTransactionStatus? _lastStatus;
+  List<UtxoHistoryRow> _history = const [];
+  bool _historyLoading = false;
+  String? _historyError;
   final _to = TextEditingController();
   final _amount = TextEditingController();
   final _feeRate = TextEditingController(text: '2');
 
   final _sendKey = GlobalKey();
+  int _derivedSession = 0;
+  bool _importedKey = false;
 
   UtxoService get _service =>
       UtxoService(killSwitch: () => appState.networkKillSwitch);
@@ -44,15 +63,33 @@ class _UtxoPageState extends State<UtxoPage> {
   @override
   void initState() {
     super.initState();
-    _network = widget.initialNetwork ?? UtxoNetworks.btcMainnet;
+    _network = appState.effectiveUtxoNetwork(
+      widget.initialNetwork ?? UtxoNetworks.btcMainnet,
+    );
     _kind = _network.addressKinds.contains(UtxoAddressKind.p2wpkh)
         ? UtxoAddressKind.p2wpkh
         : _network.addressKinds.first;
+    appState.addListener(_onAppStateChanged);
     _derive();
+  }
+
+  void _onAppStateChanged() {
+    if (!mounted) return;
+    if (!appState.unlocked ||
+        appState.signingSessionGeneration != _derivedSession) {
+      setState(() {
+        _account = null;
+        _change = null;
+        _utxos = const [];
+        _history = const [];
+        _error = 'The wallet session changed. Re-derive this account.';
+      });
+    }
   }
 
   @override
   void dispose() {
+    appState.removeListener(_onAppStateChanged);
     _to.dispose();
     _amount.dispose();
     _feeRate.dispose();
@@ -64,6 +101,15 @@ class _UtxoPageState extends State<UtxoPage> {
     UtxoChain.litecoin => 'Ł',
     UtxoChain.dogecoin => 'Ð',
   };
+
+  bool get _showOverview =>
+      widget.section == UtxoSection.all ||
+      widget.section == UtxoSection.overview;
+  bool get _showSend =>
+      widget.section == UtxoSection.all || widget.section == UtxoSection.send;
+  bool get _showActivity =>
+      widget.section == UtxoSection.all ||
+      widget.section == UtxoSection.activity;
 
   Widget _heroCard(UtxoAccount? account) {
     final colors = switch (_network.chain) {
@@ -216,33 +262,150 @@ class _UtxoPageState extends State<UtxoPage> {
 
   void _derive() {
     final phrase = appState.mnemonic;
-    if (phrase == null || phrase.isEmpty) {
-      setState(() => _error = 'Unlock a wallet with a recovery phrase first.');
+    final imported = appState.privateKey;
+    if ((phrase == null || phrase.isEmpty) && imported == null) {
+      setState(() {
+        _account = null;
+        _change = null;
+        _importedKey = false;
+        _error =
+            'Unlock a wallet with a recovery phrase or a private key first. '
+            'A raw private key is used for the address type you choose.';
+      });
       return;
     }
     try {
-      final account = UtxoWallet.derive(
-        phrase: phrase,
-        network: _network,
-        kind: _kind,
-      );
-      final change = UtxoWallet.derive(
-        phrase: phrase,
-        network: _network,
-        kind: _kind,
-        change: true,
-      );
+      late final UtxoAccount account;
+      late final UtxoAccount change;
+      if (phrase != null && phrase.isNotEmpty) {
+        account = UtxoWallet.derive(
+          phrase: phrase,
+          network: _network,
+          kind: _kind,
+        );
+        change = UtxoWallet.derive(
+          phrase: phrase,
+          network: _network,
+          kind: _kind,
+          change: true,
+        );
+        _importedKey = false;
+      } else {
+        account = UtxoWallet.fromHex(
+          privateKeyHex: WalletCore.privateKeyHex(imported!),
+          network: _network,
+          kind: _kind,
+        );
+        // A raw key has no separate change branch; change returns to the same
+        // address, which is standard for single-key wallets.
+        change = account;
+        _importedKey = true;
+      }
+      _derivedSession = appState.signingSessionGeneration;
       setState(() {
         _account = account;
         _change = change;
         _utxos = const [];
+        _history = const [];
         _error = null;
         _lastTxid = null;
         _lastStatus = null;
       });
+      if (_showActivity) unawaited(_loadHistory());
+      if (_showOverview) unawaited(_refresh());
     } catch (error) {
       setState(() => _error = '$error');
     }
+  }
+
+  Future<void> _loadHistory() async {
+    final account = _account;
+    if (account == null) return;
+    if (mounted) {
+      setState(() {
+        _historyLoading = true;
+        _historyError = null;
+      });
+    }
+    try {
+      final rows = await _service.fetchHistory(_network, account.address);
+      if (mounted) setState(() => _history = rows);
+    } catch (error) {
+      if (mounted) setState(() => _historyError = '$error');
+    } finally {
+      if (mounted) setState(() => _historyLoading = false);
+    }
+  }
+
+  Widget _historyCard() {
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: SectionTitle('Activity')),
+              if (_historyLoading)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                IconButton(
+                  tooltip: 'Refresh activity',
+                  onPressed: _loadHistory,
+                  icon: const Icon(Icons.refresh, size: 18),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (_historyError != null)
+            Text(
+              _historyError!,
+              style: const TextStyle(color: Color(0xFFEF5350), fontSize: 12.5),
+            )
+          else if (!_historyLoading && _history.isEmpty)
+            const Text(
+              'No transactions found for this address yet.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+            )
+          else
+            for (final row in _history)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: Icon(
+                  row.received ? Icons.south_west : Icons.north_east,
+                  size: 20,
+                  color: row.received
+                      ? const Color(0xFF43A047)
+                      : const Color(0xFFEF5350),
+                ),
+                title: Text(
+                  '${row.received ? '+' : ''}'
+                  '${WalletCore.formatUnits(row.deltaSatoshi.abs(), 8)} '
+                  '${_network.nativeSymbol}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  '${row.confirmed ? 'Confirmed${row.blockHeight > 0 ? ' · block ${row.blockHeight}' : ''}' : 'Unconfirmed'}'
+                  '${row.time == null ? '' : ' · ${row.time!.toLocal()}'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: IconButton(
+                  tooltip: 'Open in explorer',
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  onPressed: () => launchUrl(
+                    Uri.parse(_network.explorerTx(row.txid)),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
   }
 
   Future<void> _refresh() async {
@@ -256,6 +419,7 @@ class _UtxoPageState extends State<UtxoPage> {
       final utxos = await _service.fetchUtxos(_network, account.address);
       if (!mounted) return;
       setState(() => _utxos = utxos);
+      if (_showActivity) await _loadHistory();
     } catch (error) {
       if (mounted) setState(() => _error = '$error');
     } finally {
@@ -391,12 +555,11 @@ class _UtxoPageState extends State<UtxoPage> {
   @override
   Widget build(BuildContext context) {
     final account = _account;
-    return Scaffold(
-      appBar: AppBar(title: Text(_network.name)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-          children: [
+    final content = SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+        children: [
+          if (_showOverview)
             InfoCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,110 +636,122 @@ class _UtxoPageState extends State<UtxoPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            if (_error != null)
-              InfoCard(
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: Color(0xFFEF5350)),
-                ),
+          if (_showOverview) const SizedBox(height: 14),
+          if (_error != null)
+            InfoCard(
+              child: Text(
+                _error!,
+                style: const TextStyle(color: Color(0xFFEF5350)),
               ),
-            if (_error != null) const SizedBox(height: 14),
-            _heroCard(_account),
+            ),
+          if (_error != null) const SizedBox(height: 14),
+          if (_importedKey) ...[
+            InfoCard(
+              child: Text(
+                'Private-key wallet: this account is derived from the '
+                'imported secp256k1 key. Change returns to the same '
+                '${_network.shortName} address. Back up the private key; '
+                'there is no recovery phrase for this wallet.',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
             const SizedBox(height: 14),
-            if (account != null)
-              InfoCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SectionTitle('Receive'),
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      account.address,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 13,
-                      ),
+          ],
+          if (_showOverview) _heroCard(_account),
+          if (_showOverview) const SizedBox(height: 14),
+          if (account != null && _showOverview)
+            InfoCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionTitle('Receive'),
+                  const SizedBox(height: 6),
+                  SelectableText(
+                    account.address,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 13,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${account.addressType} · ${account.path}',
-                      style: const TextStyle(
-                        color: Color(0xFF6E6E6E),
-                        fontSize: 12,
-                      ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${account.addressType} · ${account.path}',
+                    style: const TextStyle(
+                      color: Color(0xFF6E6E6E),
+                      fontSize: 12,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            copyText(context, account.address, 'Address'),
+                        icon: const Icon(Icons.copy, size: 16),
+                        label: const Text('Copy'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => showQrDialog(context, account.address),
+                        icon: const Icon(Icons.qr_code, size: 16),
+                        label: const Text('QR'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _loading ? null : _refresh,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Refresh UTXOs'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _loading
+                        ? 'Checking the chain…'
+                        : 'Confirmed balance: '
+                              '${WalletCore.formatUnits(BigInt.from(_balanceSatoshi), 8)} '
+                              '${_network.nativeSymbol}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    '${_utxos.length} UTXO(s) · kill switch '
+                    '${appState.networkKillSwitch ? 'ON' : 'off'}',
+                    style: const TextStyle(
+                      color: Color(0xFF6E6E6E),
+                      fontSize: 12,
+                    ),
+                  ),
+                  if (_lastTxid != null) ...[
                     const SizedBox(height: 8),
+                    Text('Last TxID: $_lastTxid'),
+                    if (_lastStatus != null)
+                      Text(
+                        _lastStatus!.confirmed
+                            ? 'Confirmed in block ${_lastStatus!.blockHeight}'
+                            : 'Not yet confirmed in a block',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     Wrap(
                       spacing: 8,
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              copyText(context, account.address, 'Address'),
-                          icon: const Icon(Icons.copy, size: 16),
-                          label: const Text('Copy'),
+                        TextButton(
+                          onPressed: () => _checkStatus(_lastTxid!),
+                          child: const Text('Check confirmations'),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              showQrDialog(context, account.address),
-                          icon: const Icon(Icons.qr_code, size: 16),
-                          label: const Text('QR'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: _loading ? null : _refresh,
-                          icon: const Icon(Icons.refresh, size: 16),
-                          label: const Text('Refresh UTXOs'),
+                        TextButton(
+                          onPressed: () => launchUrl(
+                            Uri.parse(_network.explorerTx(_lastTxid!)),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          child: const Text('Open in explorer'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _loading
-                          ? 'Checking the chain…'
-                          : 'Confirmed balance: '
-                                '${WalletCore.formatUnits(BigInt.from(_balanceSatoshi), 8)} '
-                                '${_network.nativeSymbol}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      '${_utxos.length} UTXO(s) · kill switch '
-                      '${appState.networkKillSwitch ? 'ON' : 'off'}',
-                      style: const TextStyle(
-                        color: Color(0xFF6E6E6E),
-                        fontSize: 12,
-                      ),
-                    ),
-                    if (_lastTxid != null) ...[
-                      const SizedBox(height: 8),
-                      Text('Last TxID: $_lastTxid'),
-                      if (_lastStatus != null)
-                        Text(
-                          _lastStatus!.confirmed
-                              ? 'Confirmed in block ${_lastStatus!.blockHeight}'
-                              : 'Not yet confirmed in a block',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          TextButton(
-                            onPressed: () => _checkStatus(_lastTxid!),
-                            child: const Text('Check confirmations'),
-                          ),
-                          TextButton(
-                            onPressed: () => launchUrl(
-                              Uri.parse(_network.explorerTx(_lastTxid!)),
-                              mode: LaunchMode.externalApplication,
-                            ),
-                            child: const Text('Open in explorer'),
-                          ),
-                        ],
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-            const SizedBox(height: 14),
+            ),
+          if (_showSend) const SizedBox(height: 14),
+          if (_showSend)
             InfoCard(
               key: _sendKey,
               child: Column(
@@ -614,6 +789,31 @@ class _UtxoPageState extends State<UtxoPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  Text(
+                    'Confirmed balance: '
+                    '${WalletCore.formatUnits(BigInt.from(_balanceSatoshi), 8)} '
+                    '${_network.nativeSymbol}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _loading ? null : _refresh,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Refresh UTXOs'),
+                      ),
+                      if (account != null)
+                        TextButton.icon(
+                          onPressed: () =>
+                              copyText(context, account.address, 'Address'),
+                          icon: const Icon(Icons.copy, size: 16),
+                          label: const Text('Copy my address'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   FilledButton.icon(
                     onPressed: _loading ? null : _reviewAndSend,
                     icon: const Icon(Icons.send),
@@ -629,9 +829,16 @@ class _UtxoPageState extends State<UtxoPage> {
                 ],
               ),
             ),
-          ],
-        ),
+          if (_showActivity) ...[const SizedBox(height: 14), _historyCard()],
+        ],
       ),
     );
+    if (!widget.embedded) {
+      return Scaffold(
+        appBar: AppBar(title: Text(_network.name)),
+        body: content,
+      );
+    }
+    return content;
   }
 }

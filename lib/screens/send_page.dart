@@ -18,6 +18,7 @@ import '../cold_wallet_protocol.dart';
 import '../cold_wallet_service.dart';
 import '../fee_engine.dart';
 import '../models.dart';
+import '../networks.dart';
 import '../send_intent.dart';
 import '../spending_policy.dart';
 import '../token_logos.dart';
@@ -29,6 +30,8 @@ import '../widgets/journey_map.dart';
 import '../widgets/network_badge.dart';
 import 'cold_wallet_dialogs.dart';
 import 'common.dart';
+import 'utxo_page.dart';
+import 'xrp_page.dart';
 import 'receipt_page.dart';
 import 'wallet_page.dart';
 
@@ -141,6 +144,7 @@ class _SendPageState extends State<SendPage>
   }
 
   Future<void> _loadAvailable() async {
+    if (!appState.activeNetwork.isEvm) return;
     if (!appState.unlocked || appState.address == null) {
       if (mounted) setState(() => _available = null);
       return;
@@ -194,6 +198,8 @@ class _SendPageState extends State<SendPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final active = appState.activeNetwork;
+    if (!active.isEvm) return _nativeSendTab(active);
     if (!_assets.any(
       (t) => t.network == _asset.network && t.address == _asset.address,
     )) {
@@ -220,6 +226,38 @@ class _SendPageState extends State<SendPage>
               )
             : _walletGate(),
       ),
+    );
+  }
+
+  Widget _nativeSendTab(WalletNetwork active) {
+    if (!appState.unlocked) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Send')),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+            children: [_walletGate()],
+          ),
+        ),
+      );
+    }
+    final revision = appState.nativeEndpointRevision;
+    final child = active.isUtxo
+        ? UtxoPage(
+            key: ValueKey('send-utxo-${active.key}-$revision'),
+            initialNetwork: active.utxo,
+            embedded: true,
+            section: UtxoSection.send,
+          )
+        : XrpPage(
+            key: ValueKey('send-xrp-${active.key}-$revision'),
+            initialNetwork: active.xrp!.network,
+            embedded: true,
+            section: XrpSection.send,
+          );
+    return Scaffold(
+      appBar: AppBar(title: Text('Send · ${active.shortName}')),
+      body: child,
     );
   }
 

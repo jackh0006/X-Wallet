@@ -15,6 +15,7 @@ import '../app_state.dart';
 import '../chain_policy.dart';
 import '../app_version.dart';
 import '../models.dart';
+import '../networks.dart';
 import '../platform_files.dart';
 import '../price_service.dart';
 import '../net/privacy_client.dart';
@@ -86,6 +87,8 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final _rpcController = TextEditingController();
+  final _nativeRpcController = TextEditingController();
+  String? _nativeRpcKey;
   final _newTokenAddress = TextEditingController();
   final _maxPerTxController = TextEditingController();
   final _allowlistController = TextEditingController();
@@ -106,6 +109,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _rpcController.text = appState.rpc.configuredRpc;
+    _syncNativeRpcController();
     _maxPerTxController.text = WalletCore.formatEther(
       appState.spendingPolicy.maxPerTxWei,
     );
@@ -115,7 +119,17 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _onStateChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _syncNativeRpcController();
+    setState(() {});
+  }
+
+  void _syncNativeRpcController() {
+    final active = appState.activeNetwork;
+    if (active.isEvm) return;
+    if (_nativeRpcKey == active.key) return;
+    _nativeRpcKey = active.key;
+    _nativeRpcController.text = appState.nativeEndpointFor(active);
   }
 
   Future<void> _loadTokenSources() async {
@@ -140,6 +154,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void dispose() {
     appState.removeListener(_onStateChanged);
     _rpcController.dispose();
+    _nativeRpcController.dispose();
     _newTokenAddress.dispose();
     _maxPerTxController.dispose();
     _allowlistController.dispose();
@@ -216,7 +231,7 @@ class _SettingsPageState extends State<SettingsPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _jumpChip('Network', _networkKey),
+              _jumpChip('Networks', _networkKey),
               _jumpChip('Nodes', _nodesKey),
               _jumpChip('Tokens', _tokensKey),
               _jumpChip('Vaults', _vaultsKey),
@@ -886,7 +901,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _networkSection() {
-    final chain = appState.rpc.chain;
+    final active = appState.activeNetwork;
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -894,10 +909,10 @@ class _SettingsPageState extends State<SettingsPage> {
           SectionTitle('Networks'),
           const SizedBox(height: 8),
           const Text(
-            'Choose the network you want to use. EVM chains switch the EVM '
-            'workspace; Bitcoin, Litecoin, Dogecoin and XRP open their own '
-            'native send/receive pages with the correct keys, fees and '
-            'address format.',
+            'Choose the network you want to use. The choice is global: Wallet, '
+            'Send, Activity, nodes and fees all switch to it. EVM chains share '
+            'the EVM engine; Bitcoin, Litecoin, Dogecoin and XRP keep their own '
+            'addresses and transaction formats in the same screens.',
             style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
           ),
           const SizedBox(height: 10),
@@ -905,17 +920,19 @@ class _SettingsPageState extends State<SettingsPage> {
             contentPadding: EdgeInsets.zero,
             leading: ClipOval(
               child: Image.asset(
-                chain.isEthereum
-                    ? 'assets/tokens/eth.png'
-                    : 'assets/tokens/bnb.png',
+                active.logoAsset,
                 width: 34,
                 height: 34,
                 errorBuilder: (_, _, _) => const Icon(Icons.public, size: 30),
               ),
             ),
-            title: Text(chain.name),
+            title: Text(active.name),
             subtitle: Text(
-              'EVM · chain ${chain.chainId} · ${chain.nativeSymbol}',
+              active.isEvm
+                  ? 'EVM · chain ${active.evmChain!.chainId} · ${active.symbol}'
+                        '${active.isTestnet ? ' · TESTNET' : ' · MAINNET'}'
+                  : '${active.familyLabel} · ${active.symbol}'
+                        '${active.isTestnet ? ' · TESTNET' : ' · MAINNET'}',
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
@@ -947,6 +964,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _rpcSection() {
+    if (!appState.activeNetwork.isEvm) return const SizedBox.shrink();
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1019,7 +1037,98 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Widget _nativeRpcSection(WalletNetwork active) {
+    final isUtxo = active.isUtxo;
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionTitle(
+            '${active.shortName} ${isUtxo ? 'indexer' : 'RPC node'} '
+            '(HTTPS only)',
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isUtxo
+                ? 'Used for balance, UTXO lookup, fee estimates, broadcast and '
+                      'address history on ${active.name}.'
+                : 'Used for account info, fees, signing inputs, submit and '
+                      'history on ${active.name}.',
+            style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'The endpoint sees the public address you query and your IP '
+            'address. It never sees the recovery phrase or private keys. '
+            '${appState.networkKillSwitch ? 'The network kill switch is ON: no request can leave the device.' : 'Tor, proxy, cold-mode and kill-switch rules apply exactly as on EVM networks.'}',
+            style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _nativeRpcController,
+            decoration: const InputDecoration(
+              labelText: 'https://node.example',
+              border: OutlineInputBorder(),
+            ),
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    await appState.setNativeEndpoint(
+                      active,
+                      _nativeRpcController.text,
+                    );
+                    if (mounted) {
+                      showInfo(context, '${active.shortName} node saved.');
+                    }
+                  } catch (error) {
+                    if (mounted) showError(context, error);
+                  }
+                },
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Save node'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await appState.resetNativeEndpoint(active);
+                  _nativeRpcKey = null;
+                  _syncNativeRpcController();
+                  if (mounted) {
+                    showInfo(context, 'Back to the built-in endpoint.');
+                  }
+                },
+                icon: const Icon(Icons.restore),
+                label: const Text('Reset'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Explorer: ${appState.nativeExplorerFor(active)}',
+            style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+          ),
+          if (ChainPolicy.testnetOnly && !active.isTestnet) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'This build is testnet-only. MAINNET cannot be used.',
+              style: TextStyle(color: Color(0xFFF0B90B), fontSize: 12.5),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _nodesSection() {
+    final active = appState.activeNetwork;
+    if (!active.isEvm) return _nativeRpcSection(active);
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1720,6 +1829,38 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _tokensSection() {
+    final active = appState.activeNetwork;
+    if (!active.isEvm) {
+      return InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionTitle('Assets'),
+            const SizedBox(height: 8),
+            Text(
+              '${active.name} uses its native asset. The registry below is '
+              'currently EVM-only, so no token contract is invented for this '
+              'network.',
+              style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: ClipOval(
+                child: Image.asset(
+                  active.logoAsset,
+                  width: 34,
+                  height: 34,
+                  errorBuilder: (_, _, _) => const Icon(Icons.paid, size: 30),
+                ),
+              ),
+              title: Text(active.symbol),
+              subtitle: Text('${active.familyLabel} · native asset'),
+            ),
+          ],
+        ),
+      );
+    }
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2153,6 +2294,24 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _historyKeySection() {
+    if (!appState.activeNetwork.isEvm) {
+      final active = appState.activeNetwork;
+      return InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionTitle('Transaction history'),
+            const SizedBox(height: 8),
+            Text(
+              'History for ${active.name} comes from the selected '
+              '${active.isUtxo ? 'indexer' : 'XRP node'} and the public ledger. '
+              'No explorer API key is needed for this network.',
+              style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -56,6 +56,31 @@ class UtxoNetworkSpec {
   final String consensusNotes;
   final bool supportsMweb;
 
+  UtxoNetworkSpec copyWith({String? explorerBase, String? indexerBase}) =>
+      UtxoNetworkSpec(
+        key: key,
+        chain: chain,
+        network: network,
+        coinType: coinType,
+        name: name,
+        shortName: shortName,
+        nativeSymbol: nativeSymbol,
+        isTestnet: isTestnet,
+        explorerBase: explorerBase ?? this.explorerBase,
+        indexerBase: indexerBase ?? this.indexerBase,
+        indexerKind: indexerKind,
+        addressKinds: addressKinds,
+        dustSatoshi: dustSatoshi,
+        supportsRbf: supportsRbf,
+        genesisHash: genesisHash,
+        magicHex: magicHex,
+        defaultPort: defaultPort,
+        powAlgorithm: powAlgorithm,
+        difficultyRule: difficultyRule,
+        consensusNotes: consensusNotes,
+        supportsMweb: supportsMweb,
+      );
+
   String get explorerTxBase => '$explorerBase/tx/';
   String get explorerAddressBase => '$explorerBase/address/';
   String explorerTx(String hash) => '$explorerTxBase$hash';

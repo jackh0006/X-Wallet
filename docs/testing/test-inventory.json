@@ -1,5 +1,5 @@
 {
-  "fileCount": 93,
+  "fileCount": 94,
   "files": [
     {
       "lines": 101,
@@ -324,6 +324,13 @@
       "tests": 8
     },
     {
+      "lines": 24,
+      "path": "test/native_key_import_test.dart",
+      "sha256": "68cb15940daef78720e5c950f1a5eca5128e44deaf5e5888847cda7d617be8ad",
+      "tags": [],
+      "tests": 2
+    },
+    {
       "lines": 309,
       "path": "test/navigation_flow_test.dart",
       "sha256": "cd3abbe1122b995aced62a9b2d499dd8de6daeda4ec983ed1f1c631eae1d2968",
@@ -345,9 +352,9 @@
       "tests": 4
     },
     {
-      "lines": 59,
+      "lines": 61,
       "path": "test/networks_page_test.dart",
-      "sha256": "059985e2c9fe3bf01ee245101bd3155827c78e13a24998a24cb8baffe6710aea",
+      "sha256": "04e6c576cab597ecb91e1a5db062d148e59c00424f31599bfef0899041b80681",
       "tags": [],
       "tests": 3
     },
@@ -482,7 +489,7 @@
     {
       "lines": 134,
       "path": "test/settings_state_test.dart",
-      "sha256": "2e62172fde768403be992c9c2d414bf4a8fd6d8b50b6ccd6f264db407831de56",
+      "sha256": "a1547b34ff73ab9e2a2480334bc6c1a8a05ef1c6ec873e034750e3a167de7176",
       "tags": [],
       "tests": 5
     },
@@ -564,9 +571,9 @@
       "tests": 5
     },
     {
-      "lines": 57,
+      "lines": 61,
       "path": "test/utxo_page_test.dart",
-      "sha256": "495e753b62a37492ba578509f9ff7974476cc6129ee0a7e4c932ef7a034a2ad9",
+      "sha256": "ac8a1aa6fa3817e1eb45f7fd229dbc81c3bc3e6fdfc7e0b5fb09e766206e270e",
       "tags": [],
       "tests": 3
     },
@@ -585,11 +592,11 @@
       "tests": 9
     },
     {
-      "lines": 174,
+      "lines": 191,
       "path": "test/utxo_wallet_test.dart",
-      "sha256": "63a3733a56ee2408c8f856d38986613a686983eafa20a7e013cbeb8a7b5889da",
+      "sha256": "5d63a01e86450278a1ca58ff48e73d1fbb84369cf0d74991e1aa15d57ea92fbd",
       "tags": [],
-      "tests": 13
+      "tests": 14
     },
     {
       "lines": 55,
@@ -670,14 +677,14 @@
       "tests": 3
     },
     {
-      "lines": 98,
+      "lines": 113,
       "path": "test/xrp_test.dart",
-      "sha256": "00724d305f20c4e2984ed952005516d9ae18a457b4a4b12872b17889a728130c",
+      "sha256": "dc3c0d08eacd3622b9a6f10a949d9f2f6ec9c3c190fa2b14a2003f181526a956",
       "tags": [],
-      "tests": 6
+      "tests": 7
     }
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 557
+  "testCount": 561
 }

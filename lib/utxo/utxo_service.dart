@@ -25,6 +25,24 @@ class UtxoTransactionStatus {
   final int confirmations;
 }
 
+class UtxoHistoryRow {
+  const UtxoHistoryRow({
+    required this.txid,
+    required this.deltaSatoshi,
+    required this.confirmed,
+    required this.blockHeight,
+    this.time,
+  });
+
+  final String txid;
+  final BigInt deltaSatoshi;
+  final bool confirmed;
+  final int blockHeight;
+  final DateTime? time;
+
+  bool get received => deltaSatoshi >= BigInt.zero;
+}
+
 class UtxoFeeQuote {
   const UtxoFeeQuote({
     required this.satPerVbyte,
@@ -209,6 +227,129 @@ class UtxoService {
       }
     }
     throw const UtxoServiceException('No usable fee estimate returned.');
+  }
+
+  /// Recent address history from the same indexer used for UTXOs. Esplora
+  /// returns spent outputs with `prevout`, BlockCypher returns the address's
+  /// txrefs; both are reduced to the net satoshi delta for this address.
+  Future<List<UtxoHistoryRow>> fetchHistory(
+    UtxoNetworkSpec network,
+    String address,
+  ) async {
+    _guard();
+    if (address.trim().isEmpty) {
+      throw const UtxoServiceException('Address is empty.');
+    }
+    return switch (network.indexerKind) {
+      UtxoIndexerKind.esplora => _historyEsplora(network, address),
+      UtxoIndexerKind.blockCypher => _historyBlockCypher(network, address),
+    };
+  }
+
+  Future<List<UtxoHistoryRow>> _historyEsplora(
+    UtxoNetworkSpec network,
+    String address,
+  ) async {
+    final response = await _transport
+        .get(Uri.parse('${network.indexerBase}/address/$address/txs'))
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw UtxoServiceException(
+        'History lookup failed (HTTP ${response.statusCode}).',
+      );
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) {
+      throw const UtxoServiceException('Indexer returned invalid history.');
+    }
+    final rows = <UtxoHistoryRow>[];
+    for (final item in decoded) {
+      if (item is! Map) continue;
+      final txid = '${item['txid'] ?? ''}';
+      if (txid.isEmpty) continue;
+      var delta = BigInt.zero;
+      final vouts = item['vout'];
+      if (vouts is List) {
+        for (final out in vouts) {
+          if (out is Map && out['scriptpubkey_address'] == address) {
+            delta += BigInt.from((out['value'] as num?)?.toInt() ?? 0);
+          }
+        }
+      }
+      final vins = item['vin'];
+      if (vins is List) {
+        for (final input in vins) {
+          if (input is! Map) continue;
+          final prev = input['prevout'];
+          if (prev is Map && prev['scriptpubkey_address'] == address) {
+            delta -= BigInt.from((prev['value'] as num?)?.toInt() ?? 0);
+          }
+        }
+      }
+      final status = item['status'];
+      final confirmed = status is Map && status['confirmed'] == true;
+      final height = status is Map
+          ? (status['block_height'] as num?)?.toInt() ?? 0
+          : 0;
+      final blockTime = status is Map
+          ? (status['block_time'] as num?)?.toInt()
+          : null;
+      rows.add(
+        UtxoHistoryRow(
+          txid: txid,
+          deltaSatoshi: delta,
+          confirmed: confirmed,
+          blockHeight: height,
+          time: blockTime == null
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(blockTime * 1000),
+        ),
+      );
+    }
+    return rows;
+  }
+
+  Future<List<UtxoHistoryRow>> _historyBlockCypher(
+    UtxoNetworkSpec network,
+    String address,
+  ) async {
+    final response = await _transport
+        .get(Uri.parse('${network.indexerBase}/addrs/$address?limit=30'))
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw UtxoServiceException(
+        'History lookup failed (HTTP ${response.statusCode}).',
+      );
+    }
+    final decoded = jsonDecode(response.body);
+    final refs = decoded is Map ? decoded['txrefs'] : null;
+    if (refs is! List) {
+      throw const UtxoServiceException('Indexer returned invalid history.');
+    }
+    final rows = <UtxoHistoryRow>[];
+    for (final item in refs) {
+      if (item is! Map) continue;
+      final txid = '${item['tx_hash'] ?? ''}';
+      if (txid.isEmpty) continue;
+      final value = BigInt.from((item['value'] as num?)?.toInt() ?? 0);
+      final isOutput = (item['tx_input_n'] as num?)?.toInt() == -1;
+      final height = (item['block_height'] as num?)?.toInt() ?? 0;
+      final timeText = item['confirmed'] is String
+          ? DateTime.tryParse('${item['confirmed']}')
+          : null;
+      rows.add(
+        UtxoHistoryRow(
+          txid: txid,
+          deltaSatoshi: isOutput ? value : -value,
+          confirmed:
+              (item['confirmations'] as num?)?.toInt() != null &&
+              ((item['confirmations'] as num).toInt() > 0),
+          blockHeight: height,
+          time: timeText,
+        ),
+      );
+    }
+    return rows;
   }
 
   Future<UtxoTransactionStatus> transactionStatus(

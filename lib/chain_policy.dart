@@ -69,6 +69,12 @@ class ChainPolicy {
     return isAllowedChainId(chain.chainId);
   }
 
+  /// Native families have no chain id, so apply the same allowlist rule to
+  /// their MAINNET/TESTNET flag. A testnet-only build may use only test
+  /// networks of every family.
+  static bool isAllowedNative({required bool isTestnet}) =>
+      !testnetOnly || isTestnet;
+
   /// Human-readable reason used in refusal messages.
   static String refusal(int chainId) {
     final chain = Chains.byChainId(chainId);

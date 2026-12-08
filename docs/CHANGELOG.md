@@ -3,6 +3,12 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.4.0+25 — one workspace for all implemented networks
+
+- Global network context drives Wallet, Send, Activity, nodes and fees.
+- Native history and HTTPS-only endpoint overrides.
+- Raw private-key wallets across EVM, UTXO address types and XRP.
+
 ## 2.3.0+24 — unified network picker
 
 - Settings → Networks lists EVM, Bitcoin, Litecoin, Dogecoin and XRP

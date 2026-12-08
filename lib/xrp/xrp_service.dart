@@ -10,11 +10,12 @@ import 'xrp_wallet.dart';
 /// transport. The XRP node therefore follows the same Direct/Tor/proxy route
 /// and cold-mode guard as every other wallet request.
 class XrpHttpService with XRPServiceProvider {
-  XrpHttpService(this.url, this.client);
+  XrpHttpService(this.url, this.client, {this.killSwitch});
 
   @override
   final String url;
   final http.Client client;
+  final bool Function()? killSwitch;
   final Duration defaultTimeout = const Duration(seconds: 25);
 
   @override
@@ -22,6 +23,11 @@ class XrpHttpService with XRPServiceProvider {
     XRPRequestDetails params, {
     Duration? timeout,
   }) async {
+    if (killSwitch?.call() == true) {
+      throw StateError(
+        'The network kill switch is on: no XRP request is allowed.',
+      );
+    }
     final response = await client
         .post(
           params.encodeUrl(url),
@@ -111,9 +117,16 @@ class XrpPreparedPayment {
 }
 
 class XrpService {
-  XrpService({required this.network, http.Client? client}) {
+  XrpService({
+    required this.network,
+    String? rpcUrl,
+    http.Client? client,
+    bool Function()? killSwitch,
+  }) {
     _client = client ?? createRpcClient();
-    _provider = XRPProvider(XrpHttpService(network.rpcUrl, _client));
+    _provider = XRPProvider(
+      XrpHttpService(rpcUrl ?? network.rpcUrl, _client, killSwitch: killSwitch),
+    );
   }
 
   final XrpNetworkSpec network;

@@ -124,3 +124,15 @@ Settings → Networks page (`lib/screens/networks_page.dart`) is the only picker
 EVM selections switch the EVM workspace; UTXO and XRP selections push their
 native pages with an `initialNetwork`. The Wallet page no longer embeds UTXO or
 XRP cards. Planned Solana, Tron and TON rows have no action.
+
+## 2.4.0 global network context
+
+`AppState.activeNetwork` is the single selected workspace. `WalletNetwork`
+resolves EVM, UTXO and XRP descriptors from `lib/networks.dart`. `setNetwork`
+keeps the EVM engine authoritative for EVM keys; `selectWalletNetwork` stores
+native selections without opening a page. The Shell tabs call the native
+`UtxoPage`/`XrpPage` in embedded mode with a section (`overview`, `send`,
+`activity`), so the same widgets serve both the tab and the standalone page.
+Native endpoints are public preferences (`native_endpoint_<key>`), validated as
+HTTPS and read by `effectiveUtxoNetwork`/`effectiveXrpNetwork`. The network
+catalog is never duplicated in the tabs; Settings is the only picker.

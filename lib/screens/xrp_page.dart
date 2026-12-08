@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../wallet_core.dart';
 import '../xrp/xrp_service.dart';
 import '../xrp/xrp_wallet.dart';
 import '../widgets/hold_to_confirm.dart';
@@ -11,10 +12,21 @@ import 'common.dart';
 /// Native XRP Ledger wallet. XRP is not an EVM chain: it has account
 /// sequences, reserves, drops and a native DEX, so it has its own page and
 /// signing path rather than being forced through the EVM screens.
+/// Which part of the native XRP wallet a tab should show. The standalone page
+/// shows all sections; the Shell embeds one section per tab.
+enum XrpSection { all, overview, send, activity }
+
 class XrpPage extends StatefulWidget {
-  const XrpPage({super.key, this.initialNetwork = XrpNetwork.mainnet});
+  const XrpPage({
+    super.key,
+    this.initialNetwork = XrpNetwork.mainnet,
+    this.embedded = false,
+    this.section = XrpSection.all,
+  });
 
   final XrpNetwork initialNetwork;
+  final bool embedded;
+  final XrpSection section;
 
   @override
   State<XrpPage> createState() => _XrpPageState();
@@ -38,14 +50,26 @@ class _XrpPageState extends State<XrpPage> {
   int _accountGeneration = 0;
   String? _derivedMnemonic;
   int _derivedSession = 0;
+  bool _importedKey = false;
 
-  XrpNetworkSpec get _spec => XrpNetworks.spec(_network);
+  XrpNetworkSpec get _spec =>
+      appState.effectiveXrpNetwork(XrpNetworks.spec(_network));
+
+  bool get _showOverview =>
+      widget.section == XrpSection.all || widget.section == XrpSection.overview;
+  bool get _showSend =>
+      widget.section == XrpSection.all || widget.section == XrpSection.send;
+  bool get _showActivity =>
+      widget.section == XrpSection.all || widget.section == XrpSection.activity;
 
   @override
   void initState() {
     super.initState();
     _network = widget.initialNetwork;
-    _service = XrpService(network: _spec);
+    _service = XrpService(
+      network: _spec,
+      killSwitch: () => appState.networkKillSwitch,
+    );
     appState.addListener(_onAppStateChanged);
     _derive();
   }
@@ -82,19 +106,29 @@ class _XrpPageState extends State<XrpPage> {
 
   void _derive() {
     final phrase = appState.mnemonic;
-    if (phrase == null || phrase.isEmpty) {
+    final imported = appState.privateKey;
+    if ((phrase == null || phrase.isEmpty) && imported == null) {
       setState(() {
         _account = null;
-        _error = 'Unlock a wallet with a recovery phrase to use XRP.';
+        _importedKey = false;
+        _error =
+            'Unlock a wallet with a recovery phrase or a private key to use '
+            'XRP.';
       });
       return;
     }
     try {
-      final account = XrpWallet.derive(
-        phrase: phrase,
-        passphrase: _passphrase.text,
-        network: _spec,
-      );
+      final account = (phrase != null && phrase.isNotEmpty)
+          ? XrpWallet.derive(
+              phrase: phrase,
+              passphrase: _passphrase.text,
+              network: _spec,
+            )
+          : XrpWallet.fromPrivateKeyHex(
+              privateKeyHex: WalletCore.privateKeyHex(imported!),
+              network: _spec,
+            );
+      _importedKey = imported != null && (phrase == null || phrase.isEmpty);
       _accountGeneration++;
       _derivedMnemonic = phrase;
       _derivedSession = appState.signingSessionGeneration;
@@ -346,39 +380,41 @@ class _XrpPageState extends State<XrpPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final account = _account;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('XRP'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _loading ? null : _refresh,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-            children: [
-              if (appState.mnemonic == null || appState.mnemonic!.isEmpty)
-                _notice(
-                  'Recovery phrase required',
-                  'XRP is derived from the wallet recovery phrase. Open a '
-                      'wallet that was created or imported with a phrase.',
-                )
-              else ...[
-                _heroCard(account),
+    final content = SafeArea(
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+          children: [
+            if (appState.mnemonic == null || appState.mnemonic!.isEmpty)
+              _notice(
+                'Recovery phrase required',
+                'XRP is derived from the wallet recovery phrase. Open a '
+                    'wallet that was created or imported with a phrase.',
+              )
+            else ...[
+              if (_showOverview) _heroCard(account),
+              if (_showOverview && _importedKey) ...[
                 const SizedBox(height: 14),
-                _passphraseCard(),
-                const SizedBox(height: 14),
-                _sendCard(account),
-                const SizedBox(height: 14),
-                _historyCard(),
+                InfoCard(
+                  child: Text(
+                    'Private-key wallet: this XRP account is derived from the '
+                    'imported secp256k1 key at path '
+                    '${account?.path ?? 'imported-private-key'}. Back up the '
+                    'private key; there is no recovery phrase for this wallet.',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
               ],
-              const SizedBox(height: 14),
+              if (_showOverview) const SizedBox(height: 14),
+              if (_showOverview && !_importedKey) _passphraseCard(),
+              if (_showOverview && _showSend) const SizedBox(height: 14),
+              if (_showSend) _sendCard(account),
+              if (_showSend && _showActivity) const SizedBox(height: 14),
+              if (_showActivity) _historyCard(),
+            ],
+            if (_showOverview) const SizedBox(height: 14),
+            if (_showOverview)
               InfoCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -402,11 +438,26 @@ class _XrpPageState extends State<XrpPage> {
                   ],
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
+    if (!widget.embedded) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('XRP'),
+          actions: [
+            IconButton(
+              tooltip: 'Refresh',
+              onPressed: _loading ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: content,
+      );
+    }
+    return content;
   }
 
   Widget _notice(String title, String message) => InfoCard(

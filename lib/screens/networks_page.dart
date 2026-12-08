@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
-import '../chain_policy.dart';
 import '../networks.dart';
 import 'common.dart';
-import 'utxo_page.dart';
-import 'xrp_page.dart';
 
 /// The single network picker. EVM networks switch the active EVM workspace;
 /// UTXO and XRP networks open their own send/receive pages. Networks that are
@@ -15,35 +12,13 @@ class NetworksPage extends StatelessWidget {
   const NetworksPage({super.key});
 
   Future<void> _open(BuildContext context, WalletNetwork network) async {
-    if (network.isEvm) {
-      final chain = network.evmChain!;
-      if (!ChainPolicy.isAllowedNetwork(chain.key)) {
-        showError(
-          context,
-          'This build is restricted to test networks. ${chain.name} is not '
-          'allowed.',
-        );
-        return;
-      }
-      await appState.setNetwork(chain.key);
-      if (context.mounted) Navigator.pop(context);
+    try {
+      await appState.selectWalletNetwork(network);
+    } catch (error) {
+      if (context.mounted) showError(context, error);
       return;
     }
-    if (network.isUtxo) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => UtxoPage(initialNetwork: network.utxo),
-        ),
-      );
-      return;
-    }
-    if (network.isXrp) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => XrpPage(initialNetwork: network.xrp!.network),
-        ),
-      );
-    }
+    if (context.mounted) Navigator.pop(context);
   }
 
   @override
@@ -66,9 +41,10 @@ class NetworksPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Each network keeps its own keys, addresses, fee model and '
-                    'transaction format. EVM networks share the EVM engine; '
-                    'Bitcoin-family and XRP use their own signing paths.',
+                    'Choosing a network changes the whole wallet: Wallet, Send, '
+                    'Activity, nodes and fees all follow it. EVM networks share '
+                    'the EVM engine; Bitcoin-family and XRP use their own '
+                    'addresses and transaction formats but the same screens.',
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,
                       fontSize: 13,
@@ -150,13 +126,10 @@ class NetworksPage extends StatelessWidget {
         for (final network in networks)
           _NetworkTile(
             network: network,
-            current:
-                network.isEvm && appState.rpc.network == network.evmChain!.key,
-            onTap:
-                network.isEvm &&
-                    !ChainPolicy.isAllowedNetwork(network.evmChain!.key)
-                ? null
-                : () => _open(context, network),
+            current: appState.activeNetwork.key == network.key,
+            onTap: appState.isWalletNetworkAllowed(network)
+                ? () => _open(context, network)
+                : null,
           ),
       ],
     ),

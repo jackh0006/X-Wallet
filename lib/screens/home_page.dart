@@ -10,6 +10,7 @@ import '../rpc_story.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
 import 'common.dart';
+import 'native_home_card.dart';
 import 'swap_page.dart';
 import 'wallet_page.dart';
 
@@ -52,7 +53,8 @@ class _HomePageState extends State<HomePage>
   bool _refreshing = false;
 
   String _currentDataKey() =>
-      '${appState.unlocked}|${appState.address}|${appState.rpc.network}|'
+      '${appState.unlocked}|${appState.address}|${appState.activeNetwork.key}|'
+      '${appState.rpc.network}|${appState.nativeEndpointRevision}|'
       '${appState.rpc.configuredRpc}|${appState.dataRevision}';
 
   void _onStateChanged() {
@@ -71,6 +73,7 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _refresh() async {
+    if (!appState.activeNetwork.isEvm) return;
     if (!appState.unlocked || appState.address == null) {
       setState(() {
         _balances = null;
@@ -121,6 +124,7 @@ class _HomePageState extends State<HomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final rpc = appState.rpc;
+    final active = appState.activeNetwork;
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -144,7 +148,10 @@ class _HomePageState extends State<HomePage>
               children: [
                 const Text('X Wallet'),
                 Text(
-                  '${appState.rpc.chain.name} · chain ${appState.rpc.chain.chainId}',
+                  active.isEvm
+                      ? '${rpc.chain.name} · chain ${rpc.chain.chainId}'
+                      : '${active.name} · '
+                            '${active.isTestnet ? 'TESTNET' : 'MAINNET'}',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -156,36 +163,51 @@ class _HomePageState extends State<HomePage>
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: tr(context, 'Refresh'),
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
-          ),
+          if (active.isEvm)
+            IconButton(
+              tooltip: tr(context, 'Refresh'),
+              onPressed: _refresh,
+              icon: const Icon(Icons.refresh),
+            ),
         ],
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
-            if (!appState.unlocked)
-              _welcomeCard()
-            else ...[
-              AnimatedBuilder(
-                animation: PriceService.instance,
-                builder: (context, _) => _heroCard(),
-              ),
+            if (active.isEvm) ...[
+              if (!appState.unlocked)
+                _welcomeCard()
+              else ...[
+                AnimatedBuilder(
+                  animation: PriceService.instance,
+                  builder: (context, _) => _heroCard(),
+                ),
+                const SizedBox(height: 14),
+                AnimatedBuilder(
+                  animation: PriceService.instance,
+                  builder: (context, _) => _assetsCard(),
+                ),
+              ],
               const SizedBox(height: 14),
-              AnimatedBuilder(
-                animation: PriceService.instance,
-                builder: (context, _) => _assetsCard(),
-              ),
+              _noticeCard(),
+              const SizedBox(height: 14),
+              _storyCard(rpc),
+              const SizedBox(height: 14),
+              _nodeCard(rpc),
+            ] else ...[
+              if (!appState.unlocked)
+                _welcomeCard()
+              else
+                NativeHomeCard(
+                  key: ValueKey(
+                    'home-${active.key}-${appState.nativeEndpointRevision}',
+                  ),
+                  network: active,
+                ),
+              const SizedBox(height: 14),
+              _noticeCard(),
             ],
-            const SizedBox(height: 14),
-            _noticeCard(),
-            const SizedBox(height: 14),
-            _storyCard(rpc),
-            const SizedBox(height: 14),
-            _nodeCard(rpc),
           ],
         ),
       ),

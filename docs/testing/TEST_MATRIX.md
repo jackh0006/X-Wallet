@@ -25,8 +25,9 @@
 | `session_lock_test.dart` | 6 | (light) | Local PASS | Monotonic idle lock, unlock reset and grace, keyboard activity, background-only |
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
 | `swap_test.dart` | 13 | (light) | Local PASS | V2 ABI, multi-DEX routers, exact approvals, DEX signing guard and unlock gate |
-| `xrp_test.dart` | 6 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
-| `networks_page_test.dart` | 3 | (light) | Local PASS | Network list, Bitcoin page routing, XRP page routing |
+| `xrp_test.dart` | 7 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
+| `networks_page_test.dart` | 3 | (light) | Local PASS | Network list and global workspace selection |
+| `native_key_import_test.dart` | 2 | (light) | Local PASS | 0x hex, bare hex and WIF private-key import validation |
 | `xrp_live_test.dart` | 1 | integration | Local PASS | Live XRPL mainnet account and fee read |
 | `xrp_live_send_test.dart` | 1 | integration | Local PASS | Live XRPL testnet sign, submit and validated result |
 
@@ -275,7 +276,7 @@ All jobs must pass for merge.
 | `ethereum_signing_test.dart` | 3 | (light) | ✅ PASS | Official EIP-155 vector; Sepolia binding; cold chain-1 signing |
 | `network_kill_switch_test.dart` | 4 | (light) | ✅ PASS | RPC, explorer and price requests blocked before any socket |
 | `network_badge_test.dart` | 1 | (light) | ✅ PASS | MAINNET, TESTNET and CUSTOM labels are textual, not colour-only |
-| `utxo_wallet_test.dart` | 13 | (light) | ✅ PASS | BIP44/49/84/86 official vectors; LTC/DOGE addresses; WIF round-trip |
+| `utxo_wallet_test.dart` | 14 | (light) | ✅ PASS | BIP44/49/84/86 official vectors; LTC/DOGE addresses; WIF round-trip; all four address types from one imported key |
 | `utxo_transaction_test.dart` | 9 | (light) | ✅ PASS | BTC/LTC/DOGE build/sign; fee/change; wrong-network refusal |
 | `utxo_service_test.dart` | 9 | (light) | ✅ PASS | Esplora/BlockCypher UTXO, fee, broadcast; kill switch |
 | `utxo_page_test.dart` | 3 | (light) | ✅ PASS | UTXO screen warning states and TESTNET label |

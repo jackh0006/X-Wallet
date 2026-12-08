@@ -16,7 +16,9 @@ void main() {
     appState.lockForTest();
   });
 
-  testWidgets('UTXO page explains the missing recovery phrase', (tester) async {
+  testWidgets('UTXO page explains the missing phrase or private key', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: UtxoPage(initialNetwork: UtxoNetworks.btcMainnet),
@@ -24,7 +26,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Unlock a wallet with a recovery phrase first'),
+      find.textContaining(
+        'Unlock a wallet with a recovery phrase or a private key',
+      ),
       findsOneWidget,
     );
     expect(find.text('Bitcoin'), findsWidgets);

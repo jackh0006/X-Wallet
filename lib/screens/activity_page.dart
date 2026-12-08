@@ -3,8 +3,11 @@ import 'dart:async';
 import '../localized_text.dart';
 
 import '../app_state.dart';
+import '../networks.dart';
 import '../models.dart';
 import 'common.dart';
+import 'utxo_page.dart';
+import 'xrp_page.dart';
 import 'receipt_page.dart';
 
 /// One clean place for everything this device sent or is still waiting on.
@@ -64,8 +67,33 @@ class _ActivityPageState extends State<ActivityPage>
     unawaited(_load());
   }
 
+  Widget _nativeActivityTab(WalletNetwork active) {
+    final revision = appState.nativeEndpointRevision;
+    final child = active.isUtxo
+        ? UtxoPage(
+            key: ValueKey('activity-utxo-${active.key}-$revision'),
+            initialNetwork: active.utxo,
+            embedded: true,
+            section: UtxoSection.activity,
+          )
+        : XrpPage(
+            key: ValueKey('activity-xrp-${active.key}-$revision'),
+            initialNetwork: active.xrp!.network,
+            embedded: true,
+            section: XrpSection.activity,
+          );
+    return Scaffold(
+      appBar: AppBar(title: Text('Activity · ${active.shortName}')),
+      body: child,
+    );
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
+    if (!appState.activeNetwork.isEvm) {
+      setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = true);
     final receipts = await appState.loadLocalReceipts();
     if (!mounted) return;
@@ -78,6 +106,8 @@ class _ActivityPageState extends State<ActivityPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final active = appState.activeNetwork;
+    if (!active.isEvm) return _nativeActivityTab(active);
     final scheme = Theme.of(context).colorScheme;
     final pending = appState.pendingTxs;
     final receipts = _receipts ?? const <LocalReceipt>[];

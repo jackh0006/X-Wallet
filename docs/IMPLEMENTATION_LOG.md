@@ -398,3 +398,18 @@ entries and mark superseded claims.
   launched. The installed binary contains the Networks page strings.
 - **Still missing:** Solana, Tron and TON/Gram wallets; XRPL DEX; swaps for
   UTXO chains.
+
+## 2.4.0 — one workspace for every implemented network
+
+- **Scope:** global network context drives Home, Wallet, Send, Activity,
+  nodes and fees. UTXO and XRP are embedded per tab instead of pushed as
+  separate pages. Native history and HTTPS-only endpoint overrides added.
+- **Keys:** one BIP39 phrase derives every network; raw secp256k1 wallets
+  (0x hex, bare hex, BTC/LTC/DOGE WIF) work on EVM, all four UTXO address
+  types and XRP.
+- **Privacy:** native requests use the same Tor/proxy client, cold-mode block
+  and kill switch; XRP enforces the kill switch in its RPC bridge. Native
+  pages clear accounts on lock/session change. No polling.
+- **Verification:** fast suite PASS — 91 files; analyzer/format clean;
+  branding, free-use, inventory, evidence, secret, dependency and licence
+  gates PASS.

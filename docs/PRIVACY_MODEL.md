@@ -66,3 +66,23 @@ destination tag, amount, sequence and source IP (unless Tor or a proxy is
 active). It never sees the recovery phrase, BIP39 passphrase or private key.
 XRP history is requested only when the XRP page is open. The XRPL DEX is not
 enabled in this build, so no issued-asset or order-book data is sent.
+
+## 2.4.0 — native workspaces and custom endpoints
+
+Bitcoin, Litecoin, Dogecoin and XRP now use the same Wallet/Send/Activity tabs
+as EVM. Their requests still go through `createRpcClient()`: Tor, a configured
+proxy, the cold-mode guard, the network kill switch and the no-user-agent policy
+apply unchanged. The app does not poll; a tab fetches when it is opened or when
+the user taps Refresh.
+
+The native node/indexer sees the public address being queried, the transaction
+it is asked to broadcast and the source IP (unless Tor/proxy is active). It
+never sees the recovery phrase, BIP39 passphrase or private key. A custom native
+endpoint is stored as a public URL, must use HTTPS (except the existing
+localhost/LAN/.onion rule), and is shown in Settings. Changing it never exports
+keys or history.
+
+A raw private-key wallet derives the selected address locally. The key stays in
+memory; it is cleared when the wallet locks, the signing session changes or the
+app leaves the foreground. Native pages clear their derived account on the same
+events.

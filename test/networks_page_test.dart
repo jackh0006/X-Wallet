@@ -37,23 +37,25 @@ void main() {
     expect(find.text('TON / Gram'), findsOneWidget);
   });
 
-  testWidgets('choosing Bitcoin opens the native UTXO page', (tester) async {
+  testWidgets('choosing Bitcoin changes the global workspace', (tester) async {
     big(tester);
     await tester.pumpWidget(const MaterialApp(home: NetworksPage()));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Bitcoin'));
     await tester.tap(find.text('Bitcoin'));
     await tester.pumpAndSettle();
-    expect(find.text('UTXO chain'), findsOneWidget);
+    expect(appState.activeNetwork.key, 'utxo:btc-mainnet');
+    expect(appState.activeNetwork.isUtxo, isTrue);
   });
 
-  testWidgets('choosing XRP opens the native XRP page', (tester) async {
+  testWidgets('choosing XRP changes the global workspace', (tester) async {
     big(tester);
     await tester.pumpWidget(const MaterialApp(home: NetworksPage()));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('XRP Ledger').last);
     await tester.tap(find.text('XRP Ledger').last);
     await tester.pumpAndSettle();
-    expect(find.text('XRP specifics'), findsOneWidget);
+    expect(appState.activeNetwork.key, 'xrp:xrp-mainnet');
+    expect(appState.activeNetwork.isXrp, isTrue);
   });
 }

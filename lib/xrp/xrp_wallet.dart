@@ -24,6 +24,16 @@ class XrpNetworkSpec {
 
   String get key =>
       network == XrpNetwork.mainnet ? 'xrp-mainnet' : 'xrp-testnet';
+  XrpNetworkSpec copyWith({String? rpcUrl, String? explorerBase}) =>
+      XrpNetworkSpec(
+        network: network,
+        name: name,
+        rpcUrl: rpcUrl ?? this.rpcUrl,
+        explorerBase: explorerBase ?? this.explorerBase,
+        chainType: chainType,
+        isTestnet: isTestnet,
+      );
+
   String get nativeSymbol => 'XRP';
   String get addressLabel => isTestnet ? 'XRP Testnet address' : 'XRP address';
 
@@ -156,6 +166,44 @@ class XrpWallet {
       );
     } on Exception catch (error) {
       throw XrpWalletException('Could not derive the XRP account: $error');
+    }
+  }
+
+  /// A raw secp256k1 private key wallet. No BIP32 path is involved; the key
+  /// itself is the account. Accepts 64 hex characters with an optional 0x.
+  static XrpAccount fromPrivateKeyHex({
+    required String privateKeyHex,
+    required XrpNetworkSpec network,
+  }) {
+    try {
+      var normalized = privateKeyHex.trim();
+      if (normalized.startsWith('0x') || normalized.startsWith('0X')) {
+        normalized = normalized.substring(2);
+      }
+      if (!RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(normalized)) {
+        throw const XrpWalletException(
+          'An XRP private key must be 64 hexadecimal characters.',
+        );
+      }
+      final key = XRPPrivateKey.fromBytes(
+        BytesUtils.fromHexString(normalized),
+        algorithm: XRPKeyAlgorithm.secp256k1,
+      );
+      final publicKey = key.getPublic();
+      return XrpAccount(
+        network: network,
+        address: publicKey.toClassicAddress().address,
+        xAddress: publicKey.toXAddress(network.chainType).address,
+        publicKeyHex: publicKey.toHex(),
+        path: 'imported-private-key',
+        account: 0,
+        index: 0,
+        privateKey: key,
+      );
+    } on XrpWalletException {
+      rethrow;
+    } catch (error) {
+      throw XrpWalletException('Invalid XRP private key: $error');
     }
   }
 

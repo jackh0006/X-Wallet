@@ -1,0 +1,326 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../networks.dart';
+import '../utxo/utxo_network.dart';
+import '../utxo/utxo_service.dart';
+import '../utxo/utxo_wallet.dart';
+import '../wallet_core.dart';
+import '../xrp/xrp_service.dart';
+import '../xrp/xrp_wallet.dart';
+import 'common.dart';
+
+/// Compact Home summary for a native network. It shows the same real account
+/// the Wallet tab uses, plus a single on-demand balance fetch. It never polls.
+class NativeHomeCard extends StatefulWidget {
+  const NativeHomeCard({super.key, required this.network});
+
+  final WalletNetwork network;
+
+  @override
+  State<NativeHomeCard> createState() => _NativeHomeCardState();
+}
+
+class _NativeHomeCardState extends State<NativeHomeCard> {
+  String? _address;
+  BigInt? _balance;
+  bool _loading = false;
+  String? _error;
+  int _session = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    appState.addListener(_onStateChanged);
+    _derive();
+  }
+
+  @override
+  void dispose() {
+    appState.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (!mounted) return;
+    if (!appState.unlocked || appState.signingSessionGeneration != _session) {
+      setState(() {
+        _address = null;
+        _balance = null;
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
+  }
+
+  void _derive() {
+    final phrase = appState.mnemonic;
+    final imported = appState.privateKey;
+    if ((phrase == null || phrase.isEmpty) && imported == null) {
+      setState(() => _error = 'Unlock a wallet to see this network.');
+      return;
+    }
+    try {
+      final network = widget.network;
+      final String address;
+      if (network.isUtxo) {
+        final spec = appState.effectiveUtxoNetwork(network.utxo!);
+        address = (phrase != null && phrase.isNotEmpty)
+            ? UtxoWallet.derive(
+                phrase: phrase,
+                network: spec,
+                kind: UtxoAddressKind.p2wpkh,
+              ).address
+            : UtxoWallet.fromHex(
+                privateKeyHex: WalletCore.privateKeyHex(imported!),
+                network: spec,
+                kind: UtxoAddressKind.p2wpkh,
+              ).address;
+      } else {
+        final spec = appState.effectiveXrpNetwork(network.xrp!);
+        address = (phrase != null && phrase.isNotEmpty)
+            ? XrpWallet.derive(phrase: phrase, network: spec).address
+            : XrpWallet.fromPrivateKeyHex(
+                privateKeyHex: WalletCore.privateKeyHex(imported!),
+                network: spec,
+              ).address;
+      }
+      _session = appState.signingSessionGeneration;
+      setState(() {
+        _address = address;
+        _balance = null;
+        _error = null;
+      });
+      if (appState.coldMode) return;
+      unawaited(_refresh());
+    } catch (error) {
+      setState(() => _error = '$error');
+    }
+  }
+
+  Future<void> _refresh() async {
+    final address = _address;
+    if (address == null || _loading) return;
+    if (appState.coldMode) {
+      setState(() {
+        _error = 'Cold-signer mode blocks network requests.';
+        _balance = null;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final network = widget.network;
+      BigInt balance;
+      if (network.isUtxo) {
+        final spec = appState.effectiveUtxoNetwork(network.utxo!);
+        final utxos = await UtxoService(
+          killSwitch: () => appState.networkKillSwitch,
+        ).fetchUtxos(spec, address);
+        balance = BigInt.from(
+          utxos
+              .where((utxo) => utxo.confirmed)
+              .fold<int>(0, (sum, utxo) => sum + utxo.valueSatoshi),
+        );
+      } else {
+        final spec = appState.effectiveXrpNetwork(network.xrp!);
+        final service = XrpService(
+          network: spec,
+          killSwitch: () => appState.networkKillSwitch,
+        );
+        try {
+          final info = await service.accountInfo(address);
+          balance = info.balanceDrops;
+        } finally {
+          service.dispose();
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _balance = balance;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  String get _symbol => widget.network.symbol;
+
+  String? get _formatted {
+    final balance = _balance;
+    if (balance == null) return null;
+    final decimals = widget.network.isUtxo ? 8 : 6;
+    return '${WalletCore.formatUnits(balance, decimals)} $_symbol';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.network;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1E1B12), Color(0xFF0A0A0A)],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ClipOval(
+                child: Image.asset(
+                  active.logoAsset,
+                  width: 42,
+                  height: 42,
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.public, color: Colors.white, size: 32),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      active.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${active.familyLabel} · $_symbol · '
+                      '${active.isTestnet ? 'TESTNET' : 'MAINNET'}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.7),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Refresh balance',
+                onPressed: _loading ? null : _refresh,
+                icon: const Icon(Icons.refresh, color: Colors.white70),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            _loading
+                ? 'Loading…'
+                : (_formatted ??
+                      (appState.networkKillSwitch ? 'Network disabled' : '—')),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+            ),
+          ],
+          if (_address != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.09),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(
+                      _address!,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontFamily: 'monospace',
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy address',
+                    onPressed: () => copyText(context, _address!, 'Address'),
+                    icon: const Icon(
+                      Icons.copy,
+                      size: 16,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: () => appState.focusTab(1),
+                icon: const Icon(Icons.account_balance_wallet, size: 18),
+                label: const Text('Wallet'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => appState.focusTab(2),
+                icon: const Icon(Icons.send, size: 18),
+                label: const Text('Send'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => appState.focusTab(3),
+                icon: const Icon(Icons.receipt_long, size: 18),
+                label: const Text('Activity'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Node: ${appState.nativeEndpointFor(active)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.5),
+              fontSize: 10.5,
+            ),
+          ),
+          Text(
+            appState.networkKillSwitch
+                ? 'Network kill switch is ON; balance stays local.'
+                : 'One request when opened or refreshed. Tor/proxy and '
+                      'cold-mode rules apply.',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.5),
+              fontSize: 10.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

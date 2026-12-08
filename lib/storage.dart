@@ -1364,6 +1364,38 @@ class AppStorage {
   static Future<void> setNetwork(String value) =>
       prefs.setString('network', ChainPolicy.sanitizeNetwork(value));
 
+  /// The active workspace, across all chain families. Examples:
+  /// `evm:mainnet`, `utxo:btc-mainnet`, `xrp:xrp-mainnet`.
+  static String? get activeWalletNetwork =>
+      prefs.getString('active_wallet_network');
+
+  static Future<void> setActiveWalletNetwork(String key) =>
+      prefs.setString('active_wallet_network', key);
+
+  /// Per-network endpoint override. The built-in default is used until the
+  /// user saves a different node/indexer for that exact network.
+  static String nativeEndpoint(String networkKey, String fallback) {
+    final saved = prefs.getString('native_endpoint_$networkKey');
+    return (saved == null || saved.trim().isEmpty) ? fallback : saved;
+  }
+
+  static Future<void> setNativeEndpoint(String networkKey, String value) =>
+      prefs.setString('native_endpoint_$networkKey', value.trim());
+
+  static Future<void> clearNativeEndpoint(String networkKey) =>
+      prefs.remove('native_endpoint_$networkKey');
+
+  static String nativeExplorer(String networkKey, String fallback) {
+    final saved = prefs.getString('native_explorer_$networkKey');
+    return (saved == null || saved.trim().isEmpty) ? fallback : saved;
+  }
+
+  static Future<void> setNativeExplorer(String networkKey, String value) =>
+      prefs.setString('native_explorer_$networkKey', value.trim());
+
+  static Future<void> clearNativeExplorer(String networkKey) =>
+      prefs.remove('native_explorer_$networkKey');
+
   static String get rpc {
     final saved = prefs.getString('rpc');
     if (saved != null && saved.startsWith('https://')) return saved;

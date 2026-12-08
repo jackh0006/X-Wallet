@@ -1,3 +1,4 @@
+import 'package:blockchain_utils/blockchain_utils.dart' show BytesUtils;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -94,5 +95,19 @@ void main() {
     );
     expect(xClassic, 'rs3xN42EFLE23gUDG2Rw4rwxhR9MnjwZKQ');
     expect(xTag, isNull);
+  });
+
+  test('a raw private key reproduces the same XRP account', () {
+    final derived = XrpWallet.derive(
+      phrase: _phrase,
+      network: XrpNetworks.mainnet,
+    );
+    final imported = XrpWallet.fromPrivateKeyHex(
+      privateKeyHex: BytesUtils.toHexString(derived.privateKey.toBytes()),
+      network: XrpNetworks.mainnet,
+    );
+    expect(imported.address, derived.address);
+    expect(imported.xAddress, derived.xAddress);
+    expect(imported.path, 'imported-private-key');
   });
 }

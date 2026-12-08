@@ -145,6 +145,23 @@ void main() {
       expect(imported.address, account.address);
     });
 
+    test('one imported key supports all four Bitcoin address types', () {
+      final addresses = <String>{};
+      for (final kind in UtxoAddressKind.values) {
+        final account = UtxoWallet.fromHex(
+          privateKeyHex: '0x0000000000000000000000000000000000000000000000000000000000000001',
+          network: UtxoNetworks.btcMainnet,
+          kind: kind,
+        );
+        expect(
+          UtxoWallet.validateAddress(account.address, account.network),
+          isTrue,
+        );
+        addresses.add(account.address);
+      }
+      expect(addresses.length, 4);
+    });
+
     test('wrong-network WIF is rejected', () {
       final account = UtxoWallet.derive(
         phrase: _phrase,

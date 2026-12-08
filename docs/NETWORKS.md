@@ -21,3 +21,33 @@ formats; they are never forced through the EVM screens.
 The Wallet page no longer carries separate UTXO or XRP cards. The network page
 is the only picker. The UTXO and XRP pages no longer carry their own network
 switches; the selected network is passed in.
+
+## 2.4.0 — one workspace, not separate pages
+
+Selecting a network in **Settings → Networks** now changes the global workspace:
+
+- **Wallet** shows that network's balance, address, receive actions and status.
+- **Send** shows that network's native send form.
+- **Activity** shows that network's history.
+- **Settings → node/assets/history** follow the same selection.
+
+EVM networks continue to use the EVM engine and node book. Bitcoin, Litecoin,
+Dogecoin and XRP use their own address and transaction format inside the same
+Wallet/Send/Activity tabs. A network never opens a second page from the picker.
+
+The selection is persisted. Testnet-only builds disable MAINNET for every
+family, not only EVM.
+
+## Private-key wallets
+
+The Create wallet dialog accepts:
+
+- `0x` + 64 hex,
+- bare 64 hex,
+- a Bitcoin/Litecoin/Dogecoin WIF.
+
+The key is a standard secp256k1 key. It is available in the EVM workspace and in
+the native workspaces. In Bitcoin/Litecoin/Dogecoin, choose Legacy P2PKH, Nested
+SegWit P2SH-P2WPKH, Native SegWit P2WPKH or Taproot P2TR. In XRP, the key maps to
+a classic `r…` address. A recovery-phrase wallet derives all networks from the
+same BIP39 phrase with each chain's standard coin type.

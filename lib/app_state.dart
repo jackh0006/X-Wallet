@@ -14,6 +14,7 @@ import 'cold_wallet_service.dart';
 import 'default_tokens.dart';
 import 'encrypted_log_store.dart';
 import 'models.dart';
+import 'networks.dart';
 import 'net/network_gate.dart';
 import 'portable_backup.dart';
 import 'price_service.dart';
@@ -25,8 +26,10 @@ import 'rpc_story.dart';
 import 'security.dart';
 import 'storage.dart';
 import 'tor_manager.dart';
+import 'utxo/utxo_network.dart';
 import 'vault.dart';
 import 'wallet_core.dart';
+import 'xrp/xrp_wallet.dart';
 import 'workers.dart';
 
 /// Central application state. Secrets live only in memory and are cleared by
@@ -108,6 +111,114 @@ class AppState extends ChangeNotifier {
   }
 
   final RpcService rpc = RpcService();
+  String? _activeWalletNetworkKey;
+  int _nativeEndpointRevision = 0;
+
+  /// The one workspace the whole app is looking at. EVM networks use the
+  /// existing EVM engine; Bitcoin/Litecoin/Dogecoin and XRP keep their own
+  /// keys and transaction formats but are selected from the same place.
+  WalletNetwork get activeNetwork {
+    final fallback = WalletNetworks.byKey('evm:${rpc.network}')!;
+    final saved = _activeWalletNetworkKey;
+    // EVM selection is authoritative in RpcService, so direct rpc.setNetwork
+    // calls (tests, restored config, node switching) always show the truth.
+    if (saved == null || saved.startsWith('evm:')) return fallback;
+    return WalletNetworks.byKey(saved) ?? fallback;
+  }
+
+  bool isWalletNetworkAllowed(WalletNetwork network) {
+    if (network.isEvm) {
+      return ChainPolicy.isAllowedNetwork(network.evmChain!.key);
+    }
+    return ChainPolicy.isAllowedNative(isTestnet: network.isTestnet);
+  }
+
+  String nativeEndpointFor(WalletNetwork network) {
+    final fallback = network.isUtxo
+        ? network.utxo!.indexerBase
+        : network.xrp!.rpcUrl;
+    return AppStorage.nativeEndpoint(network.key, fallback);
+  }
+
+  String nativeExplorerFor(WalletNetwork network) {
+    final fallback = network.isUtxo
+        ? network.utxo!.explorerBase
+        : network.xrp!.explorerBase;
+    return AppStorage.nativeExplorer(network.key, fallback);
+  }
+
+  int get nativeEndpointRevision => _nativeEndpointRevision;
+
+  UtxoNetworkSpec effectiveUtxoNetwork(UtxoNetworkSpec network) {
+    final wallet = WalletNetworks.byKey('utxo:${network.key}');
+    if (wallet == null) return network;
+    return network.copyWith(
+      indexerBase: nativeEndpointFor(wallet),
+      explorerBase: nativeExplorerFor(wallet),
+    );
+  }
+
+  XrpNetworkSpec effectiveXrpNetwork(XrpNetworkSpec network) {
+    final wallet = WalletNetworks.byKey('xrp:${network.key}');
+    if (wallet == null) return network;
+    return network.copyWith(
+      rpcUrl: nativeEndpointFor(wallet),
+      explorerBase: nativeExplorerFor(wallet),
+    );
+  }
+
+  Future<void> setNativeEndpoint(WalletNetwork network, String url) async {
+    final trimmed = url.trim();
+    if (!nodeUrlAllowed(trimmed)) {
+      throw StateError(
+        'HTTPS everywhere — HTTP only for localhost/LAN or .onion over Tor.',
+      );
+    }
+    await AppStorage.setNativeEndpoint(network.key, trimmed);
+    _nativeEndpointRevision++;
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
+  Future<void> setNativeExplorer(WalletNetwork network, String url) async {
+    final trimmed = url.trim();
+    if (!trimmed.startsWith('https://')) {
+      throw StateError('Explorer URLs must use HTTPS.');
+    }
+    await AppStorage.setNativeExplorer(network.key, trimmed);
+    _nativeEndpointRevision++;
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
+  Future<void> resetNativeEndpoint(WalletNetwork network) async {
+    await AppStorage.clearNativeEndpoint(network.key);
+    await AppStorage.clearNativeExplorer(network.key);
+    _nativeEndpointRevision++;
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
+  /// Selects a network for the whole app. EVM networks keep using the reviewed
+  /// EVM switch; native families update the same workspace selection without
+  /// opening a separate screen.
+  Future<void> selectWalletNetwork(WalletNetwork network) async {
+    if (!isWalletNetworkAllowed(network)) {
+      throw StateError(
+        'This build is restricted to test networks. ${network.name} is not '
+        'allowed, so nothing was selected.',
+      );
+    }
+    if (network.isEvm) {
+      await setNetwork(network.evmChain!.key);
+      return;
+    }
+    _activeWalletNetworkKey = network.key;
+    _bumpDataRevision();
+    await AppStorage.setActiveWalletNetwork(network.key);
+    notifyListeners();
+  }
+
   EthPrivateKey? _key;
   String? _mnemonic;
   List<WalletProfile> _profiles = [];
@@ -417,6 +528,11 @@ class AppState extends ChangeNotifier {
     rpc.setKillSwitch(AppStorage.networkKillSwitch);
     rpc.setNetwork(AppStorage.network);
     rpc.setConfiguredRpc(AppStorage.getRpcFor(AppStorage.network));
+    final savedActive = AppStorage.activeWalletNetwork;
+    _activeWalletNetworkKey =
+        savedActive != null && WalletNetworks.byKey(savedActive) != null
+        ? savedActive
+        : 'evm:${rpc.network}';
     rpc.setCustomTokens(AppStorage.customTokens);
     _bscscanKey = await AppStorage.getBscscanKey();
     _etherscanKey = await AppStorage.getExplorerKey('ethereum');
@@ -605,6 +721,8 @@ class AppState extends ChangeNotifier {
     // chain. rpc.setNetwork runs the same check as a second guard.
     ChainPolicy.requireNetwork(network, action: 'switching networks');
     _bumpDataRevision();
+    _activeWalletNetworkKey = 'evm:$network';
+    await AppStorage.setActiveWalletNetwork(_activeWalletNetworkKey!);
     rpc.setNetwork(network); // notifies right away: UI flips immediately
     // Restore this chain's own saved node. A BNB node must never become the
     // Ethereum node merely because it was the last one used.

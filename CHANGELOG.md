@@ -3,6 +3,16 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.4.0 — 2026-12-08
+
+- Make network selection global for every implemented chain; Wallet, Send,
+  Activity, nodes and fees follow it without opening a chain page.
+- Add native history, endpoint override and native asset settings.
+- Accept 0x hex, bare hex and BTC/LTC/DOGE WIF private keys; use them on EVM,
+  UTXO (all four address types) and XRP.
+- Keep Tor/proxy, cold-mode, kill-switch and lock-clearing behavior on native
+  requests.
+
 ## 2.3.0 — 2026-12-08
 
 - Move all implemented networks into Settings → Networks.

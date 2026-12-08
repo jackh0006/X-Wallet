@@ -3,22 +3,28 @@ import 'dart:io' show Platform;
 
 import '../localized_text.dart';
 
+import 'package:blockchain_utils/blockchain_utils.dart'
+    show BytesUtils, WifDecoder;
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:web3dart/web3dart.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../networks.dart';
 import '../price_service.dart';
 import '../storage.dart' show DeviceKeyException;
 import '../vault.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
+import '../utxo/utxo_network.dart';
 import '../wallet_core.dart';
 import '../widgets/seed_picker.dart';
 import 'backup_quiz_dialog.dart';
 import 'common.dart';
 import 'receipt_page.dart';
+import 'utxo_page.dart';
+import 'xrp_page.dart';
 import 'swap_page.dart';
 import 'vault_password_dialog.dart';
 
@@ -277,7 +283,8 @@ class _WalletPageState extends State<WalletPage>
   }
 
   String _currentDataKey() =>
-      '${appState.unlocked}|${appState.address}|${appState.rpc.network}|'
+      '${appState.unlocked}|${appState.address}|${appState.activeNetwork.key}|'
+      '${appState.rpc.network}|${appState.nativeEndpointRevision}|'
       '${appState.rpc.configuredRpc}|${appState.explorerKey}|'
       '${appState.dataRevision}';
 
@@ -323,6 +330,7 @@ class _WalletPageState extends State<WalletPage>
   /// This is the GUI equivalent: the Wallet screen must plainly show the
   /// wallet the moment one is unlocked — never just a message about it.
   Future<void> _loadBalancesSummary() async {
+    if (!appState.activeNetwork.isEvm) return;
     if (!appState.unlocked || appState.address == null) {
       if (mounted) setState(() => _balances = null);
       return;
@@ -409,6 +417,10 @@ class _WalletPageState extends State<WalletPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final active = appState.activeNetwork;
+    if (!active.isEvm) {
+      return _nativeWalletTab(context, active);
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Wallet')),
       body: SafeArea(
@@ -432,6 +444,38 @@ class _WalletPageState extends State<WalletPage>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _nativeWalletTab(BuildContext context, WalletNetwork active) {
+    if (!appState.unlocked) {
+      return Scaffold(
+        appBar: AppBar(title: Text(active.name)),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+            children: [_lockedCard()],
+          ),
+        ),
+      );
+    }
+    final revision = appState.nativeEndpointRevision;
+    final child = active.isUtxo
+        ? UtxoPage(
+            key: ValueKey('wallet-utxo-${active.key}-$revision'),
+            initialNetwork: active.utxo,
+            embedded: true,
+            section: UtxoSection.overview,
+          )
+        : XrpPage(
+            key: ValueKey('wallet-xrp-${active.key}-$revision'),
+            initialNetwork: active.xrp!.network,
+            embedded: true,
+            section: XrpSection.overview,
+          );
+    return Scaffold(
+      appBar: AppBar(title: Text(active.name)),
+      body: child,
     );
   }
 
@@ -2108,6 +2152,41 @@ Future<String?> showDerivationPathPicker(BuildContext context) async {
   }
 }
 
+/// Accepts the formats a secp256k1 key is normally imported in: 0x + 64 hex,
+/// bare 64 hex, or a Bitcoin-family WIF. The key is chain-agnostic; the native
+/// pages pick the address type and coin-specific address format.
+String? normalizeImportedPrivateKey(String input) {
+  final text = input.trim();
+  if (text.isEmpty) return null;
+  try {
+    if (text.startsWith('0x') || text.startsWith('0X')) {
+      WalletCore.privateKeyFromHex(text);
+      return WalletCore.normalizePrivateKeyHex(text);
+    }
+    if (RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(text)) {
+      final normalized = '0x${text.toLowerCase()}';
+      WalletCore.privateKeyFromHex(normalized);
+      return normalized;
+    }
+    for (final spec in UtxoNetworks.all) {
+      final version = spec.network.wifNetVer;
+      if (version == null) continue;
+      try {
+        final decoded = WifDecoder.decode(text, netVer: version);
+        final hex = BytesUtils.toHexString(decoded.$1);
+        final normalized = '0x$hex';
+        WalletCore.privateKeyFromHex(normalized);
+        return normalized;
+      } catch (_) {
+        // Try the next network's WIF prefix.
+      }
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}
+
 Future<void> showCreateWalletDialog(BuildContext context) async {
   var kind = _CreateKind.phrase;
   var wordCount = 24;
@@ -2334,15 +2413,20 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
                       text:
                           'The phrase is shown only on this screen. Write '
                           'it on paper; never store it digitally or send it '
-                          'to anyone.',
+                          'to anyone. This one phrase derives standard '
+                          'accounts on BNB Smart Chain, Ethereum, Bitcoin, '
+                          'Litecoin, Dogecoin and XRP; each network has its '
+                          'own address and derivation path.',
                     ),
                   ] else if (kind == _CreateKind.newPrivateKey) ...[
                     const _CreateWarning(
                       text:
-                          'A brand-new random private key will be generated '
-                          'on this device. There is no recovery phrase. You '
-                          'must write down the 0x… key: lose it and the funds '
-                          'are gone.',
+                          'A brand-new random private key (secp256k1) will be '
+                          'generated on this device. There is no recovery '
+                          'phrase. You must write down the 0x… key: lose it '
+                          'and the funds are gone. The same key can be used '
+                          'in the EVM, Bitcoin, Litecoin, Dogecoin and XRP '
+                          'workspaces.',
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -2357,8 +2441,10 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
                     ),
                   ] else ...[
                     const Text(
-                      'Paste or type an existing 0x + 64 hex private key. This '
-                      'derives the address and creates the wallet immediately.',
+                      'Paste 0x + 64 hex, 64 hex, or a Bitcoin-family WIF. '
+                      'The same secp256k1 key is available in the EVM, '
+                      'Bitcoin, Litecoin, Dogecoin and XRP workspaces; choose '
+                      'the address type in the native chain page.',
                       style: TextStyle(fontSize: 13),
                     ),
                     const SizedBox(height: 12),
@@ -2471,13 +2557,13 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
                   );
                   return;
                 }
-                final text = existingKeyController.text.trim();
-                try {
-                  WalletCore.privateKeyFromHex(text);
-                } catch (_) {
+                final text = normalizeImportedPrivateKey(
+                  existingKeyController.text,
+                );
+                if (text == null) {
                   setState(
                     () => validationError =
-                        'Enter a valid 0x + 64 hex private key.',
+                        'Enter a valid 0x/64-hex key or a BTC/LTC/DOGE WIF.',
                   );
                   return;
                 }
