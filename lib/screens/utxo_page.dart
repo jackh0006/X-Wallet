@@ -16,7 +16,7 @@ import 'common.dart';
 /// Which part of a native UTXO wallet a tab should show. The standalone page
 /// shows all sections; the Shell embeds one section per tab so choosing a
 /// network never opens a separate screen.
-enum UtxoSection { all, overview, send, activity }
+enum UtxoSection { all, overview, wallet, send, activity }
 
 /// Bitcoin / Litecoin / Dogecoin workspace. EVM chains stay on the existing
 /// Wallet/Send screens; this widget never pretends the protocols are the same.
@@ -26,11 +26,17 @@ class UtxoPage extends StatefulWidget {
     this.initialNetwork,
     this.embedded = false,
     this.section = UtxoSection.all,
+    this.footer = const [],
   });
 
   final UtxoNetworkSpec? initialNetwork;
   final bool embedded;
   final UtxoSection section;
+
+  /// Extra cards the Wallet tab appends after the native sections (saved
+  /// wallets, private-key backup). Kept inside the same scroll view so the
+  /// page stays one list.
+  final List<Widget> footer;
 
   @override
   State<UtxoPage> createState() => _UtxoPageState();
@@ -104,12 +110,14 @@ class _UtxoPageState extends State<UtxoPage> {
 
   bool get _showOverview =>
       widget.section == UtxoSection.all ||
-      widget.section == UtxoSection.overview;
+      widget.section == UtxoSection.overview ||
+      widget.section == UtxoSection.wallet;
   bool get _showSend =>
       widget.section == UtxoSection.all || widget.section == UtxoSection.send;
   bool get _showActivity =>
       widget.section == UtxoSection.all ||
-      widget.section == UtxoSection.activity;
+      widget.section == UtxoSection.activity ||
+      widget.section == UtxoSection.wallet;
 
   Widget _heroCard(UtxoAccount? account) {
     final colors = switch (_network.chain) {
@@ -345,6 +353,101 @@ class _UtxoPageState extends State<UtxoPage> {
       if (mounted) setState(() => _historyError = '$error');
     } finally {
       if (mounted) setState(() => _historyLoading = false);
+    }
+  }
+
+  Widget _privateKeyCard() {
+    final account = _account;
+    if (account == null) return const SizedBox.shrink();
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Private key backup'),
+          const SizedBox(height: 6),
+          Text(
+            'Export the WIF for the ${_network.shortName} address above '
+            '(${account.addressType}). Anyone with it can spend the funds.',
+            style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _showPrivateKey(account),
+            icon: const Icon(Icons.key, size: 17),
+            label: const Text('Show private key'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showPrivateKey(UtxoAccount account) async {
+    final understood = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Show ${_network.shortName} private key?'),
+        content: const Text(
+          'This WIF controls the address shown on this page. Make sure nobody '
+          'can see your screen. Never send it to a website, support agent or '
+          'anyone else.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Reveal'),
+          ),
+        ],
+      ),
+    );
+    if (understood != true || !mounted) return;
+    try {
+      final wif = UtxoWallet.exportWif(
+        account.privateKey,
+        _network,
+        compressed: account.compressed,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('WIF · ${_network.shortName}'),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Path: ${account.path}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 8),
+                SelectableText(
+                  wif,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () => copyText(dialogContext, wif, 'Private key'),
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text('Copy'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) showError(context, '$error');
     }
   }
 
@@ -841,6 +944,11 @@ class _UtxoPageState extends State<UtxoPage> {
               ),
             ),
           if (_showActivity) ...[const SizedBox(height: 14), _historyCard()],
+          if (_showOverview && account != null) ...[
+            const SizedBox(height: 14),
+            _privateKeyCard(),
+          ],
+          ...widget.footer,
         ],
       ),
     );

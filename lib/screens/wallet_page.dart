@@ -26,6 +26,7 @@ import 'receipt_page.dart';
 import 'utxo_page.dart';
 import 'xrp_page.dart';
 import 'swap_page.dart';
+import 'vault_actions.dart';
 import 'vault_password_dialog.dart';
 
 /// Tile for a single vault account with unlock/delete/rename actions.
@@ -460,18 +461,21 @@ class _WalletPageState extends State<WalletPage>
       );
     }
     final revision = appState.nativeEndpointRevision;
+    final footer = <Widget>[const SizedBox(height: 14), _walletsCard()];
     final child = active.isUtxo
         ? UtxoPage(
             key: ValueKey('wallet-utxo-${active.key}-$revision'),
             initialNetwork: active.utxo,
             embedded: true,
-            section: UtxoSection.overview,
+            section: UtxoSection.wallet,
+            footer: footer,
           )
         : XrpPage(
             key: ValueKey('wallet-xrp-${active.key}-$revision'),
             initialNetwork: active.xrp!.network,
             embedded: true,
-            section: XrpSection.overview,
+            section: XrpSection.wallet,
+            footer: footer,
           );
     return Scaffold(
       appBar: AppBar(title: Text(active.name)),
@@ -1295,7 +1299,6 @@ class _WalletPageState extends State<WalletPage>
   /// Each wallet entry manages its own secrets independently.
 
   Widget _walletsCard() {
-    if (!appState.hasVault) return const SizedBox.shrink();
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1308,7 +1311,7 @@ class _WalletPageState extends State<WalletPage>
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               ),
-              if (appState.vaultUnlocked)
+              if (appState.hasVault && appState.vaultUnlocked)
                 TextButton.icon(
                   onPressed: () async {
                     if (mounted) await _showAddWalletDialog(context);
@@ -1318,7 +1321,21 @@ class _WalletPageState extends State<WalletPage>
                 ),
             ],
           ),
-          _vaultAccountsSection(),
+          if (!appState.hasVault) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'No vault yet. A vault is one encrypted file that holds your '
+              'wallets. Create it once, then every wallet can be selected here.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => showCreateVaultFlow(context),
+              icon: const Icon(Icons.add_box_outlined, size: 17),
+              label: const Text('Create vault'),
+            ),
+          ] else
+            _vaultAccountsSection(),
         ],
       ),
     );

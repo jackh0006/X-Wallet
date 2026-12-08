@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:blockchain_utils/blockchain_utils.dart' show BytesUtils;
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
@@ -14,7 +15,7 @@ import 'common.dart';
 /// signing path rather than being forced through the EVM screens.
 /// Which part of the native XRP wallet a tab should show. The standalone page
 /// shows all sections; the Shell embeds one section per tab.
-enum XrpSection { all, overview, send, activity }
+enum XrpSection { all, overview, wallet, send, activity }
 
 class XrpPage extends StatefulWidget {
   const XrpPage({
@@ -22,11 +23,16 @@ class XrpPage extends StatefulWidget {
     this.initialNetwork = XrpNetwork.mainnet,
     this.embedded = false,
     this.section = XrpSection.all,
+    this.footer = const [],
   });
 
   final XrpNetwork initialNetwork;
   final bool embedded;
   final XrpSection section;
+
+  /// Extra cards the Wallet tab appends after the native sections (saved
+  /// wallets, private-key backup). Kept inside the same scroll view.
+  final List<Widget> footer;
 
   @override
   State<XrpPage> createState() => _XrpPageState();
@@ -61,7 +67,9 @@ class _XrpPageState extends State<XrpPage> {
   bool get _showSend =>
       widget.section == XrpSection.all || widget.section == XrpSection.send;
   bool get _showActivity =>
-      widget.section == XrpSection.all || widget.section == XrpSection.activity;
+      widget.section == XrpSection.all ||
+      widget.section == XrpSection.activity ||
+      widget.section == XrpSection.wallet;
 
   @override
   void initState() {
@@ -414,6 +422,10 @@ class _XrpPageState extends State<XrpPage> {
               if (_showSend && _showActivity) const SizedBox(height: 14),
               if (_showActivity) _historyCard(),
             ],
+            if (_showOverview && account != null) ...[
+              const SizedBox(height: 14),
+              _privateKeyCard(),
+            ],
             if (_showOverview) const SizedBox(height: 14),
             if (_showOverview)
               InfoCard(
@@ -439,6 +451,7 @@ class _XrpPageState extends State<XrpPage> {
                   ],
                 ),
               ),
+            ...widget.footer,
           ],
         ),
       ),
@@ -459,6 +472,95 @@ class _XrpPageState extends State<XrpPage> {
       );
     }
     return content;
+  }
+
+  Widget _privateKeyCard() {
+    final account = _account;
+    if (account == null) return const SizedBox.shrink();
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Private key backup',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Export the 32-byte secp256k1 key for this XRP account. The '
+            'optional BIP39 passphrase is already applied to the account above.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _showPrivateKey(account),
+            icon: const Icon(Icons.key, size: 17),
+            label: const Text('Show private key'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showPrivateKey(XrpAccount account) async {
+    final understood = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Show XRP private key?'),
+        content: const Text(
+          'This key controls the XRP account shown on this page. Make sure '
+          'nobody can see your screen. Never send it to a website, support '
+          'agent or anyone else.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Reveal'),
+          ),
+        ],
+      ),
+    );
+    if (understood != true || !mounted) return;
+    final hex = BytesUtils.toHexString(account.privateKey.toBytes());
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('XRP private key (hex)'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Path: ${account.path}',
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              SelectableText(
+                hex,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () => copyText(dialogContext, hex, 'Private key'),
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Copy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _notice(String title, String message) => InfoCard(

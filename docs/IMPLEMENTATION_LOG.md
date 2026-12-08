@@ -429,3 +429,12 @@ entries and mark superseded claims.
 - **Verification:** fast suite PASS — 91 files; analyzer/format clean.
 - **Artifact:** signed `.deb` `8a65251b…e45037`; installed over 2.4.0 and
   launched. The installed binary contains the Home vault/wallet strings.
+
+## 2.4.2 — native Wallet parity
+
+- **Saved wallets:** always visible on Wallet; create a vault, unlock/lock,
+  switch, rename, delete and add wallets.
+- **History:** native Wallet includes the chain history, not only Activity.
+- **Private key:** reveal/copy inside the native account view, so the exported
+  WIF/hex always matches the displayed address type or XRP passphrase.
+- **Verification:** fast suite PASS — 91 files; analyzer/format clean.

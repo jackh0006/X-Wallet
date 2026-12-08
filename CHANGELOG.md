@@ -3,6 +3,12 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.4.2 — 2026-12-08
+
+- Always show Saved wallets on Wallet (create/unlock/switch/manage).
+- Show native transaction history on the Wallet tab.
+- Add private-key reveal/copy for BTC, LTC, DOGE and XRP.
+
 ## 2.4.1 — 2026-12-08
 
 - Fix the native Wallet Send button (DOGE/LTC/BTC) to switch to the Send tab.

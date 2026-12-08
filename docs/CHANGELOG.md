@@ -3,6 +3,11 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.4.2+27 — native Wallet parity
+
+- Saved wallets, history and private-key backup on native Wallet.
+- Same create/unlock/switch vault flow from Wallet and Home.
+
 ## 2.4.1+26 — native action fixes and Home vault entry
 
 - Native Wallet Send opens the Send tab.
