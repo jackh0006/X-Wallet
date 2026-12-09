@@ -21,6 +21,7 @@ import '../price_service.dart';
 import '../net/privacy_client.dart';
 import '../security.dart';
 import '../solana/solana_service.dart';
+import '../solana/solana_token.dart';
 import '../storage.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
@@ -93,6 +94,9 @@ class _SettingsPageState extends State<SettingsPage> {
   final _nativeRpcController = TextEditingController();
   String? _nativeRpcKey;
   final _newTokenAddress = TextEditingController();
+  final _solMint = TextEditingController();
+  final _solSymbol = TextEditingController();
+  final _solName = TextEditingController();
   final _maxPerTxController = TextEditingController();
   final _allowlistController = TextEditingController();
   final _networkKey = GlobalKey();
@@ -159,6 +163,9 @@ class _SettingsPageState extends State<SettingsPage> {
     _rpcController.dispose();
     _nativeRpcController.dispose();
     _newTokenAddress.dispose();
+    _solMint.dispose();
+    _solSymbol.dispose();
+    _solName.dispose();
     _maxPerTxController.dispose();
     _allowlistController.dispose();
     super.dispose();
@@ -1904,6 +1911,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _tokensSection() {
     final active = appState.activeNetwork;
+    if (active.isSolana) return _solanaTokensSection(active);
     if (!active.isEvm) {
       return InfoCard(
         child: Column(
@@ -2365,6 +2373,124 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (error) {
       if (mounted) showError(context, 'History test failed: $error');
     }
+  }
+
+  Widget _solanaTokensSection(WalletNetwork active) {
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionTitle('SPL tokens'),
+          const SizedBox(height: 8),
+          const Text(
+            'Add a Solana SPL mint. The mint account is checked on-chain for '
+            'its decimals before it is saved. USDT and USDC are built in.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          for (final token in appState.solanaTokens)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: ClipOval(
+                child: Image.asset(
+                  token.logoAsset ?? 'assets/tokens/sol.png',
+                  width: 28,
+                  height: 28,
+                  errorBuilder: (_, _, _) => const Icon(Icons.paid, size: 24),
+                ),
+              ),
+              title: Text('${token.symbol} · ${token.name}'),
+              subtitle: Text(
+                '${token.mint} · ${token.decimals} decimals',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10.5),
+              ),
+            ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _solMint,
+            decoration: const InputDecoration(
+              labelText: 'SPL mint address',
+              border: OutlineInputBorder(),
+            ),
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _solSymbol,
+                  decoration: const InputDecoration(
+                    labelText: 'Symbol',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _solName,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final mint = _solMint.text.trim();
+              final symbol = _solSymbol.text.trim().toUpperCase();
+              final name = _solName.text.trim();
+              if (symbol.isEmpty || name.isEmpty) {
+                showError(context, 'Enter a symbol and a name.');
+                return;
+              }
+              if (!RegExp(r'^[1-9A-HJ-NP-Za-km-z]{32,44}$').hasMatch(mint)) {
+                showError(context, 'Enter a valid SPL mint address.');
+                return;
+              }
+              try {
+                final spec = appState.effectiveSolanaNetwork(active.solana!);
+                final service = SolanaService(
+                  network: spec,
+                  killSwitch: () => appState.networkKillSwitch,
+                );
+                late final int decimals;
+                try {
+                  decimals = await service.mintDecimals(mint);
+                } finally {
+                  service.dispose();
+                }
+                await appState.addSolanaToken(
+                  SolanaToken(
+                    mint: mint,
+                    symbol: symbol,
+                    name: name,
+                    decimals: decimals,
+                  ),
+                );
+                _solMint.clear();
+                _solSymbol.clear();
+                _solName.clear();
+                if (mounted) showInfo(context, '$symbol added.');
+              } catch (error) {
+                if (mounted) showError(context, error);
+              }
+            },
+            icon: const Icon(Icons.add, size: 17),
+            label: const Text('Add SPL token'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _historyKeySection() {

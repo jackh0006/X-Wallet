@@ -29,7 +29,7 @@
 | `networks_page_test.dart` | 3 | (light) | Local PASS | Network list and global workspace selection |
 | `native_key_import_test.dart` | 2 | (light) | Local PASS | 0x hex, bare hex and WIF private-key import validation |
 | `native_node_probe_test.dart` | 4 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
-| `solana_test.dart` | 7 | (light) | Local PASS | Solana derivation, passphrase, raw key, amounts, signed transfer bytes, RPC and kill switch |
+| `solana_test.dart` | 9 | (light) | Local PASS | Solana derivation, passphrase, raw key, amounts, signed transfer bytes, RPC and kill switch |
 | `xrp_live_test.dart` | 1 | integration | Local PASS | Live XRPL mainnet account and fee read |
 | `xrp_live_send_test.dart` | 1 | integration | Local PASS | Live XRPL testnet sign, submit and validated result |
 

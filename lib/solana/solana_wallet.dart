@@ -253,6 +253,66 @@ class SolanaWallet {
         '${fraction.isEmpty ? '' : '.$fraction'}';
   }
 
+  /// Builds and signs a legacy SPL Token transfer. Both token accounts must
+  /// already exist; this build deliberately does not create an Associated
+  /// Token Account without an independently verified PDA vector.
+  static SolanaTransferPlan buildTokenTransfer({
+    required SolanaAccount from,
+    required String sourceTokenAccount,
+    required String destinationTokenAccount,
+    required BigInt amount,
+    required String blockhash,
+  }) {
+    if (!isValidAddress(sourceTokenAccount) ||
+        !isValidAddress(destinationTokenAccount)) {
+      throw const SolanaWalletException('Invalid SPL token account.');
+    }
+    if (amount <= BigInt.zero) {
+      throw const SolanaWalletException('Amount must be greater than zero.');
+    }
+    final blockhashBytes = Base58Decoder.decode(blockhash.trim());
+    if (blockhashBytes.length != 32) {
+      throw const SolanaWalletException('Invalid recent blockhash.');
+    }
+    final fromKey = from.publicKey.length == 33
+        ? from.publicKey.sublist(1)
+        : from.publicKey;
+    final sourceKey = Base58Decoder.decode(sourceTokenAccount.trim());
+    final destinationKey = Base58Decoder.decode(destinationTokenAccount.trim());
+    final tokenProgram = Base58Decoder.decode(
+      'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+    );
+    final message = <int>[
+      1,
+      0,
+      1,
+      ..._compact(4),
+      ...fromKey,
+      ...sourceKey,
+      ...destinationKey,
+      ...tokenProgram,
+      ...blockhashBytes,
+      ..._compact(1),
+      3,
+      ..._compact(3),
+      1,
+      2,
+      0,
+      ..._compact(9),
+      3,
+      ..._u64(amount),
+    ];
+    final signature = from.sign(message);
+    final transaction = <int>[..._compact(1), ...signature, ...message];
+    return SolanaTransferPlan(
+      base64Transaction: base64Encode(transaction),
+      signature: Base58Encoder.encode(signature),
+      message: message,
+      blockhash: blockhash,
+      lamports: amount,
+    );
+  }
+
   /// Builds and signs a legacy Solana SystemProgram transfer. The message is
   /// byte-for-byte the standard layout: header, account keys, blockhash and one
   /// instruction. No external transaction library is involved.

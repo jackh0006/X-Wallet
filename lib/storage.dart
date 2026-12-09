@@ -1372,6 +1372,25 @@ class AppStorage {
   static Future<void> setActiveWalletNetwork(String key) =>
       prefs.setString('active_wallet_network', key);
 
+  /// User-added SPL token mints. Defaults (USDT/USDC) are merged in AppState.
+  static List<Map<String, dynamic>> get solanaTokens {
+    final raw = prefs.getString('solana_tokens');
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is Map<String, dynamic>) item,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> setSolanaTokens(List<Map<String, dynamic>> tokens) =>
+      prefs.setString('solana_tokens', jsonEncode(tokens));
+
   /// Preferred address type for a raw private-key wallet on a UTXO network.
   /// Keys are chain-agnostic; this remembers how the user chose to present
   /// the same key for Bitcoin/Litecoin/Dogecoin.

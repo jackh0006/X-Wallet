@@ -471,3 +471,12 @@ entries and mark superseded claims.
 - **Artifact:** signed `.deb` `75fd7c91…a9ecb`; installed over 2.4.3 and
   launched. No live Solana mainnet send was performed; the transaction bytes
   and Ed25519 signature are covered by offline tests.
+
+## 2.6.0 — Solana SPL USDT/USDC
+
+- **Tokens:** built-in USDT/USDC mints, balance rows, SPL Transfer
+  instruction, on-chain mint add.
+- **Safety:** recipient must already have a token account; ATA creation is
+  deliberately disabled until derivation has an independent vector.
+- **Verification:** fast suite PASS — 93 files; solana_test 9/9.
+- **Still missing:** Tron, TON, ATA creation, DEX/swaps.

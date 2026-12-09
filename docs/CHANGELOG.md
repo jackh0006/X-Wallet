@@ -3,6 +3,11 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.6.0+30 — Solana SPL USDT/USDC
+
+- Built-in USDT/USDC, balance rows, SPL transfer, on-chain mint add.
+- No automatic ATA creation yet.
+
 ## 2.5.0+29 — native Solana
 
 - Solana mainnet/devnet wallet, send, history, private-key backup and node test.

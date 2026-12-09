@@ -21,6 +21,7 @@ import 'price_service.dart';
 import 'receipt_store.dart';
 import 'rpc_service.dart';
 import 'signing_authority.dart';
+import 'solana/solana_token.dart';
 import 'solana/solana_wallet.dart';
 import 'spending_policy.dart';
 import 'rpc_story.dart';
@@ -114,6 +115,7 @@ class AppState extends ChangeNotifier {
   final RpcService rpc = RpcService();
   String? _activeWalletNetworkKey;
   int _nativeEndpointRevision = 0;
+  List<SolanaToken> _solanaTokens = const [];
 
   /// The one workspace the whole app is looking at. EVM networks use the
   /// existing EVM engine; Bitcoin/Litecoin/Dogecoin and XRP keep their own
@@ -174,6 +176,21 @@ class AppState extends ChangeNotifier {
       indexerBase: nativeEndpointFor(wallet),
       explorerBase: nativeExplorerFor(wallet),
     );
+  }
+
+  List<SolanaToken> get solanaTokens => List.unmodifiable(_solanaTokens);
+
+  Future<void> addSolanaToken(SolanaToken token) async {
+    if (_solanaTokens.any((t) => t.mint == token.mint)) {
+      throw StateError('This Solana mint is already in the list.');
+    }
+    _solanaTokens = [..._solanaTokens, token];
+    await AppStorage.setSolanaTokens([
+      for (final t in _solanaTokens)
+        if (!t.isDefault) t.toJson(),
+    ]);
+    _bumpDataRevision();
+    notifyListeners();
   }
 
   SolanaNetworkSpec effectiveSolanaNetwork(SolanaNetworkSpec network) {
@@ -555,6 +572,12 @@ class AppState extends ChangeNotifier {
     rpc.setKillSwitch(AppStorage.networkKillSwitch);
     rpc.setNetwork(AppStorage.network);
     rpc.setConfiguredRpc(AppStorage.getRpcFor(AppStorage.network));
+    _solanaTokens = [
+      ...defaultSolanaTokens,
+      for (final item in AppStorage.solanaTokens)
+        if (!defaultSolanaTokens.any((t) => t.mint == '${item['mint'] ?? ''}'))
+          SolanaToken.fromJson(item),
+    ];
     final savedActive = AppStorage.activeWalletNetwork;
     _activeWalletNetworkKey =
         savedActive != null && WalletNetworks.byKey(savedActive) != null

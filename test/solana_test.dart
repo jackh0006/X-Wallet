@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:blockchain_utils/blockchain_utils.dart'
     show Base58Encoder, Ed25519Verifier;
 import 'package:bnb_wallet_gui/solana/solana_service.dart';
+import 'package:bnb_wallet_gui/solana/solana_token.dart';
 import 'package:bnb_wallet_gui/solana/solana_wallet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -92,6 +93,80 @@ void main() {
       isTrue,
     );
     expect(raw.length, 1 + 64 + plan.message.length);
+  });
+
+  test('SPL token transfer bytes carry one valid signature', () {
+    final account = SolanaWallet.derive(
+      phrase: _phrase,
+      network: SolanaNetworks.mainnet,
+    );
+    final source = Base58Encoder.encode(List<int>.filled(32, 5));
+    final destination = Base58Encoder.encode(List<int>.filled(32, 6));
+    final blockhash = Base58Encoder.encode(List<int>.filled(32, 7));
+    final plan = SolanaWallet.buildTokenTransfer(
+      from: account,
+      sourceTokenAccount: source,
+      destinationTokenAccount: destination,
+      amount: BigInt.from(1000000),
+      blockhash: blockhash,
+    );
+    final raw = base64Decode(plan.base64Transaction);
+    expect(raw[0], 1);
+    final signature = raw.sublist(1, 65);
+    final publicKey = account.publicKey.length == 33
+        ? account.publicKey.sublist(1)
+        : account.publicKey;
+    expect(
+      Ed25519Verifier.fromKeyBytes(publicKey).verify(plan.message, signature),
+      isTrue,
+    );
+  });
+
+  test('SPL token balances use the mint filter', () async {
+    final client = MockClient((request) async {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['method'], 'getTokenAccountsByOwner');
+      final params = body['params'] as List;
+      final filter = params[1] as Map;
+      final mint = filter['mint'];
+      final value = mint == defaultSolanaTokens.first.mint
+          ? [
+              {
+                'pubkey': Base58Encoder.encode(List<int>.filled(32, 9)),
+                'account': {
+                  'data': {
+                    'parsed': {
+                      'info': {
+                        'tokenAmount': {'amount': '1234500'},
+                      },
+                    },
+                  },
+                },
+              },
+            ]
+          : <dynamic>[];
+      return http.Response(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          'id': body['id'],
+          'result': {'value': value},
+        }),
+        200,
+      );
+    });
+    final service = SolanaService(
+      network: SolanaNetworks.mainnet,
+      client: client,
+      killSwitch: () => false,
+    );
+    addTearDown(service.dispose);
+    final rows = await service.tokenBalances(
+      '11111111111111111111111111111111',
+      defaultSolanaTokens,
+    );
+    expect(rows.first.amount, BigInt.from(1234500));
+    expect(rows.first.hasAccount, isTrue);
+    expect(rows.last.hasAccount, isFalse);
   });
 
   test('Solana service reads balance, history and health', () async {

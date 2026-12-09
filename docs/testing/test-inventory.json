@@ -515,11 +515,11 @@
       "tests": 1
     },
     {
-      "lines": 150,
+      "lines": 225,
       "path": "test/solana_test.dart",
-      "sha256": "7d347133bead1bbdc07e55d8246bdb7329b98e219dcc3b490e8d60e275019895",
+      "sha256": "d4972e0099037907f75d15cd9002d5956e1e698cbb69d4651755e42c8820a65e",
       "tags": [],
-      "tests": 7
+      "tests": 9
     },
     {
       "lines": 115,
@@ -700,5 +700,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 572
+  "testCount": 574
 }

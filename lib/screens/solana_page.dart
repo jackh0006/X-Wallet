@@ -6,7 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../solana/solana_service.dart';
+import '../solana/solana_token.dart';
 import '../solana/solana_wallet.dart';
+import '../wallet_core.dart';
 import '../widgets/hold_to_confirm.dart';
 import 'common.dart';
 
@@ -39,6 +41,7 @@ class _SolanaPageState extends State<SolanaPage> {
   SolanaAccount? _account;
   BigInt? _lamports;
   List<SolanaHistoryRow> _history = const [];
+  List<SolanaTokenBalance> _tokenBalances = const [];
   bool _loading = false;
   bool _sending = false;
   String? _error;
@@ -138,11 +141,13 @@ class _SolanaPageState extends State<SolanaPage> {
       final results = await Future.wait([
         service.balance(account.address),
         service.history(account.address),
+        service.tokenBalances(account.address, appState.solanaTokens),
       ]);
       if (!mounted) return;
       setState(() {
         _lamports = results[0] as BigInt;
         _history = results[1] as List<SolanaHistoryRow>;
+        _tokenBalances = results[2] as List<SolanaTokenBalance>;
         _loading = false;
       });
     } catch (error) {
@@ -279,6 +284,10 @@ class _SolanaPageState extends State<SolanaPage> {
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
             if (_showOverview) _heroCard(account),
+            if (_showOverview && account != null) ...[
+              const SizedBox(height: 14),
+              _tokensCard(),
+            ],
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
               InfoCard(
@@ -434,6 +443,216 @@ class _SolanaPageState extends State<SolanaPage> {
         ],
       ),
     );
+  }
+
+  Widget _tokensCard() {
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Tokens',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'USDT and USDC use SPL token accounts. Receiving requires the '
+            'sender to create your token account; this build does not create '
+            'one automatically.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+          ),
+          const SizedBox(height: 6),
+          if (_tokenBalances.isEmpty)
+            const Text(
+              'No token balances loaded yet.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            )
+          else
+            for (final row in _tokenBalances)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: ClipOval(
+                  child: Image.asset(
+                    row.token.logoAsset ?? 'assets/tokens/sol.png',
+                    width: 30,
+                    height: 30,
+                    errorBuilder: (_, _, _) => const Icon(Icons.paid, size: 26),
+                  ),
+                ),
+                title: Text(
+                  '${WalletCore.formatUnits(row.amount, row.token.decimals)} '
+                  '${row.token.symbol}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  row.hasAccount
+                      ? 'SPL token account ready'
+                      : 'No token account yet',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                trailing: TextButton(
+                  onPressed: row.hasAccount ? () => _sendToken(row) : null,
+                  child: const Text('Send'),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _sendToken(SolanaTokenBalance row) async {
+    final account = _account;
+    final service = _service;
+    if (account == null || service == null || _sending) return;
+    final to = TextEditingController();
+    final amount = TextEditingController();
+    var recipient = '';
+    var destination = '';
+    var raw = BigInt.zero;
+    String? error;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('Send ${row.token.symbol}'),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: to,
+                  decoration: const InputDecoration(
+                    labelText: 'Recipient Solana address',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Amount (${row.token.symbol})',
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                const Text(
+                  'The recipient must already have a token account for this '
+                  'mint. This build does not create one automatically.',
+                  style: TextStyle(fontSize: 11.5, color: Color(0xFF6E6E6E)),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                recipient = to.text.trim();
+                if (!SolanaWallet.isValidAddress(recipient)) {
+                  setDialogState(() => error = 'Enter a valid Solana address.');
+                  return;
+                }
+                try {
+                  raw = _parseTokenAmount(amount.text, row.token.decimals);
+                } catch (e) {
+                  setDialogState(() => error = '$e');
+                  return;
+                }
+                if (raw <= BigInt.zero) {
+                  setDialogState(() => error = 'Enter an amount above zero.');
+                  return;
+                }
+                final found = await service.tokenAccountFor(
+                  recipient,
+                  row.token.mint,
+                );
+                if (found == null) {
+                  setDialogState(
+                    () => error =
+                        'That address has no ${row.token.symbol} token account.',
+                  );
+                  return;
+                }
+                destination = found;
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext, true);
+                }
+              },
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+    to.dispose();
+    amount.dispose();
+    if (approved != true || !mounted) return;
+    final held = await showHoldToConfirm(
+      context,
+      title: 'Sign and broadcast ${row.token.symbol}?',
+      message:
+          'This signs the exact SPL transfer shown. Releasing early cancels; '
+          'nothing is signed or sent.',
+    );
+    if (!held || !mounted) return;
+    setState(() => _sending = true);
+    try {
+      final blockhash = await service.latestBlockhash();
+      final plan = SolanaWallet.buildTokenTransfer(
+        from: account,
+        sourceTokenAccount: row.tokenAccount,
+        destinationTokenAccount: destination,
+        amount: raw,
+        blockhash: blockhash,
+      );
+      final signature = await service.sendTransfer(plan);
+      if (!mounted) return;
+      showInfo(context, 'Broadcast accepted. Signature: $signature');
+      final confirmed = await service.waitConfirmed(signature);
+      if (!mounted) return;
+      if (!confirmed) {
+        showError(
+          context,
+          'Not confirmed within 90 seconds. Check the signature before retrying.',
+        );
+      }
+      await _refresh();
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  BigInt _parseTokenAmount(String value, int decimals) {
+    final text = value.trim().replaceAll(',', '');
+    if (!RegExp('^\\d+(\\.\\d{0,$decimals})?\$').hasMatch(text)) {
+      throw const SolanaWalletException('Invalid token amount.');
+    }
+    final parts = text.split('.');
+    final fraction = parts.length == 1
+        ? ''
+        : parts[1].padRight(decimals, '0').substring(0, decimals);
+    return BigInt.parse(parts[0]) * BigInt.from(10).pow(decimals) +
+        BigInt.parse(fraction.isEmpty ? '0' : fraction);
   }
 
   Widget _sendCard(SolanaAccount? account) => InfoCard(

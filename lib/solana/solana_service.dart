@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../net/privacy_client.dart';
+import 'solana_token.dart';
 import 'solana_wallet.dart';
 
 class SolanaServiceException implements Exception {
@@ -87,6 +88,73 @@ class SolanaService {
       );
     }
     return decoded['result'];
+  }
+
+  static const tokenProgramId = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+
+  Future<List<SolanaTokenBalance>> tokenBalances(
+    String owner,
+    List<SolanaToken> tokens,
+  ) async {
+    final out = <SolanaTokenBalance>[];
+    for (final token in tokens) {
+      final result = await _call('getTokenAccountsByOwner', [
+        owner,
+        {'mint': token.mint},
+        {'encoding': 'jsonParsed'},
+      ]);
+      final values = result is Map ? result['value'] : null;
+      if (values is! List || values.isEmpty) {
+        out.add(
+          SolanaTokenBalance(
+            token: token,
+            amount: BigInt.zero,
+            tokenAccount: '',
+          ),
+        );
+        continue;
+      }
+      final first = values.first is Map ? values.first as Map : const {};
+      final info =
+          ((first['account'] as Map?)?['data'] as Map?)?['parsed'] as Map?;
+      final parsed = info?['info'] as Map?;
+      final amountText = (parsed?['tokenAmount'] as Map?)?['amount'];
+      out.add(
+        SolanaTokenBalance(
+          token: token,
+          amount: BigInt.tryParse('$amountText') ?? BigInt.zero,
+          tokenAccount: '${first['pubkey'] ?? ''}',
+        ),
+      );
+    }
+    return out;
+  }
+
+  Future<String?> tokenAccountFor(String owner, String mint) async {
+    final result = await _call('getTokenAccountsByOwner', [
+      owner,
+      {'mint': mint},
+      {'encoding': 'jsonParsed'},
+    ]);
+    final values = result is Map ? result['value'] : null;
+    if (values is! List || values.isEmpty) return null;
+    return '${(values.first as Map)['pubkey'] ?? ''}';
+  }
+
+  Future<int> mintDecimals(String mint) async {
+    final result = await _call('getAccountInfo', [
+      mint,
+      {'encoding': 'jsonParsed'},
+    ]);
+    final value = result is Map ? result['value'] : null;
+    final data = value is Map ? value['data'] : null;
+    final parsed = data is Map ? data['parsed'] : null;
+    final info = parsed is Map ? parsed['info'] : null;
+    final decimals = info is Map ? (info['decimals'] as num?)?.toInt() : null;
+    if (decimals == null) {
+      throw const SolanaServiceException('Mint account has no decimals.');
+    }
+    return decimals;
   }
 
   Future<BigInt> balance(String address) async {

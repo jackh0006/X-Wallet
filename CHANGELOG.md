@@ -3,6 +3,12 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.6.0 — 2026-12-09
+
+- Add Solana SPL USDT/USDC balances, token transfer and on-chain mint add.
+- Token sends require the recipient to already have a token account; ATA
+  creation is deliberately not enabled yet.
+
 ## 2.5.0 — 2026-12-09
 
 - Add native Solana mainnet/devnet: BIP44/SLIP-0010 ed25519 keys, base58

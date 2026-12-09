@@ -1,0 +1,66 @@
+class SolanaToken {
+  const SolanaToken({
+    required this.mint,
+    required this.symbol,
+    required this.name,
+    required this.decimals,
+    this.logoAsset,
+    this.isDefault = false,
+  });
+
+  final String mint;
+  final String symbol;
+  final String name;
+  final int decimals;
+  final String? logoAsset;
+  final bool isDefault;
+
+  Map<String, dynamic> toJson() => {
+    'mint': mint,
+    'symbol': symbol,
+    'name': name,
+    'decimals': decimals,
+    if (logoAsset != null) 'logoAsset': logoAsset,
+  };
+
+  factory SolanaToken.fromJson(Map<String, dynamic> json) => SolanaToken(
+    mint: '${json['mint'] ?? ''}',
+    symbol: '${json['symbol'] ?? ''}',
+    name: '${json['name'] ?? ''}',
+    decimals: (json['decimals'] as num?)?.toInt() ?? 0,
+    logoAsset: json['logoAsset']?.toString(),
+  );
+}
+
+const defaultSolanaTokens = <SolanaToken>[
+  SolanaToken(
+    mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
+    symbol: 'USDT',
+    name: 'Tether USD',
+    decimals: 6,
+    logoAsset: 'assets/tokens/usdt.png',
+    isDefault: true,
+  ),
+  SolanaToken(
+    mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+    symbol: 'USDC',
+    name: 'USD Coin',
+    decimals: 6,
+    logoAsset: 'assets/tokens/usdc.png',
+    isDefault: true,
+  ),
+];
+
+class SolanaTokenBalance {
+  const SolanaTokenBalance({
+    required this.token,
+    required this.amount,
+    required this.tokenAccount,
+  });
+
+  final SolanaToken token;
+  final BigInt amount;
+  final String tokenAccount;
+
+  bool get hasAccount => tokenAccount.isNotEmpty;
+}
