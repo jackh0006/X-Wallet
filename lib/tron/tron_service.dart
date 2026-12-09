@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:blockchain_utils/blockchain_utils.dart'
-    show BytesUtils, QuickCrypto;
+    show BigRational, BytesUtils, QuickCrypto;
 import 'package:http/http.dart' as http;
 
 import '../net/privacy_client.dart';
+import 'tron_swap.dart';
 import 'tron_token.dart';
 import 'tron_wallet.dart';
 
@@ -149,6 +150,46 @@ class TronTokenTransferPlan {
   final String toAddress;
   final String contract;
   final BigInt amount;
+  final int feeLimitSun;
+
+  String get signatureHex => BytesUtils.toHexString(signature);
+
+  Map<String, dynamic> broadcastJson() => {
+    'visible': false,
+    'txID': txId,
+    'raw_data': rawDataJson,
+    'raw_data_hex': rawDataHex,
+    'signature': [signatureHex],
+  };
+}
+
+class TronContractCallPlan {
+  const TronContractCallPlan({
+    required this.txId,
+    required this.rawData,
+    required this.rawDataHex,
+    required this.rawDataJson,
+    required this.signature,
+    required this.ownerAddress,
+    required this.contract,
+    required this.functionName,
+    required this.functionSelector,
+    required this.parameter,
+    required this.callValueSun,
+    required this.feeLimitSun,
+  });
+
+  final String txId;
+  final List<int> rawData;
+  final String rawDataHex;
+  final Map<String, dynamic> rawDataJson;
+  final List<int> signature;
+  final String ownerAddress;
+  final String contract;
+  final String functionName;
+  final String functionSelector;
+  final String parameter;
+  final BigInt callValueSun;
   final int feeLimitSun;
 
   String get signatureHex => BytesUtils.toHexString(signature);
@@ -538,6 +579,571 @@ class TronService {
     }
   }
 
+  /// Conservative caller-side energy cap for a SunSwap V2 swap. It is a cap,
+  /// not a fee; unused energy is not charged.
+  static const int defaultSwapFeeLimitSun = 300000000;
+
+  bool _sunSwapVerified = false;
+  final Map<String, TronPairInfo?> _pairCache = {};
+
+  /// Reads `allowance(owner, spender)` from a TRC20 contract.
+  Future<BigInt> trc20Allowance({
+    required String owner,
+    required String token,
+    required String spender,
+  }) async {
+    final ownerHex = TronWallet.addressToHex41(owner);
+    final tokenHex = TronWallet.addressToHex41(token);
+    final map = await _triggerConstant(
+      ownerAddressHex: ownerHex,
+      contractAddressHex: tokenHex,
+      functionSelector: TronTokenAbi.allowanceFunction,
+      parameter: TronTokenAbi.allowanceParameter(owner, spender),
+    );
+    final result = _constantResult(map).first;
+    try {
+      return TronTokenAbi.decodeUint(result);
+    } on TronTokenException catch (error) {
+      throw TronServiceException('TRC20 allowance result is invalid: $error');
+    }
+  }
+
+  /// Calls the verified SunSwap router `getAmountsOut(amountIn, path)`.
+  Future<List<BigInt>> tokenAmountsOut({
+    required BigInt amountIn,
+    required List<String> path,
+  }) async {
+    if (amountIn <= BigInt.zero) {
+      throw const TronServiceException('Swap amount must be above zero.');
+    }
+    if (path.length < 2 || path.length > 4) {
+      throw const TronServiceException(
+        'SunSwap path must contain 2 to 4 verified addresses.',
+      );
+    }
+    final map = await _triggerConstant(
+      ownerAddressHex: _zeroOwnerHex,
+      contractAddressHex: TronWallet.addressToHex41(TronSwapContracts.router),
+      functionSelector: TronTokenAbi.getAmountsOutFunction,
+      parameter: TronTokenAbi.getAmountsOutParameter(amountIn, path),
+    );
+    final result = _constantResult(map).first;
+    List<BigInt> amounts;
+    try {
+      amounts = TronTokenAbi.decodeUintArray(result);
+    } on TronTokenException catch (error) {
+      throw TronServiceException(
+        'SunSwap getAmountsOut result is invalid: $error',
+      );
+    }
+    if (amounts.length != path.length ||
+        amounts.first != amountIn ||
+        amounts.any((amount) => amount <= BigInt.zero)) {
+      throw const TronServiceException(
+        'SunSwap getAmountsOut returned an inconsistent amount array.',
+      );
+    }
+    return amounts;
+  }
+
+  /// Reads the verified factory pair and its reserves. Returns null when the
+  /// factory has no pair for the two tokens.
+  Future<TronPairInfo?> pairInfo(String tokenA, String tokenB) async {
+    final key = ([tokenA, tokenB]..sort()).join(':');
+    if (_pairCache.containsKey(key)) return _pairCache[key];
+    final factoryHex = TronWallet.addressToHex41(TronSwapContracts.factory);
+    final pairMap = await _triggerConstant(
+      ownerAddressHex: _zeroOwnerHex,
+      contractAddressHex: factoryHex,
+      functionSelector: TronTokenAbi.getPairFunction,
+      parameter: TronTokenAbi.getPairParameter(tokenA, tokenB),
+    );
+    final pairWord = _normalizedWord(_constantResult(pairMap).first);
+    if (pairWord == '0' * 64) {
+      _pairCache[key] = null;
+      return null;
+    }
+    final pair = TronTokenAbi.decodeAddressWord(pairWord);
+    final pairHex = TronWallet.addressToHex41(pair);
+    final reservesMap = await _triggerConstant(
+      ownerAddressHex: _zeroOwnerHex,
+      contractAddressHex: pairHex,
+      functionSelector: TronTokenAbi.getReservesFunction,
+      parameter: '',
+    );
+    final reservesHex = _stripHex(_constantResult(reservesMap).first);
+    if (reservesHex.length < 192) {
+      throw const TronServiceException(
+        'SunSwap pair reserves result is malformed.',
+      );
+    }
+    final reserve0 = TronTokenAbi.decodeUint(reservesHex.substring(0, 64));
+    final reserve1 = TronTokenAbi.decodeUint(reservesHex.substring(64, 128));
+    final token0 = await _constantAddress(pairHex, TronTokenAbi.token0Function);
+    final token1 = await _constantAddress(pairHex, TronTokenAbi.token1Function);
+    final info = TronPairInfo(
+      pair: pair,
+      token0: token0,
+      token1: token1,
+      reserve0: reserve0,
+      reserve1: reserve1,
+    );
+    _pairCache[key] = info;
+    return info;
+  }
+
+  /// Proves the hardcoded SunSwap V2 defaults against the live chain:
+  /// router.factory() must be [TronSwapContracts.factory],
+  /// router.WETH() must be [TronSwapContracts.wtrx], the WTRX/USDT pair must
+  /// exist with positive reserves, and getAmountsOut must return a live quote.
+  Future<void> verifySunSwap() async {
+    if (network.isTestnet) {
+      throw const TronServiceException(
+        'SunSwap swaps are enabled on Tron mainnet only.',
+      );
+    }
+    if (_sunSwapVerified) return;
+    try {
+      final routerHex = TronWallet.addressToHex41(TronSwapContracts.router);
+      final factory = await _constantAddress(routerHex, 'factory()');
+      if (factory != TronSwapContracts.factory) {
+        throw TronServiceException(
+          'Router factory is $factory, expected ${TronSwapContracts.factory}.',
+        );
+      }
+      final weth = await _constantAddress(routerHex, 'WETH()');
+      if (weth != TronSwapContracts.wtrx) {
+        throw TronServiceException(
+          'Router WETH is $weth, expected ${TronSwapContracts.wtrx}.',
+        );
+      }
+      final pair = await pairInfo(
+        TronSwapContracts.wtrx,
+        TronSwapContracts.usdt,
+      );
+      if (pair == null ||
+          pair.reserve0 <= BigInt.zero ||
+          pair.reserve1 <= BigInt.zero) {
+        throw const TronServiceException(
+          'WTRX/USDT pair has no positive reserves.',
+        );
+      }
+      final probe = await tokenAmountsOut(
+        amountIn: BigInt.from(1000000),
+        path: [TronSwapContracts.wtrx, TronSwapContracts.usdt],
+      );
+      if (probe.length != 2 || probe.last <= BigInt.zero) {
+        throw const TronServiceException(
+          'WTRX/USDT getAmountsOut probe returned no output.',
+        );
+      }
+      _sunSwapVerified = true;
+    } catch (error) {
+      throw TronServiceException(
+        'SunSwap contract verification failed: $error',
+      );
+    }
+  }
+
+  /// Quotes an exact-input SunSwap V2 swap. Candidate paths are verified with
+  /// `getAmountsOut`; the best verified output wins, and no local price is
+  /// ever invented.
+  Future<TronSwapQuote> quoteSunSwap({
+    required TronSwapAsset input,
+    required TronSwapAsset output,
+    required BigInt amountIn,
+    required int slippageBps,
+    int deadlineSeconds = 1200,
+  }) async {
+    if (network.isTestnet) {
+      throw const TronServiceException(
+        'SunSwap swaps are enabled on Tron mainnet only.',
+      );
+    }
+    if (amountIn <= BigInt.zero) {
+      throw const TronServiceException('Swap amount must be above zero.');
+    }
+    if (slippageBps < 0 || slippageBps > 10000) {
+      throw const TronServiceException('Slippage must be between 0% and 100%.');
+    }
+    if (deadlineSeconds < 60 || deadlineSeconds > 1200) {
+      throw const TronServiceException(
+        'Swap deadline must be between 1 and 20 minutes.',
+      );
+    }
+    await verifySunSwap();
+    final candidates = tronSwapPathCandidates(input: input, output: output);
+    final successes = <(List<String>, List<BigInt>)>[];
+    Object? lastError;
+    for (final path in candidates) {
+      try {
+        final amounts = await tokenAmountsOut(amountIn: amountIn, path: path);
+        if (amounts.length == path.length && amounts.last > BigInt.zero) {
+          successes.add((path, amounts));
+        }
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (successes.isEmpty) {
+      throw TronServiceException(
+        'No verified SunSwap path returned a quote.'
+        '${lastError == null ? '' : ' Last error: $lastError'}',
+      );
+    }
+    successes.sort((a, b) {
+      final byOutput = b.$2.last.compareTo(a.$2.last);
+      return byOutput != 0 ? byOutput : a.$1.length.compareTo(b.$1.length);
+    });
+    final chosen = successes.first;
+    final amountOut = chosen.$2.last;
+    final amountOutMin =
+        amountOut * BigInt.from(10000 - slippageBps) ~/ BigInt.from(10000);
+    if (amountOutMin <= BigInt.zero) {
+      throw const TronServiceException(
+        'Minimum received rounds down to zero; increase the amount or reduce '
+        'slippage.',
+      );
+    }
+    final deadline =
+        DateTime.now().millisecondsSinceEpoch ~/ 1000 + deadlineSeconds;
+    final function = TronSwapFunction.forAssets(input, output);
+    BigInt? reserveIn;
+    BigInt? reserveOut;
+    BigRational? priceImpact;
+    if (chosen.$1.length == 2) {
+      try {
+        final pair = await pairInfo(chosen.$1[0], chosen.$1[1]);
+        if (pair != null) {
+          final inReserve = pair.reserveFor(chosen.$1[0]);
+          final outReserve = pair.reserveFor(chosen.$1[1]);
+          if (inReserve != null &&
+              outReserve != null &&
+              inReserve > BigInt.zero &&
+              outReserve > BigInt.zero) {
+            reserveIn = inReserve;
+            reserveOut = outReserve;
+            final expectedWithFee = BigRational(
+              amountIn * BigInt.from(997) * outReserve,
+              denominator: inReserve * BigInt.from(1000),
+            );
+            var impact =
+                BigRational.one - (BigRational(amountOut) / expectedWithFee);
+            if (impact.isNegative) impact = BigRational.zero;
+            priceImpact = impact;
+          }
+        }
+      } catch (_) {
+        // Reserves are optional; the verified amounts above are still usable.
+      }
+    }
+    return TronSwapQuote(
+      input: input,
+      output: output,
+      path: chosen.$1,
+      amountIn: amountIn,
+      amountOut: amountOut,
+      amountOutMin: amountOutMin,
+      slippageBps: slippageBps,
+      deadline: deadline,
+      callValueSun: input.isTrx ? amountIn : BigInt.zero,
+      functionName: function.name,
+      selector: function.selector,
+      reserveIn: reserveIn,
+      reserveOut: reserveOut,
+      priceImpact: priceImpact,
+    );
+  }
+
+  /// Builds a generic TriggerSmartContract call through the node, verifies the
+  /// exact owner/contract/calldata/call_value/fee_limit/txID, and signs the
+  /// SHA-256 digest locally. Used by both TRC20 transfers and SunSwap.
+  Future<TronContractCallPlan> buildContractCall({
+    required TronAccount from,
+    required String contract,
+    required String functionName,
+    required String functionSelector,
+    required String parameter,
+    required BigInt callValueSun,
+    required int feeLimitSun,
+    bool Function()? canSign,
+  }) async {
+    final contractText = contract.trim();
+    if (!TronWallet.isValidAddress(contractText)) {
+      throw const TronWalletException('Invalid contract address.');
+    }
+    if (!RegExp(r'^[0-9a-fA-F]{8}$').hasMatch(functionSelector)) {
+      throw const TronWalletException('Invalid contract function selector.');
+    }
+    final parameterText = parameter.trim().toLowerCase();
+    if (parameterText.isNotEmpty &&
+        (parameterText.length.isOdd ||
+            !RegExp(r'^[0-9a-fA-F]+$').hasMatch(parameterText))) {
+      throw const TronWalletException('Invalid contract call parameter.');
+    }
+    if (callValueSun < BigInt.zero || callValueSun > TronWallet.maxInt64) {
+      throw const TronWalletException('TRX call value is invalid.');
+    }
+    if (feeLimitSun <= 0 || BigInt.from(feeLimitSun) > TronWallet.maxInt64) {
+      throw const TronWalletException('Contract fee limit is invalid.');
+    }
+    final ownerHex = from.addressHex;
+    final contractHex = TronWallet.addressToHex41(contractText);
+    final expectedData = '${functionSelector.toLowerCase()}$parameterText';
+    final map = await _post('/wallet/triggersmartcontract', {
+      'owner_address': ownerHex,
+      'contract_address': contractHex,
+      'function_selector': functionName,
+      'parameter': parameterText,
+      'fee_limit': feeLimitSun,
+      'call_value': callValueSun.toInt(),
+      'visible': false,
+    });
+    final result = map['result'];
+    if (result is Map &&
+        (result['result'] == false || result['code'] != null)) {
+      final code = '${result['code'] ?? map['code'] ?? 'CONTRACT_CALL_FAILED'}';
+      final message = _decodeMessage(result['message'] ?? map['message']);
+      throw TronServiceException(
+        'The Tron node refused to build the contract call ($code)'
+        '${message.isEmpty ? '.' : ': $message'}',
+      );
+    }
+    final tx = map['transaction'];
+    if (tx is! Map) {
+      throw const TronServiceException(
+        'The Tron node returned no contract transaction.',
+      );
+    }
+    final rawDataHex = '${tx['raw_data_hex'] ?? ''}'.trim();
+    final rawDataJson = tx['raw_data'];
+    final txId = '${tx['txID'] ?? ''}'.trim();
+    if (rawDataJson is! Map ||
+        rawDataHex.isEmpty ||
+        rawDataHex.length.isOdd ||
+        !RegExp(r'^[0-9a-fA-F]+$').hasMatch(rawDataHex)) {
+      throw const TronServiceException(
+        'The Tron node returned an invalid contract transaction.',
+      );
+    }
+    final rawData = BytesUtils.fromHexString(rawDataHex);
+    final digest = QuickCrypto.sha256Hash(rawData);
+    final expectedTxId = BytesUtils.toHexString(digest);
+    if (txId.toLowerCase() != expectedTxId) {
+      throw const TronServiceException(
+        'Contract txID does not match SHA-256(raw_data_hex). Nothing was '
+        'signed.',
+      );
+    }
+    _verifyContractRawData(
+      rawData: rawData,
+      rawDataJson: Map<String, dynamic>.from(rawDataJson),
+      expectedOwnerHex: ownerHex,
+      expectedContractHex: contractHex,
+      expectedDataHex: expectedData,
+      expectedCallValue: callValueSun.toInt(),
+      expectedFeeLimit: feeLimitSun,
+    );
+    if (canSign != null && !canSign()) {
+      throw const TronServiceException(
+        'The wallet session changed before signing. Nothing was signed.',
+      );
+    }
+    final signature = from.signDigest(digest);
+    TronWallet.verifySignature(
+      from: from,
+      digest: digest,
+      signature: signature,
+    );
+    return TronContractCallPlan(
+      txId: txId,
+      rawData: rawData,
+      rawDataHex: rawDataHex,
+      rawDataJson: Map<String, dynamic>.from(rawDataJson),
+      signature: signature,
+      ownerAddress: from.address,
+      contract: contractText,
+      functionName: functionName,
+      functionSelector: functionSelector.toLowerCase(),
+      parameter: parameterText,
+      callValueSun: callValueSun,
+      feeLimitSun: feeLimitSun,
+    );
+  }
+
+  /// Builds an exact-amount `approve(router, amount)` and refuses when the
+  /// current allowance already covers the swap. No unlimited approval is ever
+  /// built.
+  Future<TronContractCallPlan> buildApprove({
+    required TronAccount from,
+    required TronToken token,
+    required BigInt amount,
+    int feeLimitSun = defaultTokenFeeLimitSun,
+    bool Function()? canSign,
+  }) async {
+    if (amount <= BigInt.zero || amount > TronTokenAbi.maxUint256) {
+      throw const TronWalletException('Approval amount is invalid.');
+    }
+    final allowance = await trc20Allowance(
+      owner: from.address,
+      token: token.contract,
+      spender: TronSwapContracts.router,
+    );
+    if (allowance >= amount) {
+      throw const TronServiceException(
+        'The current allowance already covers this swap; no approval is '
+        'needed.',
+      );
+    }
+    return buildContractCall(
+      from: from,
+      contract: token.contract,
+      functionName: TronTokenAbi.approveFunction,
+      functionSelector: TronTokenAbi.approveSelector,
+      parameter: TronTokenAbi.approveParameter(
+        TronSwapContracts.router,
+        amount,
+      ),
+      callValueSun: BigInt.zero,
+      feeLimitSun: feeLimitSun,
+      canSign: canSign,
+    );
+  }
+
+  /// Builds the verified SunSwap V2 router call. The recipient is always the
+  /// wallet owner; no caller-supplied `to` is accepted.
+  Future<TronContractCallPlan> buildSunSwap({
+    required TronAccount from,
+    required TronSwapQuote quote,
+    int feeLimitSun = defaultSwapFeeLimitSun,
+    bool Function()? canSign,
+  }) async {
+    if (quote.path.length < 2 || quote.path.length > 4) {
+      throw const TronServiceException('SunSwap path is invalid.');
+    }
+    if (quote.amountIn <= BigInt.zero ||
+        quote.amountOutMin <= BigInt.zero ||
+        quote.amountOutMin > quote.amountOut) {
+      throw const TronServiceException(
+        'SunSwap quote amounts or minimum received are invalid.',
+      );
+    }
+    if (!quote.input.isTrx && quote.callValueSun != BigInt.zero) {
+      throw const TronServiceException(
+        'A token-input swap must not attach TRX call value.',
+      );
+    }
+    final inputContract = quote.input.contract;
+    if (quote.input.isTrx) {
+      if (quote.path.first != TronSwapContracts.wtrx ||
+          quote.callValueSun != quote.amountIn) {
+        throw const TronServiceException(
+          'TRX-input swap path or call value is inconsistent.',
+        );
+      }
+    } else if (quote.path.first != inputContract) {
+      throw const TronServiceException(
+        'Swap path does not start with the input token.',
+      );
+    }
+    final outputContract = quote.output.contract;
+    if (quote.output.isTrx) {
+      if (quote.path.last != TronSwapContracts.wtrx ||
+          quote.callValueSun != BigInt.zero) {
+        throw const TronServiceException(
+          'TRX-output swap path or call value is inconsistent.',
+        );
+      }
+    } else if (quote.path.last != outputContract) {
+      throw const TronServiceException(
+        'Swap path does not end with the output token.',
+      );
+    }
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (quote.deadline <= now + 30 || quote.deadline > now + 1200) {
+      throw const TronServiceException(
+        'The swap quote deadline has expired or is out of bounds. Get a new '
+        'quote.',
+      );
+    }
+    final function = TronSwapFunction.forAssets(quote.input, quote.output);
+    if (quote.functionName != function.name ||
+        quote.selector != function.selector) {
+      throw const TronServiceException(
+        'The swap function does not match the verified direction.',
+      );
+    }
+    final to = from.address;
+    final parameter = quote.input.isTrx
+        ? TronTokenAbi.swapExactETHForTokensParameter(
+            amountOutMin: quote.amountOutMin,
+            path: quote.path,
+            to: to,
+            deadline: quote.deadline,
+          )
+        : quote.output.isTrx
+        ? TronTokenAbi.swapExactTokensForETHParameter(
+            amountIn: quote.amountIn,
+            amountOutMin: quote.amountOutMin,
+            path: quote.path,
+            to: to,
+            deadline: quote.deadline,
+          )
+        : TronTokenAbi.swapExactTokensForTokensParameter(
+            amountIn: quote.amountIn,
+            amountOutMin: quote.amountOutMin,
+            path: quote.path,
+            to: to,
+            deadline: quote.deadline,
+          );
+    return buildContractCall(
+      from: from,
+      contract: TronSwapContracts.router,
+      functionName: function.name,
+      functionSelector: function.selector,
+      parameter: parameter,
+      callValueSun: quote.callValueSun,
+      feeLimitSun: feeLimitSun,
+      canSign: canSign,
+    );
+  }
+
+  Future<TronBroadcastResult> broadcastContractCall(
+    TronContractCallPlan plan,
+  ) => _broadcast(plan.broadcastJson(), plan.txId);
+
+  Future<String> _constantAddress(
+    String contractHex,
+    String functionSelector, [
+    String parameter = '',
+  ]) async {
+    final map = await _triggerConstant(
+      ownerAddressHex: _zeroOwnerHex,
+      contractAddressHex: contractHex,
+      functionSelector: functionSelector,
+      parameter: parameter,
+    );
+    return TronTokenAbi.decodeAddressWord(_constantResult(map).first);
+  }
+
+  static String _normalizedWord(String input) {
+    var text = input.trim().toLowerCase();
+    if (text.startsWith('0x')) text = text.substring(2);
+    if (text.length > 64 || !RegExp(r'^[0-9a-f]*$').hasMatch(text)) {
+      throw const TronServiceException('Contract address word is malformed.');
+    }
+    return text.padLeft(64, '0');
+  }
+
+  static String _stripHex(String input) {
+    var text = input.trim().toLowerCase();
+    if (text.startsWith('0x')) text = text.substring(2);
+    if (text.isEmpty || !RegExp(r'^[0-9a-f]+$').hasMatch(text)) {
+      throw const TronServiceException('Contract result is not hex.');
+    }
+    return text;
+  }
+
   /// Builds a `transfer(address,uint256)` through `wallet/triggersmartcontract`,
   /// verifies the node's raw_data/txID against the exact transfer requested,
   /// then signs SHA-256(raw_data) locally.
@@ -561,79 +1167,22 @@ class TronService {
     if (feeLimitSun <= 0 || BigInt.from(feeLimitSun) > TronWallet.maxInt64) {
       throw const TronWalletException('TRC20 fee limit is invalid.');
     }
-    final ownerHex = from.addressHex;
-    final contractHex = TronWallet.addressToHex41(token.contract);
-    final parameter = TronTokenAbi.transferParameter(to, amount);
-    final expectedData = '${TronTokenAbi.transferSelector}$parameter';
-    final map = await _post('/wallet/triggersmartcontract', {
-      'owner_address': ownerHex,
-      'contract_address': contractHex,
-      'function_selector': TronTokenAbi.transferFunction,
-      'parameter': parameter,
-      'fee_limit': feeLimitSun,
-      'call_value': 0,
-      'visible': false,
-    });
-    final result = map['result'];
-    if (result is Map &&
-        (result['result'] == false || result['code'] != null)) {
-      final code = '${result['code'] ?? map['code'] ?? 'CONTRACT_CALL_FAILED'}';
-      final message = _decodeMessage(result['message'] ?? map['message']);
-      throw TronServiceException(
-        'The Tron node refused to build the TRC20 transfer ($code)'
-        '${message.isEmpty ? '.' : ': $message'}',
-      );
-    }
-    final tx = map['transaction'];
-    if (tx is! Map) {
-      throw const TronServiceException(
-        'The Tron node returned no TRC20 transaction.',
-      );
-    }
-    final rawDataHex = '${tx['raw_data_hex'] ?? ''}'.trim();
-    final rawDataJson = tx['raw_data'];
-    final txId = '${tx['txID'] ?? ''}'.trim();
-    if (rawDataJson is! Map ||
-        rawDataHex.isEmpty ||
-        rawDataHex.length.isOdd ||
-        !RegExp(r'^[0-9a-fA-F]+$').hasMatch(rawDataHex)) {
-      throw const TronServiceException(
-        'The Tron node returned an invalid TRC20 transaction.',
-      );
-    }
-    final rawData = BytesUtils.fromHexString(rawDataHex);
-    final digest = QuickCrypto.sha256Hash(rawData);
-    final expectedTxId = BytesUtils.toHexString(digest);
-    if (txId.toLowerCase() != expectedTxId) {
-      throw const TronServiceException(
-        'TRC20 txID does not match SHA-256(raw_data_hex). Nothing was signed.',
-      );
-    }
-    _verifyTokenRawData(
-      rawData: rawData,
-      rawDataJson: Map<String, dynamic>.from(rawDataJson),
-      expectedOwnerHex: ownerHex,
-      expectedContractHex: contractHex,
-      expectedDataHex: expectedData,
-      expectedFeeLimit: feeLimitSun,
-    );
-    if (canSign != null && !canSign()) {
-      throw const TronServiceException(
-        'The wallet session changed before signing. Nothing was signed.',
-      );
-    }
-    final signature = from.signDigest(digest);
-    TronWallet.verifySignature(
+    final call = await buildContractCall(
       from: from,
-      digest: digest,
-      signature: signature,
+      contract: token.contract,
+      functionName: TronTokenAbi.transferFunction,
+      functionSelector: TronTokenAbi.transferSelector,
+      parameter: TronTokenAbi.transferParameter(to, amount),
+      callValueSun: BigInt.zero,
+      feeLimitSun: feeLimitSun,
+      canSign: canSign,
     );
     return TronTokenTransferPlan(
-      txId: txId,
-      rawData: rawData,
-      rawDataHex: rawDataHex,
-      rawDataJson: Map<String, dynamic>.from(rawDataJson),
-      signature: signature,
+      txId: call.txId,
+      rawData: call.rawData,
+      rawDataHex: call.rawDataHex,
+      rawDataJson: call.rawDataJson,
+      signature: call.signature,
       ownerAddress: from.address,
       toAddress: to,
       contract: token.contract,
@@ -693,33 +1242,36 @@ class TronService {
       if (result['result'] == false || code.isNotEmpty) {
         final label = code.isEmpty ? 'CONTRACT_CALL_FAILED' : code;
         throw TronServiceException(
-          'TRC20 call failed ($label)${message.isEmpty ? '.' : ': $message'}',
+          'Contract call failed ($label)${message.isEmpty ? '.' : ': $message'}',
         );
       }
     }
     final list = map['constant_result'];
     if (list is! List || list.isEmpty) {
       throw const TronServiceException(
-        'TRC20 call returned no value (reverted or not a contract).',
+        'Contract call returned no value (reverted or not a contract).',
       );
     }
     final out = <String>[];
     for (final item in list) {
       final text = '${item ?? ''}'.trim();
       if (text.isEmpty) {
-        throw const TronServiceException('TRC20 call returned an empty value.');
+        throw const TronServiceException(
+          'Contract call returned an empty value.',
+        );
       }
       out.add(text);
     }
     return out;
   }
 
-  void _verifyTokenRawData({
+  void _verifyContractRawData({
     required List<int> rawData,
     required Map<String, dynamic> rawDataJson,
     required String expectedOwnerHex,
     required String expectedContractHex,
     required String expectedDataHex,
+    required int expectedCallValue,
     required int expectedFeeLimit,
   }) {
     final rawFields = _parseProto(rawData);
@@ -764,9 +1316,10 @@ class TronService {
         'Nothing was signed.',
       );
     }
-    if (callValue != 0 || callTokenValue != 0 || tokenId != 0) {
+    if (callValue != expectedCallValue || callTokenValue != 0 || tokenId != 0) {
       throw const TronServiceException(
-        'TRC20 raw_data contains an unexpected value transfer.',
+        'Contract raw_data call_value or token value does not match the '
+        'request. Nothing was signed.',
       );
     }
     final feeLimit = _optionalVarint(rawFields, 18) ?? 0;
@@ -815,10 +1368,24 @@ class TronService {
     if (value is! Map) {
       throw const TronServiceException('TRC20 raw_data JSON value is missing.');
     }
-    final jsonCallValue = value['call_value'];
-    if (jsonCallValue != null && '$jsonCallValue' != '0') {
+    final jsonCallRaw = value['call_value'];
+    var jsonCallValue = 0;
+    if (jsonCallRaw != null) {
+      if (jsonCallRaw is num) {
+        jsonCallValue = jsonCallRaw.toInt();
+      } else {
+        final parsed = int.tryParse('$jsonCallRaw');
+        if (parsed == null) {
+          throw const TronServiceException(
+            'Contract raw_data JSON call_value is malformed.',
+          );
+        }
+        jsonCallValue = parsed;
+      }
+    }
+    if (jsonCallValue != expectedCallValue) {
       throw const TronServiceException(
-        'TRC20 raw_data JSON contains an unexpected value transfer.',
+        'Contract raw_data JSON call_value does not match the request.',
       );
     }
     if ('${value['owner_address'] ?? ''}'.toLowerCase() !=

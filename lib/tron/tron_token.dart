@@ -84,6 +84,29 @@ class TronTokenAbi {
   static const symbolSelector = '95d89b41';
   static const decimalsSelector = '313ce567';
   static const transferFunction = 'transfer(address,uint256)';
+  static const allowanceSelector = 'dd62ed3e';
+  static const approveSelector = '095ea7b3';
+  static const allowanceFunction = 'allowance(address,address)';
+  static const approveFunction = 'approve(address,uint256)';
+  static const getAmountsOutSelector = 'd06ca61f';
+  static const getAmountsOutFunction = 'getAmountsOut(uint256,address[])';
+  static const getReservesSelector = '0902f1ac';
+  static const getReservesFunction = 'getReserves()';
+  static const token0Selector = '0dfe1681';
+  static const token1Selector = 'd21220a7';
+  static const token0Function = 'token0()';
+  static const token1Function = 'token1()';
+  static const getPairSelector = 'e6a43905';
+  static const getPairFunction = 'getPair(address,address)';
+  static const swapExactTokensForTokensSelector = '38ed1739';
+  static const swapExactTokensForTokensFunction =
+      'swapExactTokensForTokens(uint256,uint256,address[],address,uint256)';
+  static const swapExactTokensForETHSelector = '18cbafe5';
+  static const swapExactTokensForETHFunction =
+      'swapExactTokensForETH(uint256,uint256,address[],address,uint256)';
+  static const swapExactETHForTokensSelector = '7ff36ab5';
+  static const swapExactETHForTokensFunction =
+      'swapExactETHForTokens(uint256,address[],address,uint256)';
   static final BigInt maxUint256 = (BigInt.one << 256) - BigInt.one;
 
   /// 32-byte left-padded 20-byte address word (the 0x41 Tron prefix is
@@ -111,6 +134,136 @@ class TronTokenAbi {
 
   static String transferData(String recipient, BigInt amount) =>
       '$transferSelector${transferParameter(recipient, amount)}';
+
+  static String allowanceParameter(String owner, String spender) =>
+      '${addressWord(owner)}${addressWord(spender)}';
+
+  static String approveParameter(String spender, BigInt amount) =>
+      '${addressWord(spender)}${amountWord(amount)}';
+
+  static String getAmountsOutParameter(BigInt amountIn, List<String> path) {
+    _validatePath(path);
+    return '${amountWord(amountIn)}${_word(BigInt.from(64))}'
+        '${_word(BigInt.from(path.length))}'
+        '${path.map(addressWord).join()}';
+  }
+
+  /// ABI `uint256[]` return: offset, length, then that many uint256 words.
+  static List<BigInt> decodeUintArray(String input) {
+    var text = _stripHex(input);
+    if (text.length < 128 || text.length.isOdd) {
+      throw const TronTokenException('Token uint array return is malformed.');
+    }
+    final offset = BigInt.parse(text.substring(0, 64), radix: 16);
+    if (offset > BigInt.from(text.length ~/ 2 - 32) ||
+        offset % BigInt.from(32) != BigInt.zero) {
+      throw const TronTokenException('Token uint array offset is invalid.');
+    }
+    final start = offset.toInt() * 2;
+    if (start + 64 > text.length) {
+      throw const TronTokenException('Token uint array length is missing.');
+    }
+    final length = BigInt.parse(text.substring(start, start + 64), radix: 16);
+    if (length > BigInt.from(64)) {
+      throw const TronTokenException('Token uint array is unreasonably long.');
+    }
+    final count = length.toInt();
+    final dataStart = start + 64;
+    if (dataStart + count * 64 > text.length) {
+      throw const TronTokenException('Token uint array return is truncated.');
+    }
+    return [
+      for (var i = 0; i < count; i++)
+        BigInt.parse(
+          text.substring(dataStart + i * 64, dataStart + (i + 1) * 64),
+          radix: 16,
+        ),
+    ];
+  }
+
+  /// Decodes a 32-byte ABI address word into a base58check Tron address.
+  static String decodeAddressWord(String input) {
+    final text = _stripHex(input);
+    if (text.length > 64) {
+      throw const TronTokenException('Token address return is malformed.');
+    }
+    final word = text.padLeft(64, '0');
+    final address = TronWallet.addressFromHex41('41${word.substring(24)}');
+    if (address == null) {
+      throw const TronTokenException('Token address return is invalid.');
+    }
+    return address;
+  }
+
+  static String swapExactTokensForTokensParameter({
+    required BigInt amountIn,
+    required BigInt amountOutMin,
+    required List<String> path,
+    required String to,
+    required int deadline,
+  }) {
+    _validatePath(path);
+    return '${amountWord(amountIn)}${amountWord(amountOutMin)}'
+        '${_word(BigInt.from(160))}${addressWord(to)}'
+        '${_word(BigInt.from(deadline))}'
+        '${_word(BigInt.from(path.length))}${path.map(addressWord).join()}';
+  }
+
+  static String swapExactTokensForETHParameter({
+    required BigInt amountIn,
+    required BigInt amountOutMin,
+    required List<String> path,
+    required String to,
+    required int deadline,
+  }) {
+    _validatePath(path);
+    return '${amountWord(amountIn)}${amountWord(amountOutMin)}'
+        '${_word(BigInt.from(160))}${addressWord(to)}'
+        '${_word(BigInt.from(deadline))}'
+        '${_word(BigInt.from(path.length))}${path.map(addressWord).join()}';
+  }
+
+  static String swapExactETHForTokensParameter({
+    required BigInt amountOutMin,
+    required List<String> path,
+    required String to,
+    required int deadline,
+  }) {
+    _validatePath(path);
+    return '${amountWord(amountOutMin)}${_word(BigInt.from(128))}'
+        '${addressWord(to)}${_word(BigInt.from(deadline))}'
+        '${_word(BigInt.from(path.length))}${path.map(addressWord).join()}';
+  }
+
+  static String getPairParameter(String tokenA, String tokenB) =>
+      '${addressWord(tokenA)}${addressWord(tokenB)}';
+
+  static String _stripHex(String input) {
+    var text = input.trim();
+    if (text.startsWith('0x') || text.startsWith('0X')) {
+      text = text.substring(2);
+    }
+    if (text.isEmpty || !RegExp(r'^[0-9a-fA-F]+$').hasMatch(text)) {
+      throw const TronTokenException('Token ABI return is not hex.');
+    }
+    return text.toLowerCase();
+  }
+
+  static String _word(BigInt value) {
+    if (value < BigInt.zero || value > maxUint256) {
+      throw const TronTokenException('Token ABI word is outside uint256.');
+    }
+    return value.toRadixString(16).padLeft(64, '0');
+  }
+
+  static void _validatePath(List<String> path) {
+    if (path.length < 2 || path.length > 4) {
+      throw const TronTokenException('Swap path must have 2 to 4 addresses.');
+    }
+    for (final address in path) {
+      TronWallet.decodeAddress(address);
+    }
+  }
 
   /// Decodes a standard ABI `string` return value. Also accepts the legacy
   /// bytes32 form used by a few older tokens.
