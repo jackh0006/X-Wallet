@@ -13,7 +13,7 @@
 </div>
 
 <!-- BEGIN GENERATED:status -->
-> **X Wallet 2.13.0+37** · 104 test files · 663 test declarations
+> **X Wallet 2.14.0+38** · 105 test files · 672 test declarations
 >
 > [Download the latest release](https://github.com/jackh0006/X-Wallet/releases/latest) · [Full test evidence](docs/TEST_EVIDENCE.md) · [Release status](docs/GENERATED_STATUS.md)
 <!-- END GENERATED:status -->
@@ -121,14 +121,14 @@ Get the latest release from:
 ```bash
 # 1. Download the package and checksums from the release page.
 # 2. Verify the download.
-sha256sum x-wallet-2.13.0-amd64.deb
+sha256sum x-wallet-2.14.0-amd64.deb
 sha256sum -c SHA256SUMS
 gpg --import x-wallet-signing-key.asc
 gpg --fingerprint CC819EF5E109A1518E840379D8C0CEC84BCCE06B
 gpg --verify SHA256SUMS.asc SHA256SUMS
 
 # 3. Install.
-sudo apt install ./x-wallet-2.13.0-amd64.deb
+sudo apt install ./x-wallet-2.14.0-amd64.deb
 ```
 
 The Debian package is `x-wallet`. It replaces `bnb-wallet`, preserves the
@@ -143,9 +143,9 @@ independent channel before trusting it.
 
 Download the APK that matches the phone:
 
-- `x-wallet-2.13.0-android-arm64.apk` — almost every modern Android phone,
+- `x-wallet-2.14.0-android-arm64.apk` — almost every modern Android phone,
   including the Huawei Y9 2019.
-- `x-wallet-2.13.0-android-universal.apk` — ARM 32-bit and 64-bit phones if you
+- `x-wallet-2.14.0-android-universal.apk` — ARM 32-bit and 64-bit phones if you
   are not sure about the CPU. It no longer carries the x86_64 emulator slice,
   so it is smaller than the 1.5.1 universal build.
 
@@ -153,7 +153,7 @@ Download the APK that matches the phone:
 (`2a96a384eb0db55bb4fb0fb2107df386ecc595b38bc46225ef9b18309d93ba9a`).
 Android will not install it as an in-place upgrade over a 1.5.1 build signed
 by `db12869c…9748d3`. Export a portable backup first, then uninstall the old
-app and install 2.13.0. Uninstalling removes app data; the backup is the
+app and install 2.14.0. Uninstalling removes app data; the backup is the
 recovery path.
 
 The Android app uses the same logo, label, vault, tokens, spending controls,

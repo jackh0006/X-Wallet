@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:blockchain_utils/blockchain_utils.dart' show BytesUtils;
+import 'package:blockchain_utils/blockchain_utils.dart'
+    show BigRational, BytesUtils;
 import 'package:http/http.dart' as http;
 import 'package:ton_dart/ton_dart.dart' hide TonAccount;
 
 import '../net/privacy_client.dart';
+import 'ton_swap.dart';
 import 'ton_token.dart';
 import 'ton_wallet.dart';
 
@@ -370,6 +372,461 @@ class TonService {
       endpoint: _endpoint,
       blockSeqno: seqno,
     );
+  }
+
+  bool _dedustVerified = false;
+  int _dedustFeeNumerator = 1;
+  int _dedustFeeDenominator = 1000;
+
+  /// Verifies DeDust's factory, native/USDT vaults and the volatile TON/USDT
+  /// pool with TonCenter get-methods. The hardcoded addresses are accepted
+  /// only when the live factory returns them and the contracts answer the
+  /// expected get-methods.
+  Future<void> verifyDedust() async {
+    if (network.isTestnet) {
+      throw const TonServiceException(
+        'DeDust swaps are enabled on TON mainnet only.',
+      );
+    }
+    if (_dedustVerified) return;
+    try {
+      final nativeVault = await _dedustVaultAddress(TonSwapAsset.native);
+      if (nativeVault != TonDedustContracts.nativeVault) {
+        throw TonServiceException(
+          'Factory native vault is $nativeVault, expected '
+          '${TonDedustContracts.nativeVault}.',
+        );
+      }
+      final usdtVault = await _dedustVaultAddress(_dedustUsdtAsset);
+      if (usdtVault != TonDedustContracts.usdtVault) {
+        throw TonServiceException(
+          'Factory USDT vault is $usdtVault, expected '
+          '${TonDedustContracts.usdtVault}.',
+        );
+      }
+      final pool = await _dedustPoolAddress(
+        TonSwapAsset.native,
+        _dedustUsdtAsset,
+      );
+      if (pool != TonDedustContracts.tonUsdtPool) {
+        throw TonServiceException(
+          'Factory TON/USDT pool is $pool, expected '
+          '${TonDedustContracts.tonUsdtPool}.',
+        );
+      }
+      final assets = await _dedustPoolAssets(pool);
+      if (assets.length != 2 ||
+          !_dedustSameAsset(assets[0], TonSwapAsset.native) ||
+          !_dedustSameAsset(assets[1], _dedustUsdtAsset)) {
+        throw const TonServiceException(
+          'TON/USDT pool assets do not match the requested pair.',
+        );
+      }
+      final reserves = await _dedustReserves(pool);
+      if (reserves[0] <= BigInt.zero || reserves[1] <= BigInt.zero) {
+        throw const TonServiceException(
+          'TON/USDT pool reserves are not positive.',
+        );
+      }
+      final fee = await _dedustTradeFee(pool);
+      if (fee.$1 < 0 || fee.$2 <= 0) {
+        throw const TonServiceException('DeDust trade fee is invalid.');
+      }
+      final nativeAsset = await _dedustVaultAsset(nativeVault);
+      if (!_dedustSameAsset(nativeAsset, TonSwapAsset.native)) {
+        throw const TonServiceException('Native vault asset is not TON.');
+      }
+      final usdtAsset = await _dedustVaultAsset(usdtVault);
+      if (!_dedustSameAsset(usdtAsset, _dedustUsdtAsset)) {
+        throw const TonServiceException('USDT vault asset is not USDT.');
+      }
+      await _dedustEstimate(pool, TonSwapAsset.native, BigInt.from(1000000));
+      _dedustFeeNumerator = fee.$1;
+      _dedustFeeDenominator = fee.$2;
+      _dedustVerified = true;
+    } catch (error) {
+      throw TonServiceException('DeDust contract verification failed: $error');
+    }
+  }
+
+  /// Quotes an exact-input DeDust volatile-pool swap. The quote is the pool's
+  /// `estimate_swap_out`; no local rate is invented. TON/USDT uses the
+  /// verified cached pool state, other verified pairs query the factory/pool.
+  Future<TonDedustQuote> quoteDedust({
+    required String owner,
+    required TonSwapAsset input,
+    required TonSwapAsset output,
+    required BigInt amountIn,
+    required int slippageBps,
+    int deadlineSeconds = 1200,
+  }) async {
+    if (network.isTestnet) {
+      throw const TonServiceException(
+        'DeDust swaps are enabled on TON mainnet only.',
+      );
+    }
+    if (amountIn <= BigInt.zero) {
+      throw const TonServiceException('Swap amount must be above zero.');
+    }
+    if (slippageBps < 0 || slippageBps > 10000) {
+      throw const TonServiceException('Slippage must be between 0% and 100%.');
+    }
+    if (deadlineSeconds < 60 || deadlineSeconds > 1200) {
+      throw const TonServiceException(
+        'Swap deadline must be between 1 and 20 minutes.',
+      );
+    }
+    if (_dedustSameAsset(input, output)) {
+      throw const TonServiceException('Choose two different TON assets.');
+    }
+    TonWallet.parseAddress(owner, network);
+    await verifyDedust();
+    final isTonUsdtPair =
+        (input.isNative && _dedustSameAsset(output, _dedustUsdtAsset)) ||
+        (output.isNative && _dedustSameAsset(input, _dedustUsdtAsset));
+    late final String pool;
+    late final List<TonSwapAsset> assets;
+    late final List<BigInt> reserves;
+    late final (int, int) fee;
+    if (isTonUsdtPair) {
+      pool = TonDedustContracts.tonUsdtPool;
+      assets = [TonSwapAsset.native, _dedustUsdtAsset];
+      fee = (_dedustFeeNumerator, _dedustFeeDenominator);
+    } else {
+      pool = await _dedustPoolAddress(input, output);
+      assets = await _dedustPoolAssets(pool);
+      if (assets.length != 2 ||
+          !assets.any((asset) => _dedustSameAsset(asset, input)) ||
+          !assets.any((asset) => _dedustSameAsset(asset, output))) {
+        throw const TonServiceException(
+          'DeDust pool assets do not match the requested pair.',
+        );
+      }
+      fee = await _dedustTradeFee(pool);
+      if (fee.$1 < 0 || fee.$2 <= 0) {
+        throw const TonServiceException('DeDust trade fee is invalid.');
+      }
+    }
+    reserves = await _dedustReserves(pool);
+    if (reserves[0] <= BigInt.zero || reserves[1] <= BigInt.zero) {
+      throw const TonServiceException('DeDust pool reserves are empty.');
+    }
+    final estimate = await _dedustEstimate(pool, input, amountIn);
+    if (!_dedustSameAsset(estimate.$1, output) || estimate.$2 <= BigInt.zero) {
+      throw const TonServiceException(
+        'DeDust estimate returned the wrong asset or a zero amount.',
+      );
+    }
+    final amountOut = estimate.$2;
+    final amountOutMin =
+        amountOut * BigInt.from(10000 - slippageBps) ~/ BigInt.from(10000);
+    if (amountOutMin <= BigInt.zero) {
+      throw const TonServiceException(
+        'Minimum received rounds down to zero; increase the amount or reduce '
+        'slippage.',
+      );
+    }
+    BigInt? reserveIn;
+    BigInt? reserveOut;
+    for (var i = 0; i < assets.length; i++) {
+      if (_dedustSameAsset(assets[i], input)) reserveIn = reserves[i];
+      if (_dedustSameAsset(assets[i], output)) reserveOut = reserves[i];
+    }
+    if (reserveIn == null || reserveOut == null) {
+      throw const TonServiceException('DeDust pool reserve mapping failed.');
+    }
+    BigRational? priceImpact;
+    if (reserveIn > BigInt.zero && reserveOut > BigInt.zero) {
+      final feeRational = BigRational(
+        BigInt.from(fee.$1),
+        denominator: BigInt.from(fee.$2),
+      );
+      final expected =
+          BigRational(amountIn) *
+          (BigRational.one - feeRational) *
+          BigRational(reserveOut) /
+          BigRational(reserveIn);
+      var impact = BigRational.one - (BigRational(amountOut) / expected);
+      if (impact.isNegative) impact = BigRational.zero;
+      priceImpact = impact;
+    }
+    final deadline =
+        DateTime.now().millisecondsSinceEpoch ~/ 1000 + deadlineSeconds;
+    late final String inputVault;
+    if (isTonUsdtPair) {
+      inputVault = input.isNative
+          ? TonDedustContracts.nativeVault
+          : TonDedustContracts.usdtVault;
+    } else {
+      inputVault = await _dedustVaultAddress(input);
+      final vaultAsset = await _dedustVaultAsset(inputVault);
+      if (!_dedustSameAsset(vaultAsset, input)) {
+        throw const TonServiceException(
+          'DeDust input vault does not hold the input asset.',
+        );
+      }
+      final vaultInfo = await accountInfo(inputVault);
+      if (!vaultInfo.active) {
+        throw const TonServiceException('DeDust input vault is not active.');
+      }
+    }
+    String? userJettonWallet;
+    if (!input.isNative) {
+      userJettonWallet = (await jettonWalletAddress(
+        owner,
+        input.contract!,
+      )).address;
+    }
+    return TonDedustQuote(
+      input: input,
+      output: output,
+      amountIn: amountIn,
+      amountOut: amountOut,
+      amountOutMin: amountOutMin,
+      slippageBps: slippageBps,
+      deadline: deadline,
+      pool: pool,
+      inputVault: inputVault,
+      userJettonWallet: userJettonWallet,
+      reserveIn: reserveIn,
+      reserveOut: reserveOut,
+      feeNumerator: fee.$1,
+      feeDenominator: fee.$2,
+      priceImpact: priceImpact,
+    );
+  }
+
+  /// Builds and signs the single wallet v4R2 message for a DeDust swap.
+  /// Native TON goes to the native vault; jetton input is a TEP-74 transfer
+  /// to the jetton vault with the DeDust swap payload as its forward payload.
+  Future<TonTransferPlan> prepareDedustSwap({
+    required TonAccount from,
+    required TonDedustQuote quote,
+    bool Function()? canSign,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (quote.deadline <= now + 30 || quote.deadline > now + 1200) {
+      throw const TonServiceException(
+        'The swap quote deadline expired or is out of bounds. Get a new quote.',
+      );
+    }
+    if (quote.amountIn <= BigInt.zero ||
+        quote.amountOutMin <= BigInt.zero ||
+        quote.amountOutMin > quote.amountOut) {
+      throw const TonServiceException('Swap quote amounts are invalid.');
+    }
+    final expectedPool = await _dedustPoolAddress(quote.input, quote.output);
+    if (expectedPool != quote.pool) {
+      throw const TonServiceException(
+        'Swap quote pool does not match the verified factory pool.',
+      );
+    }
+    final expectedVault = await _dedustVaultAddress(quote.input);
+    if (expectedVault != quote.inputVault) {
+      throw const TonServiceException(
+        'Swap quote input vault does not match the verified factory vault.',
+      );
+    }
+    final info = await accountInfo(from.address);
+    if (!info.active) {
+      throw const TonServiceException(
+        'The TON wallet is not active yet; receive TON first.',
+      );
+    }
+    await _verifyWalletKey(from, info);
+    final reserve = BigInt.from(10000000);
+    final validUntil = now + TonWallet.defaultValidSeconds;
+    if (quote.input.isNative) {
+      final value = quote.amountIn + TonDedustContracts.nativeSwapGas;
+      if (info.balanceNano < value + reserve) {
+        throw const TonServiceException(
+          'TON balance cannot cover the swap amount and vault gas.',
+        );
+      }
+      final body = TonDedust.nativeSwapBody(
+        amount: quote.amountIn,
+        pool: quote.pool,
+        limit: quote.amountOutMin,
+        deadline: quote.deadline,
+        recipient: from.address,
+      );
+      return TonWallet.buildInternalMessage(
+        from: from,
+        destination: quote.inputVault,
+        amountNano: value,
+        body: body,
+        seqno: info.seqno,
+        active: info.active,
+        validUntil: validUntil,
+        bounce: true,
+        canSign: canSign,
+      );
+    }
+    if (info.balanceNano < TonDedustContracts.jettonMessageValue + reserve) {
+      throw const TonServiceException(
+        'TON balance cannot cover the jetton swap attached gas.',
+      );
+    }
+    final walletInfo = await jettonWalletInfo(
+      from.address,
+      quote.input.contract!,
+    );
+    if (!walletInfo.active) {
+      throw const TonServiceException(
+        'The sender jetton wallet is not deployed yet.',
+      );
+    }
+    if (walletInfo.balance < quote.amountIn) {
+      throw const TonServiceException(
+        'The jetton balance is insufficient for this swap.',
+      );
+    }
+    final payload = TonDedust.jettonSwapPayload(
+      pool: quote.pool,
+      limit: quote.amountOutMin,
+      deadline: quote.deadline,
+      recipient: from.address,
+    );
+    final plan = TonWallet.buildJettonTransfer(
+      from: from,
+      jettonMaster: quote.input.contract!,
+      senderJettonWallet: walletInfo.wallet.rawAddress,
+      destinationOwner: quote.inputVault,
+      amount: quote.amountIn,
+      attachedTon: TonDedustContracts.jettonMessageValue,
+      forwardTonAmount: TonDedustContracts.jettonForwardGas,
+      seqno: info.seqno,
+      active: info.active,
+      validUntil: validUntil,
+      forwardPayload: payload,
+      canSign: canSign,
+    );
+    return plan.message;
+  }
+
+  TonSwapAsset get _dedustUsdtAsset => TonSwapAsset.fromToken(
+    defaultTonTokens.firstWhere(
+      (token) => token.master == TonDedustContracts.usdtMaster,
+    ),
+  );
+
+  Future<String> _dedustVaultAddress(TonSwapAsset asset) async {
+    final result = await _runGetMethod(
+      TonDedustContracts.factory,
+      'get_vault_address',
+      [
+        ['tvm.Slice', _dedustAssetCell(asset).toBase64()],
+      ],
+    );
+    return _dedustCanonicalAddress(TupleReader(result.items).readAddress());
+  }
+
+  Future<String> _dedustPoolAddress(
+    TonSwapAsset input,
+    TonSwapAsset output,
+  ) async {
+    final result = await _runGetMethod(
+      TonDedustContracts.factory,
+      'get_pool_address',
+      [
+        ['num', '0x0'],
+        ['tvm.Slice', _dedustAssetCell(input).toBase64()],
+        ['tvm.Slice', _dedustAssetCell(output).toBase64()],
+      ],
+    );
+    return _dedustCanonicalAddress(TupleReader(result.items).readAddress());
+  }
+
+  /// Normalizes a get-method address result to the canonical bounceable
+  /// basechain form so comparisons do not depend on friendly flags.
+  String _dedustCanonicalAddress(TonAddress address) {
+    final normalized = TonWallet.parseAddress(
+      '${address.workchain.id}:${BytesUtils.toHexString(address.hash)}',
+      network,
+    );
+    return normalized
+        .toFriendly(bounceable: true, testOnly: network.isTestnet)
+        .toString();
+  }
+
+  Future<List<TonSwapAsset>> _dedustPoolAssets(String pool) async {
+    final result = await _runGetMethod(pool, 'get_assets', const []);
+    final reader = TupleReader(result.items);
+    return [
+      _dedustAssetFromCell(reader.readCell()),
+      _dedustAssetFromCell(reader.readCell()),
+    ];
+  }
+
+  Future<List<BigInt>> _dedustReserves(String pool) async {
+    final result = await _runGetMethod(pool, 'get_reserves', const []);
+    final reader = TupleReader(result.items);
+    return [reader.readBigNumber(), reader.readBigNumber()];
+  }
+
+  Future<(int, int)> _dedustTradeFee(String pool) async {
+    final result = await _runGetMethod(pool, 'get_trade_fee', const []);
+    final reader = TupleReader(result.items);
+    return (reader.readNumber(), reader.readNumber());
+  }
+
+  Future<(TonSwapAsset, BigInt, BigInt)> _dedustEstimate(
+    String pool,
+    TonSwapAsset input,
+    BigInt amountIn,
+  ) async {
+    final result = await _runGetMethod(pool, 'estimate_swap_out', [
+      ['tvm.Slice', _dedustAssetCell(input).toBase64()],
+      ['num', '0x${amountIn.toRadixString(16)}'],
+    ]);
+    final reader = TupleReader(result.items);
+    return (
+      _dedustAssetFromCell(reader.readCell()),
+      reader.readBigNumber(),
+      reader.readBigNumber(),
+    );
+  }
+
+  Future<TonSwapAsset> _dedustVaultAsset(String vault) async {
+    final result = await _runGetMethod(vault, 'get_asset', const []);
+    return _dedustAssetFromCell(TupleReader(result.items).readCell());
+  }
+
+  Cell _dedustAssetCell(TonSwapAsset asset) {
+    if (asset.isNative) {
+      return beginCell().storeUint(0, 4).endCell();
+    }
+    final address = TonWallet.parseAddress(asset.contract!, network);
+    return beginCell()
+        .storeUint(1, 4)
+        .storeInt(address.workchain.id, 8)
+        .storeBuffer(address.hash)
+        .endCell();
+  }
+
+  TonSwapAsset _dedustAssetFromCell(Cell cell) {
+    final slice = cell.beginParse();
+    final type = slice.loadUint(4);
+    if (type == 0) return TonSwapAsset.native;
+    if (type == 1) {
+      final workchain = slice.loadInt(8);
+      final hash = slice.loadBuffer(32);
+      return TonSwapAsset(
+        symbol: 'JETTON',
+        name: 'Jetton',
+        contract: '$workchain:${BytesUtils.toHexString(hash)}',
+        decimals: 0,
+      );
+    }
+    throw const TonServiceException('DeDust asset type is not supported.');
+  }
+
+  bool _dedustSameAsset(TonSwapAsset a, TonSwapAsset b) {
+    if (a.isNative || b.isNative) return a.isNative && b.isNative;
+    final left = TonWallet.parseAddress(a.contract!, network);
+    final right = TonWallet.parseAddress(b.contract!, network);
+    return left.workchain.id == right.workchain.id &&
+        BytesUtils.toHexString(left.hash) == BytesUtils.toHexString(right.hash);
   }
 
   Future<TonTransferPlan> prepareTransfer({

@@ -126,6 +126,8 @@ class TonTransferPlan {
     required this.sendMode,
     required this.includeStateInit,
     required this.bounce,
+    this.internalBodyBase64,
+    this.internalBodyHashHex,
   });
 
   final String bocBase64;
@@ -140,6 +142,11 @@ class TonTransferPlan {
   final int sendMode;
   final bool includeStateInit;
   final bool bounce;
+
+  /// The exact internal message body, when this plan carries one. This is the
+  /// DeDust swap body or the TEP-74 jetton transfer body.
+  final String? internalBodyBase64;
+  final String? internalBodyHashHex;
 }
 
 class TonJettonTransferPlan {
@@ -392,6 +399,44 @@ class TonWallet {
     );
   }
 
+  /// Builds and signs a wallet v4R2 external message containing one internal
+  /// message with a caller-supplied body. Used for the DeDust native vault
+  /// swap; the body is carried by the router/vault message.
+  static TonTransferPlan buildInternalMessage({
+    required TonAccount from,
+    required String destination,
+    required BigInt amountNano,
+    required Cell body,
+    required int seqno,
+    required bool active,
+    required int validUntil,
+    int sendMode = defaultSendMode,
+    bool? bounce,
+    bool Function()? canSign,
+  }) {
+    _validateAmount(amountNano, 'TON amount');
+    final destinationAddress = parseAddress(destination, from.network);
+    final useBounce = bounce ?? destinationAddress.isBounceable;
+    final outMessage = TonHelper.internal(
+      destination: destinationAddress,
+      amount: amountNano,
+      body: body,
+      bounce: useBounce,
+    );
+    return _buildExternal(
+      from: from,
+      outMessage: outMessage,
+      amountNano: amountNano,
+      destination: destinationAddress.toString(),
+      seqno: seqno,
+      active: active,
+      validUntil: validUntil,
+      sendMode: sendMode,
+      bounce: useBounce,
+      canSign: canSign,
+    );
+  }
+
   /// Standard TEP-74 jetton transfer body. The destination is the recipient
   /// owner, not the recipient jetton wallet.
   static Cell jettonTransferBody({
@@ -562,6 +607,8 @@ class TonWallet {
       sendMode: sendMode,
       includeStateInit: !active,
       bounce: bounce,
+      internalBodyBase64: outMessage.body.toBase64(),
+      internalBodyHashHex: BytesUtils.toHexString(outMessage.body.hash()),
     );
   }
 

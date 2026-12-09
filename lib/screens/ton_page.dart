@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../ton/ton_service.dart';
+import '../ton/ton_swap.dart';
 import '../ton/ton_token.dart';
 import '../ton/ton_wallet.dart';
 import '../wallet_core.dart';
@@ -40,7 +41,14 @@ class _TonPageState extends State<TonPage> {
   late TonNetwork _network;
   final _destination = TextEditingController();
   final _amount = TextEditingController();
+  final _swapAmount = TextEditingController();
+  final _swapSlippage = TextEditingController(text: '0.5');
   final _sendKey = GlobalKey();
+  String _swapFromKey = 'TON';
+  String _swapToKey = defaultTonTokens.first.master;
+  TonDedustQuote? _swapQuote;
+  bool _swapBusy = false;
+  String? _swapError;
   TonService? _service;
   TonAccount? _account;
   TonAccountInfo? _info;
@@ -92,6 +100,8 @@ class _TonPageState extends State<TonPage> {
     _service?.dispose();
     _destination.dispose();
     _amount.dispose();
+    _swapAmount.dispose();
+    _swapSlippage.dispose();
     super.dispose();
   }
 
@@ -104,6 +114,9 @@ class _TonPageState extends State<TonPage> {
         _info = null;
         _history = const [];
         _tokenBalances = const [];
+        _swapQuote = null;
+        _swapBusy = false;
+        _swapError = null;
         _loading = false;
         _error = 'The wallet session changed. Re-derive this TON account.';
       });
@@ -144,6 +157,9 @@ class _TonPageState extends State<TonPage> {
         _info = null;
         _history = const [];
         _tokenBalances = const [];
+        _swapQuote = null;
+        _swapBusy = false;
+        _swapError = null;
         _error = null;
         _lastExternalHash = null;
         _lastConfirmed = false;
@@ -189,7 +205,7 @@ class _TonPageState extends State<TonPage> {
   Future<void> _sendTon() async {
     final account = _account;
     final service = _service;
-    if (account == null || service == null || _sending) return;
+    if (account == null || service == null || _sending || _swapBusy) return;
     if (appState.coldMode) {
       showError(
         context,
@@ -375,6 +391,8 @@ class _TonPageState extends State<TonPage> {
             if (_showOverview && account != null) ...[
               const SizedBox(height: 14),
               _tokensCard(),
+              const SizedBox(height: 14),
+              _swapCard(account),
             ],
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
@@ -611,10 +629,710 @@ class _TonPageState extends State<TonPage> {
     );
   }
 
+  Widget _swapCard(TonAccount account) {
+    if (_spec.isTestnet) {
+      return InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Swap on DeDust',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'DeDust swaps are verified on TON mainnet only. This wallet does '
+              'not invent a testnet rate.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    final assets = _swapAssets;
+    if (assets.length < 2) {
+      return InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Swap on DeDust',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Add a jetton in Settings to form a swap pair with TON.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    final from = _swapFrom;
+    final to = _swapTo;
+    final quote = _swapQuote;
+    final balance = _swapBalance(from);
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Swap on DeDust',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Quotes come from the verified DeDust volatile pool '
+            'estimate_swap_out get-method. The factory, native/USDT vaults '
+            'and TON/USDT pool are checked on-chain before quoting. No local '
+            'rate is invented.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            key: ValueKey('ton-swap-from-${_swapKey(from)}'),
+            initialValue: _swapKey(from),
+            decoration: const InputDecoration(
+              labelText: 'From',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final asset in assets)
+                DropdownMenuItem(
+                  value: _swapKey(asset),
+                  child: Text('${asset.symbol} · ${asset.name}'),
+                ),
+            ],
+            onChanged: _swapBusy || _sending
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _swapFromKey = value;
+                      _swapQuote = null;
+                      _swapError = null;
+                    });
+                  },
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: IconButton(
+              tooltip: 'Flip swap direction',
+              onPressed: _swapBusy || _sending
+                  ? null
+                  : () {
+                      final oldFrom = _swapKey(_swapFrom);
+                      final oldTo = _swapKey(_swapTo);
+                      setState(() {
+                        _swapFromKey = oldTo;
+                        _swapToKey = oldFrom;
+                        _swapQuote = null;
+                        _swapError = null;
+                      });
+                    },
+              icon: const Icon(Icons.swap_vert, size: 20),
+            ),
+          ),
+          DropdownButtonFormField<String>(
+            key: ValueKey('ton-swap-to-${_swapKey(to)}'),
+            initialValue: _swapKey(to),
+            decoration: const InputDecoration(
+              labelText: 'To',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final asset in assets)
+                DropdownMenuItem(
+                  value: _swapKey(asset),
+                  child: Text('${asset.symbol} · ${asset.name}'),
+                ),
+            ],
+            onChanged: _swapBusy || _sending
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _swapToKey = value;
+                      _swapQuote = null;
+                      _swapError = null;
+                    });
+                  },
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _swapAmount,
+            enabled: !_swapBusy && !_sending,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Amount (${from.symbol})',
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => _clearSwapQuote(),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _swapSlippage,
+            enabled: !_swapBusy && !_sending,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Slippage % (minimum received)',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => _clearSwapQuote(),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Balance: '
+                  '${WalletCore.formatUnits(balance, from.decimals)} '
+                  '${from.symbol}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              TextButton(
+                onPressed: _swapBusy || _sending
+                    ? null
+                    : () {
+                        var maxAmount = balance;
+                        if (from.isNative) {
+                          final reserve =
+                              TonDedustContracts.nativeSwapGas +
+                              _feeReserveNano;
+                          maxAmount = maxAmount > reserve
+                              ? maxAmount - reserve
+                              : BigInt.zero;
+                        }
+                        _swapAmount.text = WalletCore.formatUnits(
+                          maxAmount,
+                          from.decimals,
+                        );
+                        _clearSwapQuote();
+                      },
+                child: const Text('Max'),
+              ),
+            ],
+          ),
+          if (_swapError != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              _swapError!,
+              style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              FilledButton.icon(
+                onPressed: _swapBusy || _sending ? null : _getSwapQuote,
+                icon: _swapBusy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.route, size: 17),
+                label: const Text('Get quote'),
+              ),
+              const SizedBox(width: 8),
+              if (quote != null)
+                FilledButton.icon(
+                  onPressed: _swapBusy || _sending ? null : _executeSwap,
+                  icon: const Icon(Icons.swap_horiz, size: 17),
+                  label: const Text('Review & swap'),
+                ),
+            ],
+          ),
+          if (quote != null) ...[
+            const SizedBox(height: 10),
+            _swapQuoteDetails(quote),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            'One wallet message is required. Jetton input is a jetton transfer '
+            'carrying the DeDust swap payload; no separate approval is needed. '
+            'A broadcast accepted by the node is not final confirmation.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _swapQuoteDetails(TonDedustQuote quote) {
+    final impact = quote.priceImpact;
+    final impactPercent = impact == null ? null : impact.toDouble() * 100;
+    final impactColor = impactPercent == null
+        ? const Color(0xFF6E6E6E)
+        : impactPercent >= 5
+        ? Colors.redAccent
+        : impactPercent >= 1
+        ? Colors.orange
+        : const Color(0xFF6E6E6E);
+    final humanRate = quote.rate;
+    final feePercent = quote.feeDenominator == 0
+        ? '—'
+        : '${(quote.feeNumerator / quote.feeDenominator * 100).toStringAsFixed(4)}%';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _swapKv('You pay', _formatSwapAmount(quote.amountIn, quote.input)),
+          _swapKv(
+            'Quoted receive',
+            _formatSwapAmount(quote.amountOut, quote.output),
+          ),
+          _swapKv(
+            'Minimum received',
+            _formatSwapAmount(quote.amountOutMin, quote.output),
+          ),
+          _swapKv(
+            'Rate',
+            '1 ${quote.input.symbol} = ${humanRate.toDecimal(digits: 8)} '
+                '${quote.output.symbol}',
+          ),
+          _swapKv(
+            'Price impact (excl. pool fee)',
+            impactPercent == null
+                ? 'Not available for this route'
+                : '${impactPercent.toStringAsFixed(4)}%',
+            valueColor: impactColor,
+          ),
+          _swapKv(
+            'Direct pool reserves',
+            '${WalletCore.formatUnits(quote.reserveIn, quote.input.decimals)} '
+                '${quote.input.symbol} / '
+                '${WalletCore.formatUnits(quote.reserveOut, quote.output.decimals)} '
+                '${quote.output.symbol}',
+          ),
+          _swapKv('Pool fee', feePercent),
+          _swapKv('Pool', quote.pool),
+          _swapKv('Input vault', quote.inputVault),
+          _swapKv(
+            'Message',
+            quote.nativeInput
+                ? '1 · native vault swap'
+                : '1 · jetton transfer with swap payload (no approval)',
+          ),
+          if (quote.nativeInput)
+            _swapKv(
+              'Attached TON',
+              '${TonWallet.formatTon(quote.attachedTon)} TON '
+                  '(amount + ${TonWallet.formatTon(TonDedustContracts.nativeSwapGas)} gas)',
+            )
+          else ...[
+            _swapKv(
+              'Attached TON',
+              '${TonWallet.formatTon(quote.attachedTon)} TON',
+            ),
+            _swapKv(
+              'Forward TON',
+              '${TonWallet.formatTon(quote.forwardTon)} TON',
+            ),
+            if (quote.userJettonWallet != null)
+              _swapKv('Your jetton wallet', quote.userJettonWallet!),
+          ],
+          _swapKv(
+            'Swap deadline',
+            DateTime.fromMillisecondsSinceEpoch(quote.deadline * 1000)
+                .toLocal()
+                .toString(),
+          ),
+          _swapKv('TON endpoint', _service?.endpoint ?? '—'),
+        ],
+      ),
+    );
+  }
+
+  Widget _swapKv(String label, String value, {Color? valueColor}) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 170,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+          ),
+        ),
+        Expanded(
+          child: SelectableText(
+            value,
+            style: TextStyle(fontSize: 12, color: valueColor),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  List<TonSwapAsset> get _swapAssets {
+    final assets = <TonSwapAsset>[TonSwapAsset.native];
+    final seen = <String>{'TON'};
+    for (final token in _activeTokens) {
+      if (seen.add(token.master)) assets.add(TonSwapAsset.fromToken(token));
+    }
+    return assets;
+  }
+
+  String _swapKey(TonSwapAsset asset) =>
+      asset.isNative ? 'TON' : asset.contract!;
+
+  TonSwapAsset? _swapAssetForKey(String key) {
+    if (key == 'TON') return TonSwapAsset.native;
+    for (final token in _activeTokens) {
+      if (token.master == key) return TonSwapAsset.fromToken(token);
+    }
+    return null;
+  }
+
+  TonSwapAsset get _swapFrom =>
+      _swapAssetForKey(_swapFromKey) ?? _swapAssets.first;
+
+  TonSwapAsset get _swapTo {
+    final assets = _swapAssets;
+    final from = _swapFrom;
+    final selected = _swapAssetForKey(_swapToKey);
+    if (selected != null && _swapKey(selected) != _swapKey(from)) {
+      return selected;
+    }
+    for (final asset in assets) {
+      if (_swapKey(asset) != _swapKey(from)) return asset;
+    }
+    return from;
+  }
+
+  BigInt _swapBalance(TonSwapAsset asset) {
+    if (asset.isNative) return _info?.balanceNano ?? BigInt.zero;
+    for (final row in _tokenBalances) {
+      if (row.token.master == asset.contract) return row.amount;
+    }
+    return BigInt.zero;
+  }
+
+  String _formatSwapAmount(BigInt amount, TonSwapAsset asset) =>
+      '${WalletCore.formatUnits(amount, asset.decimals)} ${asset.symbol}';
+
+  void _clearSwapQuote() {
+    if (_swapQuote == null && _swapError == null) return;
+    setState(() {
+      _swapQuote = null;
+      _swapError = null;
+    });
+  }
+
+  int _swapSlippageBps() {
+    final text = _swapSlippage.text.trim();
+    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text)) {
+      throw const TonWalletException(
+        'Slippage must be a percentage with at most two decimal places.',
+      );
+    }
+    final percent = double.tryParse(text);
+    if (percent == null || percent.isNaN || percent < 0 || percent > 100) {
+      throw const TonWalletException('Slippage must be between 0% and 100%.');
+    }
+    final bps = (percent * 100).round();
+    if (bps < 0 || bps > 10000) {
+      throw const TonWalletException('Slippage must be between 0% and 100%.');
+    }
+    return bps;
+  }
+
+  Future<void> _getSwapQuote() async {
+    final account = _account;
+    final service = _service;
+    if (account == null || service == null || _swapBusy || _sending) return;
+    setState(() {
+      _swapBusy = true;
+      _swapError = null;
+      _swapQuote = null;
+    });
+    try {
+      final from = _swapFrom;
+      final to = _swapTo;
+      if (_swapKey(from) == _swapKey(to)) {
+        throw const TonWalletException(
+          'Choose two different TON assets to swap.',
+        );
+      }
+      final amount = _parseTokenAmount(_swapAmount.text, from.decimals);
+      if (amount <= BigInt.zero) {
+        throw const TonWalletException('Enter an amount above zero.');
+      }
+      _checkDedustBalancePreview(input: from, amount: amount);
+      final slippageBps = _swapSlippageBps();
+      final quote = await service.quoteDedust(
+        owner: account.address,
+        input: from,
+        output: to,
+        amountIn: amount,
+        slippageBps: slippageBps,
+      );
+      if (!mounted) return;
+      setState(() {
+        _swapQuote = quote;
+        _swapError = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _swapError = '$error');
+    } finally {
+      if (mounted) setState(() => _swapBusy = false);
+    }
+  }
+
+  void _checkDedustBalancePreview({
+    required TonSwapAsset input,
+    required BigInt amount,
+  }) {
+    final info = _info;
+    if (info == null) {
+      throw const TonWalletException('Refresh the TON account first.');
+    }
+    if (input.isNative) {
+      final required =
+          amount + TonDedustContracts.nativeSwapGas + _feeReserveNano;
+      if (info.balanceNano < required) {
+        throw const TonWalletException(
+          'TON balance cannot cover the swap amount, vault gas and fee '
+          'reserve.',
+        );
+      }
+      return;
+    }
+    final balance = _swapBalance(input);
+    if (balance < amount) {
+      throw TonWalletException(
+        'Insufficient ${input.symbol} balance for this swap.',
+      );
+    }
+    if (info.balanceNano <
+        TonDedustContracts.jettonMessageValue + _feeReserveNano) {
+      throw const TonWalletException(
+        'TON balance cannot cover the jetton attached gas and fee reserve.',
+      );
+    }
+  }
+
+  Future<void> _executeSwap() async {
+    final initialQuote = _swapQuote;
+    final account = _account;
+    final service = _service;
+    if (initialQuote == null ||
+        account == null ||
+        service == null ||
+        _swapBusy ||
+        _sending) {
+      return;
+    }
+    if (appState.coldMode) {
+      showError(
+        context,
+        'Cold-signer mode blocks network requests and signing. Nothing was '
+        'signed.',
+      );
+      return;
+    }
+    setState(() {
+      _swapBusy = true;
+      _swapError = null;
+    });
+    try {
+      final from = _swapAssetForKey(
+        initialQuote.input.isNative ? 'TON' : initialQuote.input.contract!,
+      )!;
+      final to = _swapAssetForKey(
+        initialQuote.output.isNative ? 'TON' : initialQuote.output.contract!,
+      )!;
+      final quote = await service.quoteDedust(
+        owner: account.address,
+        input: from,
+        output: to,
+        amountIn: initialQuote.amountIn,
+        slippageBps: initialQuote.slippageBps,
+      );
+      if (!mounted) return;
+      setState(() => _swapQuote = quote);
+      _checkDedustBalancePreview(input: quote.input, amount: quote.amountIn);
+      final reviewSession = appState.signingSessionGeneration;
+      final reviewMnemonic = appState.mnemonic;
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Review DeDust swap'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_spec.name} · ${_spec.isTestnet ? 'TESTNET' : 'MAINNET'}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You pay: ${_formatSwapAmount(quote.amountIn, quote.input)}',
+                  ),
+                  Text(
+                    'Quoted receive: '
+                    '${_formatSwapAmount(quote.amountOut, quote.output)}',
+                  ),
+                  Text(
+                    'Minimum received: '
+                    '${_formatSwapAmount(quote.amountOutMin, quote.output)}',
+                  ),
+                  Text(
+                    'Slippage: ${(quote.slippageBps / 100).toStringAsFixed(2)}%',
+                  ),
+                  if (quote.priceImpact != null)
+                    Text(
+                      'Price impact (excl. pool fee): '
+                      '${(quote.priceImpact!.toDouble() * 100).toStringAsFixed(4)}%',
+                    )
+                  else
+                    const Text('Price impact: not available'),
+                  Text('Pool: ${quote.pool}'),
+                  Text('Input vault: ${quote.inputVault}'),
+                  Text(
+                    'Message: '
+                    '${quote.nativeInput ? '1 · native vault swap' : '1 · jetton transfer with swap payload (no approval)'}',
+                  ),
+                  if (quote.nativeInput)
+                    Text(
+                      'Attached TON: '
+                      '${TonWallet.formatTon(quote.attachedTon)} TON',
+                    )
+                  else ...[
+                    Text(
+                      'Attached TON: '
+                      '${TonWallet.formatTon(quote.attachedTon)} TON',
+                    ),
+                    Text(
+                      'Forward TON: '
+                      '${TonWallet.formatTon(quote.forwardTon)} TON',
+                    ),
+                    if (quote.userJettonWallet != null)
+                      Text('Your jetton wallet: ${quote.userJettonWallet}'),
+                  ],
+                  Text(
+                    'Swap deadline: '
+                    '${DateTime.fromMillisecondsSinceEpoch(quote.deadline * 1000).toLocal()}',
+                  ),
+                  if (_info != null)
+                    Text(
+                      'TON balance: ${TonWallet.formatTon(_info!.balanceNano)} TON',
+                    ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'The wallet signs the exact DeDust message locally. The '
+                    'minimum received and deadline are enforced by the vault '
+                    'payload. One wallet message is used; no approval message '
+                    'is needed. A broadcast accepted by the node is not final '
+                    'confirmation.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Review'),
+            ),
+          ],
+        ),
+      );
+      if (approved != true || !mounted) return;
+      final held = await showHoldToConfirm(
+        context,
+        title: 'Sign and broadcast the swap?',
+        message:
+            'This signs exactly the DeDust swap message shown. Releasing early '
+            'cancels; nothing is signed or sent.',
+      );
+      if (!held || !mounted) return;
+      if (!appState.unlocked ||
+          appState.coldMode ||
+          appState.appLocked ||
+          appState.signingSessionGeneration != reviewSession ||
+          appState.mnemonic != reviewMnemonic) {
+        showError(context, 'The wallet session changed. Nothing was sent.');
+        return;
+      }
+      final info = _info;
+      if (info == null) {
+        throw const TonWalletException('Refresh the TON account first.');
+      }
+      final sinceLt = info.lastLt;
+      final sentAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final plan = await service.prepareDedustSwap(
+        from: account,
+        quote: quote,
+        canSign: () =>
+            appState.unlocked &&
+            !appState.coldMode &&
+            !appState.appLocked &&
+            appState.signingSessionGeneration == reviewSession &&
+            appState.mnemonic == reviewMnemonic,
+      );
+      if (!mounted) return;
+      setState(() {
+        _lastExternalHash = plan.externalHashHex;
+        _lastConfirmed = false;
+      });
+      final result = await service.broadcastTransfer(plan);
+      if (!mounted) return;
+      showInfo(
+        context,
+        'Broadcast accepted. External hash: ${result.externalHashHex}',
+      );
+      final confirmation = await service.waitConfirmed(
+        account.address,
+        sinceLt: sinceLt,
+        sentAt: sentAt,
+        expectedExternalHashHex: plan.externalHashHex,
+      );
+      if (!mounted) return;
+      if (confirmation == null) {
+        showError(
+          context,
+          'Not confirmed within 90 seconds. Check the transaction before '
+          'retrying.',
+        );
+      } else {
+        setState(() => _lastConfirmed = true);
+        showInfo(context, 'Swap included at lt ${confirmation.lt}.');
+        _swapAmount.clear();
+        setState(() {
+          _swapQuote = null;
+          _swapError = null;
+        });
+      }
+      await _refresh();
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _swapBusy = false);
+    }
+  }
+
   Future<void> _sendJetton(TonTokenBalance row) async {
     final account = _account;
     final service = _service;
-    if (account == null || service == null || _sending) return;
+    if (account == null || service == null || _sending || _swapBusy) return;
     if (appState.coldMode) {
       showError(
         context,

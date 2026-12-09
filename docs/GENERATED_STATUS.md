@@ -5,7 +5,7 @@ Regenerate with `python3 scripts/generate_docs.py`.
 
 ## Release status
 
-- Version: `2.13.0+37`
+- Version: `2.14.0+38`
 - Exact source commit: recorded in `release/evidence.json` when a release bundle is published. It is deliberately not embedded here, because a document cannot contain the hash of the commit that contains it.
 - Status: **INCOMPLETE**
 
@@ -23,8 +23,8 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 
 ## Test inventory
 
-- Test files: **104**
-- Test/testWidgets declarations: **663**
+- Test files: **105**
+- Test/testWidgets declarations: **672**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 

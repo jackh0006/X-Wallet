@@ -1,5 +1,5 @@
 {
-  "fileCount": 104,
+  "fileCount": 105,
   "files": [
     {
       "lines": 101,
@@ -585,6 +585,13 @@
       "tests": 11
     },
     {
+      "lines": 662,
+      "path": "test/ton_swap_test.dart",
+      "sha256": "fb430f4f7fae6a2773afea2a55d0fb9fc7e38fd26675a9d919ae004177009ad0",
+      "tags": [],
+      "tests": 9
+    },
+    {
       "lines": 532,
       "path": "test/ton_test.dart",
       "sha256": "0f3450456d287b8c5e5fd173975fd564c03ed3e8395f380d748e0be0e2ba2526",
@@ -756,5 +763,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 663
+  "testCount": 672
 }
