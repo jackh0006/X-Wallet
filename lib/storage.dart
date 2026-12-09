@@ -1410,6 +1410,25 @@ class AppStorage {
   static Future<void> setTronTokens(List<Map<String, dynamic>> tokens) =>
       prefs.setString('tron_tokens', jsonEncode(tokens));
 
+  /// User-added TON jettons. The built-in USDT master is merged in AppState.
+  static List<Map<String, dynamic>> get tonTokens {
+    final raw = prefs.getString('ton_tokens');
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is Map<String, dynamic>) item,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> setTonTokens(List<Map<String, dynamic>> tokens) =>
+      prefs.setString('ton_tokens', jsonEncode(tokens));
+
   /// Preferred address type for a raw private-key wallet on a UTXO network.
   /// Keys are chain-agnostic; this remembers how the user chose to present
   /// the same key for Bitcoin/Litecoin/Dogecoin.

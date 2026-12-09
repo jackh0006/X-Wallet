@@ -1,5 +1,5 @@
 {
-  "fileCount": 98,
+  "fileCount": 100,
   "files": [
     {
       "lines": 101,
@@ -111,9 +111,9 @@
       "tests": 3
     },
     {
-      "lines": 163,
+      "lines": 164,
       "path": "test/data_boundary_test.dart",
-      "sha256": "5f31fc97212e9ad4399bcb190a4b0e9f621407d1cf8bdaf4578241f2617a2e49",
+      "sha256": "c661c609812dd4a4c4238fb590fbe0cd92db7f68b87c8d0865122dd7c7371a24",
       "tags": [],
       "tests": 5
     },
@@ -331,11 +331,11 @@
       "tests": 2
     },
     {
-      "lines": 85,
+      "lines": 108,
       "path": "test/native_node_probe_test.dart",
-      "sha256": "b16b4f91def5265127a148a8b9235a1fbf15d780ff882faead4f066335002ae0",
+      "sha256": "c6d7c77cdb61570ab50af189eda57e4e7fdadad47dab3f1f9858b92df9bcf199",
       "tags": [],
-      "tests": 5
+      "tests": 6
     },
     {
       "lines": 309,
@@ -359,11 +359,11 @@
       "tests": 4
     },
     {
-      "lines": 75,
+      "lines": 88,
       "path": "test/networks_page_test.dart",
-      "sha256": "fb5d6648878d21b91a0a3c8f2ce6cc64a848affdbeba976c5f6c2442c8ff9fa6",
+      "sha256": "f0f4b03d365b756c546e720b65e065bf7e8a8c7448de118562d8d7ae87626d82",
       "tags": [],
-      "tests": 4
+      "tests": 5
     },
     {
       "lines": 277,
@@ -564,6 +564,20 @@
       "tests": 4
     },
     {
+      "lines": 667,
+      "path": "test/ton_jetton_test.dart",
+      "sha256": "aa5a9e13d0679ae5e78cc8dd6e24a88be3778b3bf63c362c2a62b80b064c5c94",
+      "tags": [],
+      "tests": 11
+    },
+    {
+      "lines": 532,
+      "path": "test/ton_test.dart",
+      "sha256": "0f3450456d287b8c5e5fd173975fd564c03ed3e8395f380d748e0be0e2ba2526",
+      "tags": [],
+      "tests": 13
+    },
+    {
       "lines": 499,
       "path": "test/tron_test.dart",
       "sha256": "bd80a73c7ef1fc62f3ea495f2e881edd918cb3ce40ebc232f36eacc920d8e502",
@@ -714,5 +728,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 597
+  "testCount": 623
 }

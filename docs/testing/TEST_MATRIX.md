@@ -26,12 +26,14 @@
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
 | `swap_test.dart` | 13 | (light) | Local PASS | V2 ABI, multi-DEX routers, exact approvals, DEX signing guard and unlock gate |
 | `xrp_test.dart` | 7 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
-| `networks_page_test.dart` | 4 | (light) | Local PASS | Network list and global workspace selection |
+| `networks_page_test.dart` | 5 | (light) | Local PASS | Network list and global workspace selection |
 | `native_key_import_test.dart` | 2 | (light) | Local PASS | 0x hex, bare hex and WIF private-key import validation |
-| `native_node_probe_test.dart` | 5 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
+| `native_node_probe_test.dart` | 6 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
 | `solana_test.dart` | 9 | (light) | Local PASS | Solana derivation, passphrase, raw key, amounts, signed transfer bytes, RPC and kill switch |
 | `tron_test.dart` | 11 | (light) | Local PASS | Tron BIP44, addresses, amounts, protobuf TransferContract, signature/recovery, service and kill switch |
 | `tron_token_test.dart` | 10 | (light) | Local PASS | TRC20 calldata, metadata, node-built transaction verification, send/broadcast and kill switch |
+| `ton_test.dart` | 13 | (light) | Local PASS | TON BIP44, v4R2 address/BOC, signature, amounts, service and kill switch |
+| `ton_jetton_test.dart` | 11 | (light) | Local PASS | USDT jetton metadata, wallet derivation, TEP-74 transfer body, service |
 | `xrp_live_test.dart` | 1 | integration | Local PASS | Live XRPL mainnet account and fee read |
 | `xrp_live_send_test.dart` | 1 | integration | Local PASS | Live XRPL testnet sign, submit and validated result |
 

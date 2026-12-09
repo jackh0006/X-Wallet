@@ -7,6 +7,7 @@ import '../networks.dart';
 import '../models.dart';
 import 'common.dart';
 import 'solana_page.dart';
+import 'ton_page.dart';
 import 'tron_page.dart';
 import 'utxo_page.dart';
 import 'xrp_page.dart';
@@ -91,6 +92,13 @@ class _ActivityPageState extends State<ActivityPage>
             initialNetwork: active.tron!.network,
             embedded: true,
             section: TronSection.activity,
+          )
+        : active.isTon
+        ? TonPage(
+            key: ValueKey('activity-ton-${active.key}-$revision'),
+            initialNetwork: active.ton!.network,
+            embedded: true,
+            section: TonSection.activity,
           )
         : SolanaPage(
             key: ValueKey('activity-sol-${active.key}-$revision'),

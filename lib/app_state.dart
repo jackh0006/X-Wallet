@@ -28,6 +28,8 @@ import 'rpc_story.dart';
 import 'security.dart';
 import 'storage.dart';
 import 'tor_manager.dart';
+import 'ton/ton_token.dart';
+import 'ton/ton_wallet.dart';
 import 'tron/tron_token.dart';
 import 'tron/tron_wallet.dart';
 import 'utxo/utxo_network.dart';
@@ -119,6 +121,7 @@ class AppState extends ChangeNotifier {
   int _nativeEndpointRevision = 0;
   List<SolanaToken> _solanaTokens = const [];
   List<TronToken> _tronTokens = const [];
+  List<TonToken> _tonTokens = const [];
 
   /// The one workspace the whole app is looking at. EVM networks use the
   /// existing EVM engine; Bitcoin/Litecoin/Dogecoin and XRP keep their own
@@ -146,6 +149,8 @@ class AppState extends ChangeNotifier {
         ? network.xrp!.rpcUrl
         : network.isTron
         ? network.tron!.rpcUrl
+        : network.isTon
+        ? network.ton!.rpcUrl
         : network.solana!.rpcUrl;
     return AppStorage.nativeEndpoint(network.key, fallback);
   }
@@ -157,6 +162,8 @@ class AppState extends ChangeNotifier {
         ? network.xrp!.explorerBase
         : network.isTron
         ? network.tron!.explorerBase
+        : network.isTon
+        ? network.ton!.explorerBase
         : network.solana!.explorerBase;
     return AppStorage.nativeExplorer(network.key, fallback);
   }
@@ -226,6 +233,30 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// All configured TON jettons. UI code should use [tonTokensFor] so the
+  /// mainnet-only USDT default never appears on testnet.
+  List<TonToken> get tonTokens => List.unmodifiable(_tonTokens);
+
+  List<TonToken> tonTokensFor(TonNetworkSpec network) {
+    if (network.isTestnet) {
+      return List.unmodifiable(_tonTokens.where((token) => !token.isDefault));
+    }
+    return List.unmodifiable(_tonTokens);
+  }
+
+  Future<void> addTonToken(TonToken token) async {
+    if (_tonTokens.any((t) => t.master == token.master)) {
+      throw StateError('This jetton master is already in the list.');
+    }
+    _tonTokens = [..._tonTokens, token];
+    await AppStorage.setTonTokens([
+      for (final t in _tonTokens)
+        if (!t.isDefault) t.toJson(),
+    ]);
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
   SolanaNetworkSpec effectiveSolanaNetwork(SolanaNetworkSpec network) {
     final wallet = WalletNetworks.byKey('solana:${network.key}');
     if (wallet == null) return network;
@@ -246,6 +277,15 @@ class AppState extends ChangeNotifier {
 
   TronNetworkSpec effectiveTronNetwork(TronNetworkSpec network) {
     final wallet = WalletNetworks.byKey('tron:${network.key}');
+    if (wallet == null) return network;
+    return network.copyWith(
+      rpcUrl: nativeEndpointFor(wallet),
+      explorerBase: nativeExplorerFor(wallet),
+    );
+  }
+
+  TonNetworkSpec effectiveTonNetwork(TonNetworkSpec network) {
+    final wallet = WalletNetworks.byKey('ton:${network.key}');
     if (wallet == null) return network;
     return network.copyWith(
       rpcUrl: nativeEndpointFor(wallet),
@@ -627,6 +667,12 @@ class AppState extends ChangeNotifier {
           (t) => t.contract == '${item['contract'] ?? ''}',
         ))
           TronToken.fromJson(item),
+    ];
+    _tonTokens = [
+      ...defaultTonTokens,
+      for (final item in AppStorage.tonTokens)
+        if (!defaultTonTokens.any((t) => t.master == '${item['master'] ?? ''}'))
+          TonToken.fromJson(item),
     ];
     final savedActive = AppStorage.activeWalletNetwork;
     _activeWalletNetworkKey =

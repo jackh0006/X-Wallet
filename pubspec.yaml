@@ -9,7 +9,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # followed by an optional build number separated by a +.
 # Both the version and the builder number may be overridden in flutter build
 # by specifying --build-name and --build-number, respectively.
-version: 2.8.0+32
+version: 2.9.0+33
 
 environment:
   sdk: ^3.13.5
@@ -51,6 +51,8 @@ dependencies:
   synchronized: ^3.1.0
   bitcoin_base: 7.3.0
   blockchain_utils: 7.1.0
+  # TON cells/BOC, wallet v4R2 state init, and jetton contract serialization.
+  ton_dart: 2.3.0
   # XRP Ledger transactions, BIP44 derivation, signing and native DEX offers.
   xrpl_dart: 7.6.0
 

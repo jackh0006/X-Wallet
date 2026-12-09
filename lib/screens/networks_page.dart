@@ -43,9 +43,9 @@ class NetworksPage extends StatelessWidget {
                   Text(
                     'Choosing a network changes the whole wallet: Wallet, Send, '
                     'Activity, nodes and fees all follow it. EVM networks share '
-                    'the EVM engine; Bitcoin-family, XRP, Solana and Tron use '
-                    'their own addresses and transaction formats but the same '
-                    'screens.',
+                    'the EVM engine; Bitcoin-family, XRP, Solana, Tron and TON '
+                    'use their own addresses and transaction formats but the '
+                    'same screens.',
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,
                       fontSize: 13,
@@ -82,37 +82,40 @@ class NetworksPage extends StatelessWidget {
             const SizedBox(height: 14),
             _section(context, 'Tron', networks.where((n) => n.isTron).toList()),
             const SizedBox(height: 14),
-            InfoCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Not available in this build',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'These networks are not implemented. They have no keys, '
-                    'send path, history or swap yet, so they are shown here '
-                    'without an action rather than as fake buttons.',
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 12,
+            _section(context, 'TON', networks.where((n) => n.isTon).toList()),
+            const SizedBox(height: 14),
+            if (WalletNetworks.planned.isNotEmpty)
+              InfoCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Not available in this build',
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final item in WalletNetworks.planned)
-                    ListTile(
-                      enabled: false,
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.hourglass_empty, size: 20),
-                      title: Text(item.$1),
-                      subtitle: Text('${item.$2} · planned'),
+                    const SizedBox(height: 4),
+                    Text(
+                      'These networks are not implemented. They have no keys, '
+                      'send path, history or swap yet, so they are shown here '
+                      'without an action rather than as fake buttons.',
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
                     ),
-                ],
+                    const SizedBox(height: 8),
+                    for (final item in WalletNetworks.planned)
+                      ListTile(
+                        enabled: false,
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.hourglass_empty, size: 20),
+                        title: Text(item.$1),
+                        subtitle: Text('${item.$2} · planned'),
+                      ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),

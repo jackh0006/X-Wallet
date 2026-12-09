@@ -2247,6 +2247,29 @@
       "hashes": [
         {
           "alg": "SHA-256",
+          "content": "36d9316696aaa8bfcae49101698707c41da7c817158860a9b5869fdcb406cab6"
+        }
+      ],
+      "name": "ton_dart",
+      "properties": [
+        {
+          "name": "dependency_class",
+          "value": "direct main"
+        },
+        {
+          "name": "download_source",
+          "value": "https://pub.dev"
+        }
+      ],
+      "purl": "pkg:dart/ton_dart@2.3.0",
+      "scope": "required",
+      "type": "library",
+      "version": "2.3.0"
+    },
+    {
+      "hashes": [
+        {
+          "alg": "SHA-256",
           "content": "f9049c039ebfeb4cf7a7104a675823cd72dba8297f264b6637062516699fa006"
         }
       ],
@@ -3003,7 +3026,7 @@
       "description": "Local, non-custodial multi-chain wallet (deb).",
       "name": "bnb_wallet_gui",
       "type": "application",
-      "version": "2.8.0"
+      "version": "2.9.0"
     },
     "properties": [
       {
@@ -3016,7 +3039,7 @@
       }
     ]
   },
-  "serialNumber": "urn:uuid:4d87f97c-bd41-5e9f-9423-03f24cac9632",
+  "serialNumber": "urn:uuid:3b41ee9a-6add-59ce-a47e-a28cebd78cff",
   "specVersion": "1.5",
   "version": 1
 }

@@ -6,6 +6,8 @@ import '../app_state.dart';
 import '../networks.dart';
 import '../solana/solana_service.dart';
 import '../solana/solana_wallet.dart';
+import '../ton/ton_service.dart';
+import '../ton/ton_wallet.dart';
 import '../tron/tron_service.dart';
 import '../tron/tron_wallet.dart';
 import '../utxo/utxo_network.dart';
@@ -99,6 +101,14 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
                 privateKeyHex: WalletCore.privateKeyHex(imported!),
                 network: spec,
               ).address;
+      } else if (network.isTon) {
+        final spec = appState.effectiveTonNetwork(network.ton!);
+        address = (phrase != null && phrase.isNotEmpty)
+            ? TonWallet.derive(phrase: phrase, network: spec).address
+            : TonWallet.fromPrivateKeyHex(
+                privateKeyHex: WalletCore.privateKeyHex(imported!),
+                network: spec,
+              ).address;
       } else {
         final spec = appState.effectiveSolanaNetwork(network.solana!);
         address = (phrase != null && phrase.isNotEmpty)
@@ -172,6 +182,18 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
         } finally {
           service.dispose();
         }
+      } else if (network.isTon) {
+        final spec = appState.effectiveTonNetwork(network.ton!);
+        final service = TonService(
+          network: spec,
+          killSwitch: () => appState.networkKillSwitch,
+        );
+        try {
+          final info = await service.accountInfo(address);
+          balance = info.balanceNano;
+        } finally {
+          service.dispose();
+        }
       } else {
         final spec = appState.effectiveSolanaNetwork(network.solana!);
         final service = SolanaService(
@@ -205,7 +227,7 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
     if (balance == null) return null;
     final decimals = widget.network.isUtxo
         ? 8
-        : widget.network.isSolana
+        : (widget.network.isSolana || widget.network.isTon)
         ? 9
         : 6;
     return '${WalletCore.formatUnits(balance, decimals)} $_symbol';

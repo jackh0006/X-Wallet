@@ -1,18 +1,19 @@
 import 'chains.dart';
 import 'utxo/utxo_logos.dart';
 import 'solana/solana_wallet.dart';
+import 'ton/ton_wallet.dart';
 import 'tron/tron_wallet.dart';
 import 'utxo/utxo_network.dart';
 import 'xrp/xrp_wallet.dart';
 
-enum NetworkFamily { evm, bitcoin, litecoin, dogecoin, xrp, solana, tron }
+enum NetworkFamily { evm, bitcoin, litecoin, dogecoin, xrp, solana, tron, ton }
 
 /// One network the wallet can actually open.
 ///
 /// EVM chains live in [ChainSpec], UTXO chains in [UtxoNetworkSpec], and the
-/// native account chains in [XrpNetworkSpec], [SolanaNetworkSpec] and
-/// [TronNetworkSpec]. The catalog is the one place the UI asks "what can I
-/// choose?" so Wallet, Send and Settings cannot drift apart.
+/// native account chains in [XrpNetworkSpec], [SolanaNetworkSpec],
+/// [TronNetworkSpec] and [TonNetworkSpec]. The catalog is the one place the UI
+/// asks "what can I choose?" so Wallet, Send and Settings cannot drift apart.
 class WalletNetwork {
   const WalletNetwork({
     required this.key,
@@ -27,6 +28,7 @@ class WalletNetwork {
     this.xrp,
     this.solana,
     this.tron,
+    this.ton,
   });
 
   final String key;
@@ -41,6 +43,7 @@ class WalletNetwork {
   final XrpNetworkSpec? xrp;
   final SolanaNetworkSpec? solana;
   final TronNetworkSpec? tron;
+  final TonNetworkSpec? ton;
 
   bool get isEvm => family == NetworkFamily.evm;
   bool get isUtxo =>
@@ -50,6 +53,7 @@ class WalletNetwork {
   bool get isXrp => family == NetworkFamily.xrp;
   bool get isSolana => family == NetworkFamily.solana;
   bool get isTron => family == NetworkFamily.tron;
+  bool get isTon => family == NetworkFamily.ton;
 
   String get familyLabel => switch (family) {
     NetworkFamily.evm => 'EVM',
@@ -59,6 +63,7 @@ class WalletNetwork {
     NetworkFamily.xrp => 'XRP Ledger',
     NetworkFamily.solana => 'Solana',
     NetworkFamily.tron => 'Tron',
+    NetworkFamily.ton => 'TON',
   };
 }
 
@@ -127,6 +132,17 @@ class WalletNetworks {
         logoAsset: 'assets/tokens/trx.png',
         tron: network,
       ),
+    for (final network in [TonNetworks.mainnet, TonNetworks.testnet])
+      WalletNetwork(
+        key: 'ton:${network.key}',
+        name: network.name,
+        shortName: network.isTestnet ? 'TON Testnet' : 'TON',
+        symbol: network.nativeSymbol,
+        family: NetworkFamily.ton,
+        isTestnet: network.isTestnet,
+        logoAsset: 'assets/tokens/ton.png',
+        ton: network,
+      ),
   ];
 
   static WalletNetwork? byKey(String key) {
@@ -138,5 +154,5 @@ class WalletNetworks {
 
   /// Networks that are not implemented yet. The UI lists them only under a
   /// clearly marked "not available" section; it never offers a fake action.
-  static const List<(String, String)> planned = [('TON / Gram', 'TON')];
+  static const List<(String, String)> planned = [];
 }

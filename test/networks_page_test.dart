@@ -31,12 +31,13 @@ void main() {
     expect(find.text('Litecoin'), findsOneWidget);
     expect(find.text('Dogecoin'), findsOneWidget);
     expect(find.text('XRP Ledger'), findsWidgets);
-    expect(find.text('Not available in this build'), findsOneWidget);
     expect(find.text('Solana'), findsWidgets);
     expect(find.text('Solana Devnet'), findsOneWidget);
     expect(find.text('Tron'), findsWidgets);
     expect(find.text('Tron Nile Testnet'), findsOneWidget);
-    expect(find.text('TON / Gram'), findsOneWidget);
+    expect(find.text('TON'), findsWidgets);
+    expect(find.text('TON Testnet'), findsOneWidget);
+    expect(find.text('Not available in this build'), findsNothing);
   });
 
   testWidgets('choosing Bitcoin changes the global workspace', (tester) async {
@@ -71,5 +72,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(appState.activeNetwork.key, 'tron:tron-mainnet');
     expect(appState.activeNetwork.isTron, isTrue);
+  });
+
+  testWidgets('choosing TON changes the global workspace', (tester) async {
+    big(tester);
+    await tester.pumpWidget(const MaterialApp(home: NetworksPage()));
+    await tester.pumpAndSettle();
+    final ton = find.widgetWithText(ListTile, 'TON');
+    await tester.ensureVisible(ton);
+    await tester.tap(ton);
+    await tester.pumpAndSettle();
+    expect(appState.activeNetwork.key, 'ton:ton-mainnet');
+    expect(appState.activeNetwork.isTon, isTrue);
   });
 }

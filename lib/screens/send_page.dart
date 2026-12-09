@@ -31,6 +31,7 @@ import '../widgets/network_badge.dart';
 import 'cold_wallet_dialogs.dart';
 import 'common.dart';
 import 'solana_page.dart';
+import 'ton_page.dart';
 import 'tron_page.dart';
 import 'utxo_page.dart';
 import 'xrp_page.dart';
@@ -264,6 +265,13 @@ class _SendPageState extends State<SendPage>
             initialNetwork: active.tron!.network,
             embedded: true,
             section: TronSection.send,
+          )
+        : active.isTon
+        ? TonPage(
+            key: ValueKey('send-ton-${active.key}-$revision'),
+            initialNetwork: active.ton!.network,
+            embedded: true,
+            section: TonSection.send,
           )
         : SolanaPage(
             key: ValueKey('send-sol-${active.key}-$revision'),

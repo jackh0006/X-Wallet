@@ -1,3 +1,5 @@
+import 'package:bnb_wallet_gui/ton/ton_service.dart';
+import 'package:bnb_wallet_gui/ton/ton_wallet.dart';
 import 'package:bnb_wallet_gui/tron/tron_service.dart';
 import 'package:bnb_wallet_gui/tron/tron_wallet.dart';
 import 'package:bnb_wallet_gui/utxo/utxo_network.dart';
@@ -80,6 +82,27 @@ void main() {
     final probe = await service.testNode();
     expect(probe.blockNumber, 88700691);
     expect(probe.endpoint, TronNetworks.mainnet.rpcUrl);
+    expect(probe.latencyMs, greaterThanOrEqualTo(0));
+  });
+
+  test('TON node probe reads getMasterchainInfo', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.body, contains('getMasterchainInfo'));
+      return http.Response(
+        '{"ok":true,"result":{"last":{"seqno":110621167}}}',
+        200,
+      );
+    });
+    final service = TonService(
+      network: TonNetworks.mainnet,
+      client: client,
+      killSwitch: () => false,
+    );
+    addTearDown(service.dispose);
+    final probe = await service.testNode();
+    expect(probe.blockSeqno, 110621167);
+    expect(probe.endpoint, TonNetworks.mainnet.rpcUrl);
     expect(probe.latencyMs, greaterThanOrEqualTo(0));
   });
 }

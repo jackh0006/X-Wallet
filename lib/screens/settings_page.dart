@@ -25,6 +25,9 @@ import '../solana/solana_token.dart';
 import '../storage.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
+import '../ton/ton_service.dart';
+import '../ton/ton_token.dart';
+import '../ton/ton_wallet.dart';
 import '../tron/tron_service.dart';
 import '../tron/tron_token.dart';
 import '../tron/tron_wallet.dart';
@@ -101,6 +104,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _solSymbol = TextEditingController();
   final _solName = TextEditingController();
   final _tronContract = TextEditingController();
+  final _tonJettonMaster = TextEditingController();
   final _maxPerTxController = TextEditingController();
   final _allowlistController = TextEditingController();
   final _networkKey = GlobalKey();
@@ -171,6 +175,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _solSymbol.dispose();
     _solName.dispose();
     _tronContract.dispose();
+    _tonJettonMaster.dispose();
     _maxPerTxController.dispose();
     _allowlistController.dispose();
     super.dispose();
@@ -926,8 +931,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const Text(
             'Choose the network you want to use. The choice is global: Wallet, '
             'Send, Activity, nodes and fees all switch to it. EVM chains share '
-            'the EVM engine; Bitcoin, Litecoin, Dogecoin, XRP, Solana and Tron '
-            'keep their own addresses and transaction formats in the same '
+            'the EVM engine; Bitcoin, Litecoin, Dogecoin, XRP, Solana, Tron and '
+            'TON keep their own addresses and transaction formats in the same '
             'screens.',
             style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
           ),
@@ -1153,6 +1158,26 @@ class _SettingsPageState extends State<SettingsPage> {
                             context,
                             'Node answered in ${probe.latencyMs} ms · '
                             'block ${probe.blockNumber}.',
+                          );
+                        }
+                      } finally {
+                        service.dispose();
+                      }
+                    } else if (active.isTon) {
+                      final spec = appState
+                          .effectiveTonNetwork(active.ton!)
+                          .copyWith(rpcUrl: url);
+                      final service = TonService(
+                        network: spec,
+                        killSwitch: () => appState.networkKillSwitch,
+                      );
+                      try {
+                        final probe = await service.testNode();
+                        if (mounted) {
+                          showInfo(
+                            context,
+                            'Node answered in ${probe.latencyMs} ms · '
+                            'masterchain ${probe.blockSeqno}.',
                           );
                         }
                       } finally {
@@ -1939,6 +1964,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final active = appState.activeNetwork;
     if (active.isSolana) return _solanaTokensSection(active);
     if (active.isTron) return _tronTokensSection(active);
+    if (active.isTon) return _tonTokensSection(active);
     if (!active.isEvm) {
       return InfoCard(
         child: Column(
@@ -2616,6 +2642,102 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Widget _tonTokensSection(WalletNetwork active) {
+    final network = appState.effectiveTonNetwork(active.ton!);
+    final tokens = appState.tonTokensFor(network);
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionTitle('Jettons'),
+          const SizedBox(height: 8),
+          const Text(
+            'Add a jetton master. Its name, symbol and decimals are read from '
+            'the master metadata before it is saved; no symbol or decimals '
+            'are invented. USDT is built in on mainnet. Only add masters you '
+            'trust.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          if (tokens.isEmpty)
+            const Text(
+              'No jettons are enabled for this network. The built-in USDT is '
+              'mainnet-only; add a testnet jetton master below if needed.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            )
+          else
+            for (final token in tokens)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: ClipOval(
+                  child: token.logoAsset == null
+                      ? const Icon(Icons.paid, size: 24)
+                      : Image.asset(
+                          token.logoAsset!,
+                          width: 28,
+                          height: 28,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.paid, size: 24),
+                        ),
+                ),
+                title: Text('${token.symbol} · ${token.name}'),
+                subtitle: Text(
+                  '${token.master} · ${token.decimals} decimals'
+                  '${token.isDefault ? ' · built in' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10.5),
+                ),
+              ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _tonJettonMaster,
+            decoration: const InputDecoration(
+              labelText: 'Jetton master address',
+              border: OutlineInputBorder(),
+            ),
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final master = _tonJettonMaster.text.trim();
+              if (!TonWallet.isValidAddress(master, network)) {
+                showError(context, 'Enter a valid TON jetton master address.');
+                return;
+              }
+              if (appState.tonTokens.any((t) => t.master == master)) {
+                showError(context, 'This jetton master is already listed.');
+                return;
+              }
+              try {
+                final service = TonService(
+                  network: network,
+                  killSwitch: () => appState.networkKillSwitch,
+                );
+                late final TonToken metadata;
+                try {
+                  metadata = await service.jettonMetadata(master);
+                } finally {
+                  service.dispose();
+                }
+                await appState.addTonToken(metadata);
+                _tonJettonMaster.clear();
+                if (mounted) showInfo(context, '${metadata.symbol} added.');
+              } catch (error) {
+                if (mounted) showError(context, error);
+              }
+            },
+            icon: const Icon(Icons.add, size: 17),
+            label: const Text('Add jetton'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _historyKeySection() {
     if (!appState.activeNetwork.isEvm) {
       final active = appState.activeNetwork;
@@ -2626,7 +2748,11 @@ class _SettingsPageState extends State<SettingsPage> {
             SectionTitle('Transaction history'),
             const SizedBox(height: 8),
             Text(
-              active.isTron
+              active.isTon
+                  ? 'History for TON comes from the TonCenter v2 '
+                        'getTransactions method on the selected node. No '
+                        'explorer API key is needed.'
+                  : active.isTron
                   ? 'History for Tron comes from the TronGrid v1 '
                         'accounts/{address}/transactions endpoint on the '
                         'selected node. No explorer API key is needed.'

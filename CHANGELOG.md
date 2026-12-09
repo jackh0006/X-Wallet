@@ -3,6 +3,11 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.9.0 — 2026-12-09
+
+- Native TON mainnet/testnet, v4R2 signing, history, node test, USDT jetton
+  and on-chain jetton add. Jetton sends require an active recipient wallet.
+
 ## 2.8.0 — 2026-12-09
 
 - Add verified Tron USDT, TRC20 balances, transfers and contract adding.

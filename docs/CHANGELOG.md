@@ -3,6 +3,11 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.9.0+33 — native TON + USDT jetton
+
+- TON v4R2 wallet, send, history, private key, node test.
+- Verified USDT jetton, balances, jetton add; safe send gate.
+
 ## 2.8.0+32 — Tron USDT / TRC20
 
 - Verified USDT, TRC20 balance/send, contract add.

@@ -504,3 +504,12 @@ entries and mark superseded claims.
 - **USDC:** not added; the supplied contract returned CONTRACT_VALIDATE_ERROR
   and getaccount was empty. No fake token.
 - **Verification:** full suite PASS — 95 files; tron_token_test 10/10.
+
+## 2.9.0 — TON + USDT jetton
+
+- **TON:** BIP44 607, v4R2, BOC external transfer, Ed25519 verification,
+  history, node test, private key reveal.
+- **USDT:** verified master, jetton wallet derivation, TEP-74 body, metadata.
+  Jetton send requires the recipient jetton wallet to exist.
+- **Verification:** full suite PASS — 97 files; TON 24/24; BOC/body vectors
+  matched @ton/ton independently.
