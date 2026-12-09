@@ -6,6 +6,8 @@ import '../app_state.dart';
 import '../networks.dart';
 import '../solana/solana_service.dart';
 import '../solana/solana_wallet.dart';
+import '../tron/tron_service.dart';
+import '../tron/tron_wallet.dart';
 import '../utxo/utxo_network.dart';
 import '../utxo/utxo_service.dart';
 import '../utxo/utxo_wallet.dart';
@@ -89,6 +91,14 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
                 privateKeyHex: WalletCore.privateKeyHex(imported!),
                 network: spec,
               ).address;
+      } else if (network.isTron) {
+        final spec = appState.effectiveTronNetwork(network.tron!);
+        address = (phrase != null && phrase.isNotEmpty)
+            ? TronWallet.derive(phrase: phrase, network: spec).address
+            : TronWallet.fromPrivateKeyHex(
+                privateKeyHex: WalletCore.privateKeyHex(imported!),
+                network: spec,
+              ).address;
       } else {
         final spec = appState.effectiveSolanaNetwork(network.solana!);
         address = (phrase != null && phrase.isNotEmpty)
@@ -147,6 +157,18 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
         try {
           final info = await service.accountInfo(address);
           balance = info.balanceDrops;
+        } finally {
+          service.dispose();
+        }
+      } else if (network.isTron) {
+        final spec = appState.effectiveTronNetwork(network.tron!);
+        final service = TronService(
+          network: spec,
+          killSwitch: () => appState.networkKillSwitch,
+        );
+        try {
+          final info = await service.accountInfo(address);
+          balance = info.balanceSun;
         } finally {
           service.dispose();
         }

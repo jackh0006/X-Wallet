@@ -34,7 +34,8 @@ void main() {
     expect(find.text('Not available in this build'), findsOneWidget);
     expect(find.text('Solana'), findsWidgets);
     expect(find.text('Solana Devnet'), findsOneWidget);
-    expect(find.text('Tron'), findsOneWidget);
+    expect(find.text('Tron'), findsWidgets);
+    expect(find.text('Tron Nile Testnet'), findsOneWidget);
     expect(find.text('TON / Gram'), findsOneWidget);
   });
 
@@ -58,5 +59,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(appState.activeNetwork.key, 'xrp:xrp-mainnet');
     expect(appState.activeNetwork.isXrp, isTrue);
+  });
+
+  testWidgets('choosing Tron changes the global workspace', (tester) async {
+    big(tester);
+    await tester.pumpWidget(const MaterialApp(home: NetworksPage()));
+    await tester.pumpAndSettle();
+    final tron = find.widgetWithText(ListTile, 'Tron');
+    await tester.ensureVisible(tron);
+    await tester.tap(tron);
+    await tester.pumpAndSettle();
+    expect(appState.activeNetwork.key, 'tron:tron-mainnet');
+    expect(appState.activeNetwork.isTron, isTrue);
   });
 }

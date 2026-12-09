@@ -1,3 +1,5 @@
+import 'package:bnb_wallet_gui/tron/tron_service.dart';
+import 'package:bnb_wallet_gui/tron/tron_wallet.dart';
 import 'package:bnb_wallet_gui/utxo/utxo_network.dart';
 import 'package:bnb_wallet_gui/utxo/utxo_service.dart';
 import 'package:bnb_wallet_gui/xrp/xrp_service.dart';
@@ -57,5 +59,27 @@ void main() {
     final probe = await service.testNode();
     expect(probe.serverState, 'full');
     expect(probe.endpoint, XrpNetworks.mainnet.rpcUrl);
+  });
+
+  test('Tron node probe reads getnowblock', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/wallet/getnowblock');
+      return http.Response(
+        '{"blockID":"0000000005497713fad23bbe02a564d2c45d8a45e5c94ddbc94e6602ad55e22d",'
+        '"block_header":{"raw_data":{"number":88700691,'
+        '"timestamp":1796776653000}}}',
+        200,
+      );
+    });
+    final service = TronService(
+      network: TronNetworks.mainnet,
+      client: client,
+      killSwitch: () => false,
+    );
+    addTearDown(service.dispose);
+    final probe = await service.testNode();
+    expect(probe.blockNumber, 88700691);
+    expect(probe.endpoint, TronNetworks.mainnet.rpcUrl);
+    expect(probe.latencyMs, greaterThanOrEqualTo(0));
   });
 }

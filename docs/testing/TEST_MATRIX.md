@@ -26,10 +26,11 @@
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
 | `swap_test.dart` | 13 | (light) | Local PASS | V2 ABI, multi-DEX routers, exact approvals, DEX signing guard and unlock gate |
 | `xrp_test.dart` | 7 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
-| `networks_page_test.dart` | 3 | (light) | Local PASS | Network list and global workspace selection |
+| `networks_page_test.dart` | 4 | (light) | Local PASS | Network list and global workspace selection |
 | `native_key_import_test.dart` | 2 | (light) | Local PASS | 0x hex, bare hex and WIF private-key import validation |
-| `native_node_probe_test.dart` | 4 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
+| `native_node_probe_test.dart` | 5 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
 | `solana_test.dart` | 9 | (light) | Local PASS | Solana derivation, passphrase, raw key, amounts, signed transfer bytes, RPC and kill switch |
+| `tron_test.dart` | 11 | (light) | Local PASS | Tron BIP44, addresses, amounts, protobuf TransferContract, signature/recovery, service and kill switch |
 | `xrp_live_test.dart` | 1 | integration | Local PASS | Live XRPL mainnet account and fee read |
 | `xrp_live_send_test.dart` | 1 | integration | Local PASS | Live XRPL testnet sign, submit and validated result |
 

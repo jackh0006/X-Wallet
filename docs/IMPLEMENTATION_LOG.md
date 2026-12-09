@@ -483,3 +483,13 @@ entries and mark superseded claims.
 - **Artifact:** signed `.deb` `6ea0e37f…fdbf8`; installed over 2.5.0 and
   launched. The installed binary contains Add SPL token, USDT (SPL) and the
   token-account safety gate strings.
+
+## 2.7.0 — native Tron TRX
+
+- **Tron:** BIP44 coin 195, base58 T-addresses, balance, manually encoded
+  TransferContract protobuf, SHA-256 secp256k1 signature with raw 0/1 recovery
+  id, local signature+recovery verification, broadcast and solidification.
+- **UI:** Tron mainnet/Nile in Networks, Home/Wallet/Send/Activity, history,
+  private-key backup/copy, node test and endpoint override. Official TRX mark.
+- **Verification:** fast suite PASS — 94 files; tron_test 11/11.
+- **Still missing:** TRC20 USDT/USDC, TON, ATA creation, DEX/swaps.

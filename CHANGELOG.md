@@ -3,6 +3,11 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.7.0 — 2026-12-09
+
+- Add native Tron TRX mainnet/Nile: BIP44 195, base58 addresses, balance,
+  locally signed TransferContract, history, node test and private-key backup.
+
 ## 2.6.0 — 2026-12-09
 
 - Add Solana SPL USDT/USDC balances, token transfer and on-chain mint add.

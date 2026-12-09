@@ -25,6 +25,7 @@ import '../solana/solana_token.dart';
 import '../storage.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
+import '../tron/tron_service.dart';
 import '../utxo/utxo_service.dart';
 import '../wallet_core.dart';
 import '../xrp/xrp_service.dart';
@@ -921,8 +922,9 @@ class _SettingsPageState extends State<SettingsPage> {
           const Text(
             'Choose the network you want to use. The choice is global: Wallet, '
             'Send, Activity, nodes and fees all switch to it. EVM chains share '
-            'the EVM engine; Bitcoin, Litecoin, Dogecoin and XRP keep their own '
-            'addresses and transaction formats in the same screens.',
+            'the EVM engine; Bitcoin, Litecoin, Dogecoin, XRP, Solana and Tron '
+            'keep their own addresses and transaction formats in the same '
+            'screens.',
             style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
           ),
           const SizedBox(height: 10),
@@ -1127,6 +1129,26 @@ class _SettingsPageState extends State<SettingsPage> {
                             context,
                             'Node answered in ${probe.latencyMs} ms · '
                             '${probe.serverState}.',
+                          );
+                        }
+                      } finally {
+                        service.dispose();
+                      }
+                    } else if (active.isTron) {
+                      final spec = appState
+                          .effectiveTronNetwork(active.tron!)
+                          .copyWith(rpcUrl: url);
+                      final service = TronService(
+                        network: spec,
+                        killSwitch: () => appState.networkKillSwitch,
+                      );
+                      try {
+                        final probe = await service.testNode();
+                        if (mounted) {
+                          showInfo(
+                            context,
+                            'Node answered in ${probe.latencyMs} ms · '
+                            'block ${probe.blockNumber}.',
                           );
                         }
                       } finally {
@@ -1912,6 +1934,37 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _tokensSection() {
     final active = appState.activeNetwork;
     if (active.isSolana) return _solanaTokensSection(active);
+    if (active.isTron) {
+      return InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionTitle('Assets'),
+            const SizedBox(height: 8),
+            const Text(
+              'TRX is the native Tron asset. TRC20 tokens (USDT, USDC) are '
+              'not enabled in this build, and the EVM token registry does not '
+              'apply to Tron. No TRC20 contract is invented here.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: ClipOval(
+                child: Image.asset(
+                  active.logoAsset,
+                  width: 34,
+                  height: 34,
+                  errorBuilder: (_, _, _) => const Icon(Icons.bolt, size: 30),
+                ),
+              ),
+              title: const Text('TRX'),
+              subtitle: const Text('Tron · native asset'),
+            ),
+          ],
+        ),
+      );
+    }
     if (!active.isEvm) {
       return InfoCard(
         child: Column(
@@ -2503,9 +2556,14 @@ class _SettingsPageState extends State<SettingsPage> {
             SectionTitle('Transaction history'),
             const SizedBox(height: 8),
             Text(
-              'History for ${active.name} comes from the selected '
-              '${active.isUtxo ? 'indexer' : 'RPC node'} and the public ledger. '
-              'No explorer API key is needed for this network.',
+              active.isTron
+                  ? 'History for Tron comes from the TronGrid v1 '
+                        'accounts/{address}/transactions endpoint on the '
+                        'selected node. No explorer API key is needed.'
+                  : 'History for ${active.name} comes from the selected '
+                        '${active.isUtxo ? 'indexer' : 'RPC node'} and the '
+                        'public ledger. No explorer API key is needed for '
+                        'this network.',
               style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
             ),
           ],

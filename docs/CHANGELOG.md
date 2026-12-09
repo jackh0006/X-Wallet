@@ -3,6 +3,11 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.7.0+31 — native Tron TRX
+
+- Tron mainnet/Nile wallet, send, history, node test and private-key backup.
+- TRC20 tokens are still pending.
+
 ## 2.6.0+30 — Solana SPL USDT/USDC
 
 - Built-in USDT/USDC, balance rows, SPL transfer, on-chain mint add.

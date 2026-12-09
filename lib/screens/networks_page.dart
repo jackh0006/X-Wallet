@@ -43,8 +43,9 @@ class NetworksPage extends StatelessWidget {
                   Text(
                     'Choosing a network changes the whole wallet: Wallet, Send, '
                     'Activity, nodes and fees all follow it. EVM networks share '
-                    'the EVM engine; Bitcoin-family and XRP use their own '
-                    'addresses and transaction formats but the same screens.',
+                    'the EVM engine; Bitcoin-family, XRP, Solana and Tron use '
+                    'their own addresses and transaction formats but the same '
+                    'screens.',
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,
                       fontSize: 13,
@@ -78,6 +79,8 @@ class NetworksPage extends StatelessWidget {
               'Solana',
               networks.where((n) => n.isSolana).toList(),
             ),
+            const SizedBox(height: 14),
+            _section(context, 'Tron', networks.where((n) => n.isTron).toList()),
             const SizedBox(height: 14),
             InfoCard(
               child: Column(

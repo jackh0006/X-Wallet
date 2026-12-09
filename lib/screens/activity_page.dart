@@ -7,6 +7,7 @@ import '../networks.dart';
 import '../models.dart';
 import 'common.dart';
 import 'solana_page.dart';
+import 'tron_page.dart';
 import 'utxo_page.dart';
 import 'xrp_page.dart';
 import 'receipt_page.dart';
@@ -83,6 +84,13 @@ class _ActivityPageState extends State<ActivityPage>
             initialNetwork: active.xrp!.network,
             embedded: true,
             section: XrpSection.activity,
+          )
+        : active.isTron
+        ? TronPage(
+            key: ValueKey('activity-tron-${active.key}-$revision'),
+            initialNetwork: active.tron!.network,
+            embedded: true,
+            section: TronSection.activity,
           )
         : SolanaPage(
             key: ValueKey('activity-sol-${active.key}-$revision'),

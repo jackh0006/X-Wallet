@@ -28,6 +28,7 @@ import 'rpc_story.dart';
 import 'security.dart';
 import 'storage.dart';
 import 'tor_manager.dart';
+import 'tron/tron_wallet.dart';
 import 'utxo/utxo_network.dart';
 import 'vault.dart';
 import 'wallet_core.dart';
@@ -141,6 +142,8 @@ class AppState extends ChangeNotifier {
         ? network.utxo!.indexerBase
         : network.isXrp
         ? network.xrp!.rpcUrl
+        : network.isTron
+        ? network.tron!.rpcUrl
         : network.solana!.rpcUrl;
     return AppStorage.nativeEndpoint(network.key, fallback);
   }
@@ -150,6 +153,8 @@ class AppState extends ChangeNotifier {
         ? network.utxo!.explorerBase
         : network.isXrp
         ? network.xrp!.explorerBase
+        : network.isTron
+        ? network.tron!.explorerBase
         : network.solana!.explorerBase;
     return AppStorage.nativeExplorer(network.key, fallback);
   }
@@ -204,6 +209,15 @@ class AppState extends ChangeNotifier {
 
   XrpNetworkSpec effectiveXrpNetwork(XrpNetworkSpec network) {
     final wallet = WalletNetworks.byKey('xrp:${network.key}');
+    if (wallet == null) return network;
+    return network.copyWith(
+      rpcUrl: nativeEndpointFor(wallet),
+      explorerBase: nativeExplorerFor(wallet),
+    );
+  }
+
+  TronNetworkSpec effectiveTronNetwork(TronNetworkSpec network) {
+    final wallet = WalletNetworks.byKey('tron:${network.key}');
     if (wallet == null) return network;
     return network.copyWith(
       rpcUrl: nativeEndpointFor(wallet),

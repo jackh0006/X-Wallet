@@ -19,6 +19,7 @@ import '../token_logos.dart';
 import '../token_registry.dart';
 import '../utxo/utxo_network.dart';
 import '../solana/solana_wallet.dart';
+import '../tron/tron_wallet.dart';
 import '../utxo/utxo_wallet.dart';
 import '../wallet_core.dart';
 import '../xrp/xrp_wallet.dart';
@@ -27,6 +28,7 @@ import 'backup_quiz_dialog.dart';
 import 'common.dart';
 import 'receipt_page.dart';
 import 'solana_page.dart';
+import 'tron_page.dart';
 import 'utxo_page.dart';
 import 'xrp_page.dart';
 import 'swap_page.dart';
@@ -147,6 +149,7 @@ const _privateKeyTargets = <(String, String)>[
   ('utxo:doge-mainnet', 'Dogecoin'),
   ('xrp:xrp-mainnet', 'XRP Ledger'),
   ('solana:solana-mainnet', 'Solana'),
+  ('tron:tron-mainnet', 'Tron'),
 ];
 
 String _privateKeyTargetLabel(String key) {
@@ -188,6 +191,12 @@ String? _privateKeyPreview(
       return SolanaWallet.fromPrivateKeyBytes(
         privateKey: key.privateKey,
         network: SolanaNetworks.mainnet,
+      ).address;
+    }
+    if (target == 'tron:tron-mainnet') {
+      return TronWallet.fromPrivateKeyHex(
+        privateKeyHex: WalletCore.privateKeyHex(key),
+        network: TronNetworks.mainnet,
       ).address;
     }
   } catch (_) {
@@ -547,6 +556,14 @@ class _WalletPageState extends State<WalletPage>
             initialNetwork: active.xrp!.network,
             embedded: true,
             section: XrpSection.wallet,
+            footer: footer,
+          )
+        : active.isTron
+        ? TronPage(
+            key: ValueKey('wallet-tron-${active.key}-$revision'),
+            initialNetwork: active.tron!.network,
+            embedded: true,
+            section: TronSection.wallet,
             footer: footer,
           )
         : SolanaPage(
