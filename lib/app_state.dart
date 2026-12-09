@@ -35,6 +35,7 @@ import 'tron/tron_wallet.dart';
 import 'utxo/utxo_network.dart';
 import 'vault.dart';
 import 'wallet_core.dart';
+import 'xrp/xrp_issued_asset.dart';
 import 'xrp/xrp_wallet.dart';
 import 'workers.dart';
 
@@ -122,6 +123,7 @@ class AppState extends ChangeNotifier {
   List<SolanaToken> _solanaTokens = const [];
   List<TronToken> _tronTokens = const [];
   List<TonToken> _tonTokens = const [];
+  List<XrpIssuedAsset> _xrpIssuedAssets = const [];
 
   /// The one workspace the whole app is looking at. EVM networks use the
   /// existing EVM engine; Bitcoin/Litecoin/Dogecoin and XRP keep their own
@@ -202,6 +204,53 @@ class AppState extends ChangeNotifier {
     await AppStorage.setSolanaTokens([
       for (final t in _solanaTokens)
         if (!t.isDefault) t.toJson(),
+    ]);
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
+  /// All configured XRP issued assets. There are no built-in issuers: every
+  /// entry was explicitly entered by the user or imported from an on-ledger
+  /// trust line after the wallet read it.
+  List<XrpIssuedAsset> get xrpIssuedAssets =>
+      List.unmodifiable(_xrpIssuedAssets);
+
+  Future<void> addXrpIssuedAsset(XrpIssuedAsset asset) async {
+    if (_xrpIssuedAssets.any((item) => item == asset)) {
+      throw StateError('This issuer and currency are already in the list.');
+    }
+    _xrpIssuedAssets = [..._xrpIssuedAssets, asset];
+    await AppStorage.setXrpIssuedAssets([
+      for (final item in _xrpIssuedAssets) item.toJson(),
+    ]);
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
+  Future<void> updateXrpIssuedAsset(XrpIssuedAsset asset) async {
+    final index = _xrpIssuedAssets.indexWhere((item) => item == asset);
+    if (index < 0) {
+      throw StateError('This issued asset is not in the list.');
+    }
+    final next = [..._xrpIssuedAssets];
+    next[index] = asset;
+    _xrpIssuedAssets = next;
+    await AppStorage.setXrpIssuedAssets([
+      for (final item in _xrpIssuedAssets) item.toJson(),
+    ]);
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
+  Future<void> removeXrpIssuedAsset(String issuer, String currency) async {
+    final next = [
+      for (final item in _xrpIssuedAssets)
+        if (!(item.issuer == issuer && item.currency == currency)) item,
+    ];
+    if (next.length == _xrpIssuedAssets.length) return;
+    _xrpIssuedAssets = next;
+    await AppStorage.setXrpIssuedAssets([
+      for (final item in _xrpIssuedAssets) item.toJson(),
     ]);
     _bumpDataRevision();
     notifyListeners();
@@ -673,6 +722,10 @@ class AppState extends ChangeNotifier {
       for (final item in AppStorage.tonTokens)
         if (!defaultTonTokens.any((t) => t.master == '${item['master'] ?? ''}'))
           TonToken.fromJson(item),
+    ];
+    _xrpIssuedAssets = [
+      for (final item in AppStorage.xrpIssuedAssets)
+        ?XrpIssuedAsset.tryFromJson(item),
     ];
     final savedActive = AppStorage.activeWalletNetwork;
     _activeWalletNetworkKey =

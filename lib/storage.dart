@@ -1429,6 +1429,25 @@ class AppStorage {
   static Future<void> setTonTokens(List<Map<String, dynamic>> tokens) =>
       prefs.setString('ton_tokens', jsonEncode(tokens));
 
+  /// Explicit XRP issued assets. No default issuer is added here.
+  static List<Map<String, dynamic>> get xrpIssuedAssets {
+    final raw = prefs.getString('xrp_issued_assets');
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is Map<String, dynamic>) item,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> setXrpIssuedAssets(List<Map<String, dynamic>> assets) =>
+      prefs.setString('xrp_issued_assets', jsonEncode(assets));
+
   /// Preferred address type for a raw private-key wallet on a UTXO network.
   /// Keys are chain-agnostic; this remembers how the user chose to present
   /// the same key for Bitcoin/Litecoin/Dogecoin.

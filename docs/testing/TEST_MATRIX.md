@@ -35,6 +35,7 @@
 | `ton_test.dart` | 13 | (light) | Local PASS | TON BIP44, v4R2 address/BOC, signature, amounts, service and kill switch |
 | `ton_jetton_test.dart` | 11 | (light) | Local PASS | USDT jetton metadata, wallet derivation, TEP-74 transfer body, service |
 | `solana_ata_test.dart` | 8 | (light) | Local PASS | ATA/PDA vectors, on-curve check, createIdempotent+transfer message and fees |
+| `xrp_dex_test.dart` | 11 | (light) | Local PASS | TrustSet/OfferCreate/OfferCancel codecs, direct-book quote/slippage, guards and kill switch |
 | `xrp_live_test.dart` | 1 | integration | Local PASS | Live XRPL mainnet account and fee read |
 | `xrp_live_send_test.dart` | 1 | integration | Local PASS | Live XRPL testnet sign, submit and validated result |
 

@@ -518,3 +518,9 @@ entries and mark superseded claims.
 
 - ATA/PDA + on-curve check, createIdempotent+transfer, rent guard, vectors.
 - Full suite PASS — 98 files.
+
+## 2.11.0 — XRPL issued assets + direct DEX
+
+- TrustSet/OfferCreate/OfferCancel, book_offers direct quote, slippage,
+  trust-line/balance/reserve guards. No default issuer.
+- Full suite PASS — 99 files; xrp_dex 11/11; live read-only books checked.

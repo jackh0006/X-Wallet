@@ -1,5 +1,5 @@
 {
-  "fileCount": 101,
+  "fileCount": 102,
   "files": [
     {
       "lines": 101,
@@ -726,6 +726,13 @@
       "tests": 3
     },
     {
+      "lines": 723,
+      "path": "test/xrp_dex_test.dart",
+      "sha256": "8b339d37105f691b447f368e24f9faf972c0b1186468c48637a6ba80347cc181",
+      "tags": [],
+      "tests": 11
+    },
+    {
       "lines": 113,
       "path": "test/xrp_test.dart",
       "sha256": "dc3c0d08eacd3622b9a6f10a949d9f2f6ec9c3c190fa2b14a2003f181526a956",
@@ -735,5 +742,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 631
+  "testCount": 642
 }

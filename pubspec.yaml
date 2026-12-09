@@ -9,7 +9,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # followed by an optional build number separated by a +.
 # Both the version and the builder number may be overridden in flutter build
 # by specifying --build-name and --build-number, respectively.
-version: 2.10.0+34
+version: 2.11.0+35
 
 environment:
   sdk: ^3.13.5

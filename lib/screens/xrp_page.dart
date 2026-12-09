@@ -9,6 +9,7 @@ import '../xrp/xrp_service.dart';
 import '../xrp/xrp_wallet.dart';
 import '../widgets/hold_to_confirm.dart';
 import 'common.dart';
+import 'xrp_assets_dex_panel.dart';
 
 /// Native XRP Ledger wallet. XRP is not an EVM chain: it has account
 /// sequences, reserves, drops and a native DEX, so it has its own page and
@@ -70,6 +71,8 @@ class _XrpPageState extends State<XrpPage> {
       widget.section == XrpSection.all ||
       widget.section == XrpSection.activity ||
       widget.section == XrpSection.wallet;
+  bool get _showDex =>
+      widget.section == XrpSection.all || widget.section == XrpSection.wallet;
 
   @override
   void initState() {
@@ -389,6 +392,8 @@ class _XrpPageState extends State<XrpPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final account = _account;
+    final liveInfo = _info;
+    final liveFees = _fees;
     final content = SafeArea(
       child: RefreshIndicator(
         onRefresh: _refresh,
@@ -421,6 +426,23 @@ class _XrpPageState extends State<XrpPage> {
               if (_showSend) _sendCard(account),
               if (_showSend && _showActivity) const SizedBox(height: 14),
               if (_showActivity) _historyCard(),
+              if (_showDex &&
+                  account != null &&
+                  liveInfo != null &&
+                  liveFees != null) ...[
+                const SizedBox(height: 14),
+                XrpAssetsDexPanel(
+                  key: ValueKey(
+                    'xrp-dex-${account.address}-${_spec.key}-'
+                    '$_accountGeneration',
+                  ),
+                  service: _service!,
+                  account: account,
+                  info: liveInfo,
+                  fees: liveFees,
+                  onRefresh: _refresh,
+                ),
+              ],
             ],
             if (_showOverview && account != null) ...[
               const SizedBox(height: 14),
