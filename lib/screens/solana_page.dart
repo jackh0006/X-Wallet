@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../solana/jupiter_swap.dart';
 import '../solana/solana_service.dart';
 import '../solana/solana_token.dart';
+import '../solana/solana_versioned_tx.dart';
 import '../solana/solana_wallet.dart';
 import '../wallet_core.dart';
 import '../widgets/hold_to_confirm.dart';
@@ -38,10 +40,20 @@ class _SolanaPageState extends State<SolanaPage> {
   final _amount = TextEditingController();
   final _sendKey = GlobalKey();
   SolanaService? _service;
+  JupiterSwapService? _jupiter;
   SolanaAccount? _account;
   BigInt? _lamports;
   List<SolanaHistoryRow> _history = const [];
   List<SolanaTokenBalance> _tokenBalances = const [];
+  final _swapAmount = TextEditingController();
+  final _swapSlippage = TextEditingController(text: '0.5');
+  String _swapFromMint = solanaSolMint;
+  String _swapToMint = defaultSolanaTokens.first.mint;
+  JupiterQuote? _swapQuote;
+  int? _swapFromDecimals;
+  int? _swapToDecimals;
+  bool _swapBusy = false;
+  String? _swapError;
   bool _loading = false;
   bool _sending = false;
   String? _error;
@@ -72,6 +84,7 @@ class _SolanaPageState extends State<SolanaPage> {
       network: _spec,
       killSwitch: () => appState.networkKillSwitch,
     );
+    _jupiter = JupiterSwapService(killSwitch: () => appState.networkKillSwitch);
     appState.addListener(_onAppStateChanged);
     _derive();
   }
@@ -80,8 +93,11 @@ class _SolanaPageState extends State<SolanaPage> {
   void dispose() {
     appState.removeListener(_onAppStateChanged);
     _service?.dispose();
+    _jupiter?.dispose();
     _destination.dispose();
     _amount.dispose();
+    _swapAmount.dispose();
+    _swapSlippage.dispose();
     super.dispose();
   }
 
@@ -92,9 +108,21 @@ class _SolanaPageState extends State<SolanaPage> {
         _account = null;
         _lamports = null;
         _history = const [];
+        _swapQuote = null;
+        _swapError = null;
+        _swapBusy = false;
         _error = 'The wallet session changed. Re-derive this account.';
       });
       return;
+    }
+    final quote = _swapQuote;
+    if (quote != null &&
+        (_tokenByMint(quote.inputMint) == null ||
+            _tokenByMint(quote.outputMint) == null)) {
+      _swapQuote = null;
+      _swapError = null;
+      _swapFromDecimals = null;
+      _swapToDecimals = null;
     }
     setState(() {});
   }
@@ -120,6 +148,9 @@ class _SolanaPageState extends State<SolanaPage> {
         _account = account;
         _lamports = null;
         _history = const [];
+        _swapQuote = null;
+        _swapError = null;
+        _swapBusy = false;
         _error = null;
         _lastSignature = null;
       });
@@ -162,7 +193,7 @@ class _SolanaPageState extends State<SolanaPage> {
   Future<void> _send() async {
     final account = _account;
     final service = _service;
-    if (account == null || service == null || _sending) return;
+    if (account == null || service == null || _sending || _swapBusy) return;
     BigInt amount;
     try {
       amount = SolanaWallet.parseSol(_amount.text);
@@ -287,6 +318,8 @@ class _SolanaPageState extends State<SolanaPage> {
             if (_showOverview && account != null) ...[
               const SizedBox(height: 14),
               _tokensCard(),
+              const SizedBox(height: 14),
+              _swapCard(account),
             ],
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
@@ -492,7 +525,9 @@ class _SolanaPageState extends State<SolanaPage> {
                   style: const TextStyle(fontSize: 11),
                 ),
                 trailing: TextButton(
-                  onPressed: row.hasAccount ? () => _sendToken(row) : null,
+                  onPressed: row.hasAccount && !_sending && !_swapBusy
+                      ? () => _sendToken(row)
+                      : null,
                   child: const Text('Send'),
                 ),
               ),
@@ -501,10 +536,766 @@ class _SolanaPageState extends State<SolanaPage> {
     );
   }
 
+  Widget _swapCard(SolanaAccount account) {
+    if (_spec.isTestnet) {
+      return InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Swap tokens',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Jupiter swaps are available on Solana mainnet only. Switch the '
+              'workspace to Solana mainnet to use the aggregator. This wallet '
+              'does not invent a devnet rate.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    final tokens = _swapTokens;
+    if (tokens.length < 2) {
+      return InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Swap tokens',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Add an SPL token in Settings before swapping. SOL alone cannot '
+              'form a swap pair.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    final from = _swapFrom;
+    final to = _swapTo;
+    final fromDecimals = _displayDecimalsFor(from);
+    final fromBalance = _tokenBalanceFor(from.mint);
+    final quote = _swapQuote;
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Swap tokens',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Quotes and routes come from Jupiter. The wallet never invents a '
+            'rate. Jupiter may route through intermediate tokens; the minimum '
+            'received is enforced by the transaction slippage threshold.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            key: ValueKey('sol-swap-from-${from.mint}'),
+            initialValue: from.mint,
+            decoration: const InputDecoration(
+              labelText: 'From',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final token in tokens)
+                DropdownMenuItem(
+                  value: token.mint,
+                  child: Text('${token.symbol} · ${token.name}'),
+                ),
+            ],
+            onChanged: _swapBusy
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _swapFromMint = value;
+                      _swapQuote = null;
+                      _swapError = null;
+                      _swapFromDecimals = null;
+                      _swapToDecimals = null;
+                    });
+                  },
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: IconButton(
+              tooltip: 'Flip swap direction',
+              onPressed: _swapBusy
+                  ? null
+                  : () {
+                      final oldFrom = _swapFrom.mint;
+                      final oldTo = _swapTo.mint;
+                      setState(() {
+                        _swapFromMint = oldTo;
+                        _swapToMint = oldFrom;
+                        _swapQuote = null;
+                        _swapError = null;
+                        _swapFromDecimals = null;
+                        _swapToDecimals = null;
+                      });
+                    },
+              icon: const Icon(Icons.swap_vert, size: 20),
+            ),
+          ),
+          DropdownButtonFormField<String>(
+            key: ValueKey('sol-swap-to-${to.mint}'),
+            initialValue: to.mint,
+            decoration: const InputDecoration(
+              labelText: 'To',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final token in tokens)
+                DropdownMenuItem(
+                  value: token.mint,
+                  child: Text('${token.symbol} · ${token.name}'),
+                ),
+            ],
+            onChanged: _swapBusy
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _swapToMint = value;
+                      _swapQuote = null;
+                      _swapError = null;
+                      _swapFromDecimals = null;
+                      _swapToDecimals = null;
+                    });
+                  },
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _swapAmount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Amount (${from.symbol})',
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => _clearSwapQuote(),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _swapSlippage,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Slippage % (minimum received)',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => _clearSwapQuote(),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Balance: '
+                  '${WalletCore.formatUnits(fromBalance, fromDecimals)} '
+                  '${from.symbol}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              TextButton(
+                onPressed: _swapBusy
+                    ? null
+                    : () {
+                        var maxAmount = fromBalance;
+                        if (from.mint == solanaSolMint) {
+                          final fee = BigInt.from(
+                            SolanaWallet.transactionFeeLamports,
+                          );
+                          maxAmount = maxAmount > fee
+                              ? maxAmount - fee
+                              : BigInt.zero;
+                        }
+                        _swapAmount.text = WalletCore.formatUnits(
+                          maxAmount,
+                          fromDecimals,
+                        );
+                        _clearSwapQuote();
+                      },
+                child: const Text('Max'),
+              ),
+            ],
+          ),
+          if (_swapError != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              _swapError!,
+              style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              FilledButton.icon(
+                onPressed: _swapBusy || _sending ? null : _getSwapQuote,
+                icon: _swapBusy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.route, size: 17),
+                label: const Text('Get quote'),
+              ),
+              const SizedBox(width: 8),
+              if (quote != null)
+                FilledButton.icon(
+                  onPressed: _swapBusy || _sending ? null : _executeSwap,
+                  icon: const Icon(Icons.swap_horiz, size: 17),
+                  label: const Text('Review & swap'),
+                ),
+            ],
+          ),
+          if (quote != null) ...[
+            const SizedBox(height: 10),
+            _swapQuoteDetails(quote, from, to),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            'Network fee is at least 0.000005 SOL; Jupiter may add a priority '
+            'fee. Output ATA rent and temporary wrapped-SOL rent are checked '
+            'at review. A signature is not final confirmation.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _swapQuoteDetails(
+    JupiterQuote quote,
+    SolanaToken from,
+    SolanaToken to,
+  ) {
+    final fromDecimals = _swapFromDecimals ?? from.decimals;
+    final toDecimals = _swapToDecimals ?? to.decimals;
+    final impactPercent = quote.priceImpact * 100;
+    final impactColor = impactPercent >= 5
+        ? Colors.redAccent
+        : impactPercent >= 1
+        ? Colors.orange
+        : const Color(0xFF6E6E6E);
+    final host = Uri.tryParse(quote.endpoint)?.host ?? quote.endpoint;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _swapKv(
+            'You pay',
+            _formatSwapAmount(quote.inAmount, fromDecimals, from.symbol),
+          ),
+          _swapKv(
+            'Quoted receive',
+            _formatSwapAmount(quote.outAmount, toDecimals, to.symbol),
+          ),
+          _swapKv(
+            'Minimum received',
+            _formatSwapAmount(quote.minimumReceived, toDecimals, to.symbol),
+          ),
+          _swapKv(
+            'Slippage',
+            '${(quote.slippageBps / 100).toStringAsFixed(2)}%',
+          ),
+          _swapKv(
+            'Price impact',
+            '${impactPercent.toStringAsFixed(4)}%',
+            valueColor: impactColor,
+          ),
+          _swapKv('Route', quote.routePlan.map((hop) => hop.label).join(' → ')),
+          _swapKv('Jupiter quote host', host),
+          if (quote.contextSlot != null)
+            _swapKv('Quote slot', '${quote.contextSlot}'),
+        ],
+      ),
+    );
+  }
+
+  Widget _swapKv(String label, String value, {Color? valueColor}) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 150,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+          ),
+        ),
+        Expanded(
+          child: SelectableText(
+            value,
+            style: TextStyle(fontSize: 12, color: valueColor),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  List<SolanaToken> get _swapTokens {
+    final tokens = <SolanaToken>[solanaSolToken];
+    final seen = <String>{solanaSolMint};
+    for (final token in appState.solanaTokens) {
+      if (seen.add(token.mint)) tokens.add(token);
+    }
+    return tokens;
+  }
+
+  SolanaToken? _tokenByMint(String mint) {
+    for (final token in _swapTokens) {
+      if (token.mint == mint) return token;
+    }
+    return null;
+  }
+
+  SolanaToken get _swapFrom => _tokenByMint(_swapFromMint) ?? solanaSolToken;
+
+  SolanaToken get _swapTo {
+    final tokens = _swapTokens;
+    final from = _swapFrom;
+    final selected = _tokenByMint(_swapToMint);
+    if (selected != null && selected.mint != from.mint) return selected;
+    for (final token in tokens) {
+      if (token.mint != from.mint) return token;
+    }
+    return from;
+  }
+
+  BigInt _tokenBalanceFor(String mint) {
+    if (mint == solanaSolMint) return _lamports ?? BigInt.zero;
+    for (final row in _tokenBalances) {
+      if (row.token.mint == mint) return row.amount;
+    }
+    return BigInt.zero;
+  }
+
+  int _displayDecimalsFor(SolanaToken token) {
+    if (token.mint == solanaSolMint) return 9;
+    if (_swapQuote?.inputMint == token.mint && _swapFromDecimals != null) {
+      return _swapFromDecimals!;
+    }
+    if (_swapQuote?.outputMint == token.mint && _swapToDecimals != null) {
+      return _swapToDecimals!;
+    }
+    return token.decimals;
+  }
+
+  String _formatSwapAmount(BigInt amount, int decimals, String symbol) =>
+      '${WalletCore.formatUnits(amount, decimals)} $symbol';
+
+  void _clearSwapQuote() {
+    if (_swapQuote == null && _swapError == null) return;
+    setState(() {
+      _swapQuote = null;
+      _swapError = null;
+      _swapFromDecimals = null;
+      _swapToDecimals = null;
+    });
+  }
+
+  int _swapSlippageBps() {
+    final text = _swapSlippage.text.trim();
+    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text)) {
+      throw const SolanaWalletException(
+        'Slippage must be a percentage with at most two decimal places.',
+      );
+    }
+    final percent = double.tryParse(text);
+    if (percent == null || percent.isNaN || percent < 0 || percent > 100) {
+      throw const SolanaWalletException(
+        'Slippage must be between 0% and 100%.',
+      );
+    }
+    final bps = (percent * 100).round();
+    if (bps < 0 || bps > 10000) {
+      throw const SolanaWalletException(
+        'Slippage must be between 0% and 100%.',
+      );
+    }
+    return bps;
+  }
+
+  Future<int> _resolveSwapDecimals(SolanaToken token) async {
+    if (token.mint == solanaSolMint) return 9;
+    final service = _service;
+    if (service == null) {
+      throw const SolanaWalletException('Solana RPC is not ready.');
+    }
+    return service.mintDecimals(token.mint);
+  }
+
+  Future<void> _getSwapQuote() async {
+    final account = _account;
+    final jupiter = _jupiter;
+    if (account == null || jupiter == null || _swapBusy || _sending) return;
+    setState(() {
+      _swapBusy = true;
+      _swapError = null;
+      _swapQuote = null;
+    });
+    try {
+      final from = _swapFrom;
+      final to = _swapTo;
+      if (from.mint == to.mint) {
+        throw const SolanaWalletException(
+          'Choose two different Solana assets to swap.',
+        );
+      }
+      final fromDecimals = await _resolveSwapDecimals(from);
+      final toDecimals = await _resolveSwapDecimals(to);
+      final amount = _parseTokenAmount(_swapAmount.text, fromDecimals);
+      if (amount <= BigInt.zero) {
+        throw const SolanaWalletException('Enter an amount above zero.');
+      }
+      final balance = _tokenBalanceFor(from.mint);
+      if (balance < amount) {
+        throw SolanaWalletException(
+          'Insufficient ${from.symbol} balance for this swap.',
+        );
+      }
+      if (from.mint == solanaSolMint &&
+          balance < amount + BigInt.from(SolanaWallet.transactionFeeLamports)) {
+        throw const SolanaWalletException(
+          'SOL balance cannot cover the swap amount and the network fee.',
+        );
+      }
+      final slippageBps = _swapSlippageBps();
+      final quote = await jupiter.quote(
+        inputMint: from.mint,
+        outputMint: to.mint,
+        amount: amount,
+        slippageBps: slippageBps,
+      );
+      if (!mounted) return;
+      setState(() {
+        _swapQuote = quote;
+        _swapFromDecimals = fromDecimals;
+        _swapToDecimals = toDecimals;
+        _swapError = null;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _swapError = '$error');
+      }
+    } finally {
+      if (mounted) setState(() => _swapBusy = false);
+    }
+  }
+
+  Future<void> _executeSwap() async {
+    final quote = _swapQuote;
+    final account = _account;
+    final service = _service;
+    final jupiter = _jupiter;
+    if (quote == null ||
+        account == null ||
+        service == null ||
+        jupiter == null ||
+        _swapBusy ||
+        _sending) {
+      return;
+    }
+    final from = _tokenByMint(quote.inputMint);
+    final to = _tokenByMint(quote.outputMint);
+    if (from == null || to == null) {
+      showError(context, 'The selected swap token is no longer configured.');
+      return;
+    }
+    setState(() {
+      _swapBusy = true;
+      _swapError = null;
+    });
+    try {
+      final fromDecimals =
+          _swapFromDecimals ?? await _resolveSwapDecimals(from);
+      final toDecimals = _swapToDecimals ?? await _resolveSwapDecimals(to);
+      final fresh = await jupiter.quote(
+        inputMint: quote.inputMint,
+        outputMint: quote.outputMint,
+        amount: quote.inAmount,
+        slippageBps: quote.slippageBps,
+      );
+      if (!mounted) return;
+      setState(() {
+        _swapQuote = fresh;
+        _swapFromDecimals = fromDecimals;
+        _swapToDecimals = toDecimals;
+      });
+      final inputBalance = _tokenBalanceFor(fresh.inputMint);
+      if (fresh.inputMint == solanaSolMint) {
+        if ((_lamports ?? BigInt.zero) < fresh.inAmount) {
+          throw const SolanaWalletException(
+            'Insufficient SOL balance for this swap.',
+          );
+        }
+      } else if (inputBalance < fresh.inAmount) {
+        throw SolanaWalletException(
+          'Insufficient ${from.symbol} balance for this swap.',
+        );
+      }
+      final plan = await jupiter.swap(
+        quote: fresh,
+        userPublicKey: account.address,
+      );
+      final tx = SolanaVersionedTransaction.parse(plan.base64Transaction);
+      if (tx.version != 0) {
+        throw const SolanaWalletException(
+          'Jupiter returned an unsupported transaction version.',
+        );
+      }
+      if (tx.feePayerAddress != account.address) {
+        throw const SolanaWalletException(
+          'Jupiter transaction fee payer is not this wallet.',
+        );
+      }
+      if (tx.signatureCount != 1 || tx.header.requiredSignatures != 1) {
+        throw const SolanaWalletException(
+          'Jupiter transaction does not have exactly one required signature.',
+        );
+      }
+      if (!tx.isUnsigned) {
+        throw const SolanaWalletException(
+          'Jupiter transaction is already signed; refusing to sign again.',
+        );
+      }
+      if (tx.instructions.isEmpty) {
+        throw const SolanaWalletException(
+          'Jupiter transaction has no instructions.',
+        );
+      }
+
+      final baseFee = BigInt.from(SolanaWallet.transactionFeeLamports);
+      final priority = BigInt.from(plan.prioritizationFeeLamports ?? 0);
+      BigInt outputAtaRent = BigInt.zero;
+      if (fresh.outputMint != solanaSolMint) {
+        final ata = SolanaWallet.associatedTokenAddress(
+          owner: account.address,
+          mint: fresh.outputMint,
+        ).address;
+        if (!await service.accountExists(ata)) {
+          outputAtaRent = await service.minimumBalanceForRentExemption(165);
+        }
+      }
+      BigInt tempWsolRent = BigInt.zero;
+      if (fresh.inputMint == solanaSolMint) {
+        tempWsolRent = await service.minimumBalanceForRentExemption(165);
+      }
+      final inputSol = fresh.inputMint == solanaSolMint
+          ? fresh.inAmount
+          : BigInt.zero;
+      final totalSol =
+          inputSol + baseFee + priority + outputAtaRent + tempWsolRent;
+      final solBalance = _lamports ?? BigInt.zero;
+      if (solBalance < totalSol) {
+        throw SolanaWalletException(
+          'SOL balance cannot cover the amount, network fee, priority fee and '
+          'rent (${SolanaWallet.formatSol(totalSol)} SOL required).',
+        );
+      }
+
+      if (!mounted) return;
+      final reviewSession = appState.signingSessionGeneration;
+      final reviewMnemonic = appState.mnemonic;
+      final host = Uri.tryParse(plan.endpoint)?.host ?? plan.endpoint;
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Review Jupiter swap'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_spec.name} · ${_spec.isTestnet ? 'DEVNET' : 'MAINNET'}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You pay: '
+                    '${_formatSwapAmount(fresh.inAmount, fromDecimals, from.symbol)}',
+                  ),
+                  Text(
+                    'Quoted receive: '
+                    '${_formatSwapAmount(fresh.outAmount, toDecimals, to.symbol)}',
+                  ),
+                  Text(
+                    'Minimum received: '
+                    '${_formatSwapAmount(fresh.minimumReceived, toDecimals, to.symbol)}',
+                  ),
+                  Text(
+                    'Slippage: ${(fresh.slippageBps / 100).toStringAsFixed(2)}%',
+                  ),
+                  Text(
+                    'Price impact: '
+                    '${(fresh.priceImpact * 100).toStringAsFixed(4)}%',
+                  ),
+                  Text(
+                    'Route: '
+                    '${fresh.routePlan.map((hop) => hop.label).join(' → ')}',
+                  ),
+                  Text('Jupiter host: $host'),
+                  const SizedBox(height: 8),
+                  Text('Fee payer: ${tx.feePayerAddress}'),
+                  Text(
+                    'Transaction: v${tx.version}, '
+                    '${tx.signatureCount} signature, unsigned: '
+                    '${tx.isUnsigned ? 'yes' : 'no'}',
+                  ),
+                  Text(
+                    'Static keys: ${tx.staticAccountKeys.length} · '
+                    'instructions: ${tx.instructions.length} · '
+                    'address lookups: ${tx.addressTableLookups.length}',
+                  ),
+                  if (plan.lastValidBlockHeight != null)
+                    Text(
+                      'Last valid block height: ${plan.lastValidBlockHeight}',
+                    ),
+                  Text(
+                    'Base network fee: ${SolanaWallet.formatSol(baseFee)} SOL',
+                  ),
+                  Text(
+                    'Jupiter priority fee: ${SolanaWallet.formatSol(priority)} SOL',
+                  ),
+                  if (outputAtaRent > BigInt.zero)
+                    Text(
+                      'Output ATA rent: '
+                      '${SolanaWallet.formatSol(outputAtaRent)} SOL',
+                    ),
+                  if (tempWsolRent > BigInt.zero)
+                    Text(
+                      'Temporary wrapped-SOL rent (returned): '
+                      '${SolanaWallet.formatSol(tempWsolRent)} SOL',
+                    ),
+                  Text(
+                    'Total SOL required: '
+                    '${SolanaWallet.formatSol(totalSol)} SOL',
+                  ),
+                  Text(
+                    'SOL balance: ${SolanaWallet.formatSol(solBalance)} SOL',
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Jupiter may route through intermediate tokens. The quote '
+                    'can change, but the minimum received is enforced by the '
+                    'transaction slippage threshold. The wallet signs the exact '
+                    'v0 message locally; a signature is not final confirmation. '
+                    'If the blockhash expires, cancel and request a new quote.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  if (fresh.priceImpact >= 0.01) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'High price impact: '
+                      '${(fresh.priceImpact * 100).toStringAsFixed(4)}%. '
+                      'Review the route and amount before signing.',
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Review'),
+            ),
+          ],
+        ),
+      );
+      if (approved != true || !mounted) return;
+      final held = await showHoldToConfirm(
+        context,
+        title: 'Sign and broadcast Jupiter swap?',
+        message:
+            'This signs exactly the Solana v0 transaction shown. Releasing '
+            'early cancels; nothing is signed or sent.',
+      );
+      if (!held || !mounted) return;
+      if (!appState.unlocked ||
+          appState.coldMode ||
+          appState.appLocked ||
+          appState.signingSessionGeneration != reviewSession ||
+          appState.mnemonic != reviewMnemonic) {
+        showError(context, 'The wallet session changed. Nothing was sent.');
+        return;
+      }
+      final signed = tx.signForFeePayer(account: account);
+      final signature = await service.sendRawTransaction(
+        signed.base64Transaction,
+      );
+      if (signature != signed.signature) {
+        throw StateError(
+          'The Solana RPC returned signature $signature but the locally '
+          'signed transaction is ${signed.signature}. Verify the transaction '
+          'in an explorer before retrying.',
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _lastSignature = signature;
+        _lastConfirmed = false;
+      });
+      showInfo(
+        context,
+        'Jupiter swap broadcast accepted. Signature: $signature',
+      );
+      final confirmed = await service.waitConfirmed(signature);
+      if (!mounted) return;
+      setState(() => _lastConfirmed = confirmed);
+      if (!confirmed) {
+        showError(
+          context,
+          'Not confirmed within 90 seconds. Check the signature before retrying.',
+        );
+      } else {
+        showInfo(context, 'Jupiter swap confirmed. Signature: $signature');
+      }
+      _swapAmount.clear();
+      setState(() {
+        _swapQuote = null;
+        _swapError = null;
+        _swapFromDecimals = null;
+        _swapToDecimals = null;
+      });
+      await _refresh();
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _swapBusy = false);
+    }
+  }
+
   Future<void> _sendToken(SolanaTokenBalance row) async {
     final account = _account;
     final service = _service;
-    if (account == null || service == null || _sending) return;
+    if (account == null || service == null || _sending || _swapBusy) return;
     final to = TextEditingController();
     final amount = TextEditingController();
     String? inputError;
@@ -836,7 +1627,7 @@ class _SolanaPageState extends State<SolanaPage> {
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
-          onPressed: account == null || _sending ? null : _send,
+          onPressed: account == null || _sending || _swapBusy ? null : _send,
           icon: const Icon(Icons.send),
           label: Text(_sending ? 'Sending…' : 'Review and send'),
         ),

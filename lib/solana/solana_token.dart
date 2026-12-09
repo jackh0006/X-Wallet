@@ -51,6 +51,18 @@ const defaultSolanaTokens = <SolanaToken>[
   ),
 ];
 
+/// The canonical wrapped-SOL mint used by Jupiter for SOL swaps. This token is
+/// not part of the SPL token list because SOL is the native balance.
+const solanaSolMint = 'So11111111111111111111111111111111111111112';
+
+const solanaSolToken = SolanaToken(
+  mint: solanaSolMint,
+  symbol: 'SOL',
+  name: 'Solana',
+  decimals: 9,
+  logoAsset: 'assets/tokens/sol.png',
+);
+
 class SolanaTokenBalance {
   const SolanaTokenBalance({
     required this.token,

@@ -205,8 +205,19 @@ class SolanaService {
   }
 
   Future<String> sendTransfer(SolanaTransferPlan plan) async {
+    return sendRawTransaction(plan.base64Transaction);
+  }
+
+  /// Broadcasts a base64-encoded signed Solana transaction. The caller must
+  /// have already signed and locally verified the exact transaction bytes.
+  Future<String> sendRawTransaction(String base64Transaction) async {
+    if (base64Transaction.trim().isEmpty) {
+      throw const SolanaServiceException(
+        'Refusing to broadcast an empty Solana transaction.',
+      );
+    }
     final result = await _call('sendTransaction', [
-      plan.base64Transaction,
+      base64Transaction,
       {'encoding': 'base64', 'preflightCommitment': 'confirmed'},
     ]);
     final signature = '${result ?? ''}';

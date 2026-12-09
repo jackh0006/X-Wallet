@@ -36,6 +36,7 @@
 | `ton_jetton_test.dart` | 11 | (light) | Local PASS | USDT jetton metadata, wallet derivation, TEP-74 transfer body, service |
 | `solana_ata_test.dart` | 8 | (light) | Local PASS | ATA/PDA vectors, on-curve check, createIdempotent+transfer message and fees |
 | `xrp_dex_test.dart` | 11 | (light) | Local PASS | TrustSet/OfferCreate/OfferCancel codecs, direct-book quote/slippage, guards and kill switch |
+| `solana_swap_test.dart` | 12 | (light) | Local PASS | Jupiter quote validation, v0 versioned signing, signature slots, tamper/fee-payer guards |
 | `xrp_live_test.dart` | 1 | integration | Local PASS | Live XRPL mainnet account and fee read |
 | `xrp_live_send_test.dart` | 1 | integration | Local PASS | Live XRPL testnet sign, submit and validated result |
 
