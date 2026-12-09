@@ -480,3 +480,6 @@ entries and mark superseded claims.
   deliberately disabled until derivation has an independent vector.
 - **Verification:** fast suite PASS — 93 files; solana_test 9/9.
 - **Still missing:** Tron, TON, ATA creation, DEX/swaps.
+- **Artifact:** signed `.deb` `6ea0e37f…fdbf8`; installed over 2.5.0 and
+  launched. The installed binary contains Add SPL token, USDT (SPL) and the
+  token-account safety gate strings.
