@@ -101,6 +101,7 @@ class SolanaTransferPlan {
     required this.message,
     required this.blockhash,
     required this.lamports,
+    this.createdAta = false,
   });
 
   final String base64Transaction;
@@ -108,13 +109,39 @@ class SolanaTransferPlan {
   final List<int> message;
   final String blockhash;
   final BigInt lamports;
+  final bool createdAta;
+}
+
+class SolanaPda {
+  const SolanaPda({
+    required this.address,
+    required this.bump,
+    required this.hash,
+  });
+
+  final String address;
+  final int bump;
+  final List<int> hash;
 }
 
 class SolanaWallet {
   SolanaWallet._();
 
   static const systemProgramId = '11111111111111111111111111111111';
+  static const tokenProgramId = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+  static const associatedTokenProgramId =
+      'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
   static const lamportsPerSol = 1000000000;
+  static const int transactionFeeLamports = 5000;
+
+  static final BigInt _ed25519P = (BigInt.one << 255) - BigInt.from(19);
+  static final BigInt _ed25519D = () {
+    final p = _ed25519P;
+    final inv = BigInt.from(121666).modInverse(p);
+    return ((-BigInt.from(121665) * inv) % p + p) % p;
+  }();
+  static final BigInt _ed25519SqrtMinusOne = BigInt.from(2)
+      .modPow((_ed25519P - BigInt.one) >> 2, _ed25519P);
 
   static SolanaAccount derive({
     required String phrase,
@@ -226,6 +253,117 @@ class SolanaWallet {
     }
   }
 
+  /// Solana `findProgramAddress`: SHA-256(seeds || bump || programId ||
+  /// "ProgramDerivedAddress"), accepting the first hash that is not a valid
+  /// ed25519 curve point, starting at bump 255.
+  static SolanaPda findProgramAddress({
+    required List<List<int>> seeds,
+    required String programId,
+  }) {
+    final program = Base58Decoder.decode(programId.trim());
+    if (program.length != 32) {
+      throw const SolanaWalletException('Invalid PDA program id.');
+    }
+    final flatSeeds = <int>[];
+    for (final seed in seeds) {
+      if (seed.length > 32) {
+        throw const SolanaWalletException(
+          'A PDA seed is longer than 32 bytes.',
+        );
+      }
+      flatSeeds.addAll(seed);
+    }
+    final marker = utf8.encode('ProgramDerivedAddress');
+    for (var bump = 255; bump >= 0; bump--) {
+      final hash = QuickCrypto.sha256Hash([
+        ...flatSeeds,
+        bump,
+        ...program,
+        ...marker,
+      ]);
+      if (!isOnCurve(hash)) {
+        return SolanaPda(
+          address: Base58Encoder.encode(hash),
+          bump: bump,
+          hash: hash,
+        );
+      }
+    }
+    throw const SolanaWalletException('No off-curve PDA bump found.');
+  }
+
+  /// Standard Associated Token Account address:
+  /// `findProgramAddress([owner, tokenProgram, mint], ATA program)`.
+  static SolanaPda associatedTokenAddress({
+    required String owner,
+    required String mint,
+    String? tokenProgram,
+  }) {
+    final ownerBytes = Base58Decoder.decode(owner.trim());
+    final mintBytes = Base58Decoder.decode(mint.trim());
+    final tokenProgramBytes = Base58Decoder.decode(
+      (tokenProgram ?? tokenProgramId).trim(),
+    );
+    if (ownerBytes.length != 32 ||
+        mintBytes.length != 32 ||
+        tokenProgramBytes.length != 32) {
+      throw const SolanaWalletException(
+        'ATA owner, mint and token program must be 32-byte addresses.',
+      );
+    }
+    return findProgramAddress(
+      seeds: [ownerBytes, tokenProgramBytes, mintBytes],
+      programId: associatedTokenProgramId,
+    );
+  }
+
+  /// Ed25519 compressed-point validity check used by Solana PDA derivation.
+  /// A point is on-curve when its compressed little-endian y is canonical and
+  /// `x^2 = (y^2 - 1) / (d*y^2 + 1)` has a square root modulo 2^255 - 19.
+  static bool isOnCurve(List<int> compressed) {
+    if (compressed.length != 32) return false;
+    final sign = (compressed[31] & 0x80) != 0;
+    final yBytes = List<int>.from(compressed);
+    yBytes[31] &= 0x7f;
+    final y = _fromLittleEndian(yBytes);
+    if (y >= _ed25519P) return false;
+    final y2 = (y * y) % _ed25519P;
+    final u = (y2 - BigInt.one) % _ed25519P;
+    final v = (_ed25519D * y2 + BigInt.one) % _ed25519P;
+    if (v == BigInt.zero) return false;
+    final x2 = (u * v.modInverse(_ed25519P)) % _ed25519P;
+    if (x2 == BigInt.zero) return !sign;
+    var x = x2.modPow((_ed25519P + BigInt.from(3)) >> 3, _ed25519P);
+    if ((x * x) % _ed25519P != x2) {
+      x = (x * _ed25519SqrtMinusOne) % _ed25519P;
+      if ((x * x) % _ed25519P != x2) return false;
+    }
+    return !(x == BigInt.zero && sign);
+  }
+
+  static BigInt tokenSendSolCost({
+    required BigInt rentLamports,
+    bool createAta = true,
+  }) =>
+      BigInt.from(transactionFeeLamports) +
+      (createAta ? rentLamports : BigInt.zero);
+
+  static bool canPayTokenSend({
+    required BigInt solBalance,
+    required BigInt rentLamports,
+    bool createAta = true,
+  }) =>
+      solBalance >=
+      tokenSendSolCost(rentLamports: rentLamports, createAta: createAta);
+
+  static BigInt _fromLittleEndian(List<int> bytes) {
+    var value = BigInt.zero;
+    for (var i = bytes.length - 1; i >= 0; i--) {
+      value = (value << 8) | BigInt.from(bytes[i]);
+    }
+    return value;
+  }
+
   static BigInt parseSol(String value) {
     final text = value.trim().replaceAll(',', '');
     if (!RegExp(r'^\d+(\.\d{0,9})?$').hasMatch(text)) {
@@ -253,22 +391,34 @@ class SolanaWallet {
         '${fraction.isEmpty ? '' : '.$fraction'}';
   }
 
-  /// Builds and signs a legacy SPL Token transfer. Both token accounts must
-  /// already exist; this build deliberately does not create an Associated
-  /// Token Account without an independently verified PDA vector.
+  /// Builds and signs a legacy SPL Token transfer. When
+  /// [createDestinationAta] is true, a `createIdempotent` Associated Token
+  /// Account instruction is prepended and [destinationTokenAccount] must be
+  /// the exact ATA derived from [destinationOwner] and [mint].
   static SolanaTransferPlan buildTokenTransfer({
     required SolanaAccount from,
     required String sourceTokenAccount,
     required String destinationTokenAccount,
     required BigInt amount,
     required String blockhash,
+    String? destinationOwner,
+    String? mint,
+    bool createDestinationAta = false,
   }) {
     if (!isValidAddress(sourceTokenAccount) ||
         !isValidAddress(destinationTokenAccount)) {
       throw const SolanaWalletException('Invalid SPL token account.');
     }
+    if (sourceTokenAccount.trim() == destinationTokenAccount.trim()) {
+      throw const SolanaWalletException(
+        'Source and destination token accounts are the same.',
+      );
+    }
     if (amount <= BigInt.zero) {
       throw const SolanaWalletException('Amount must be greater than zero.');
+    }
+    if (amount > BigInt.parse('18446744073709551615')) {
+      throw const SolanaWalletException('Token amount is too large.');
     }
     final blockhashBytes = Base58Decoder.decode(blockhash.trim());
     if (blockhashBytes.length != 32) {
@@ -279,30 +429,95 @@ class SolanaWallet {
         : from.publicKey;
     final sourceKey = Base58Decoder.decode(sourceTokenAccount.trim());
     final destinationKey = Base58Decoder.decode(destinationTokenAccount.trim());
-    final tokenProgram = Base58Decoder.decode(
-      'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
-    );
-    final message = <int>[
-      1,
-      0,
-      1,
-      ..._compact(4),
-      ...fromKey,
-      ...sourceKey,
-      ...destinationKey,
-      ...tokenProgram,
-      ...blockhashBytes,
-      ..._compact(1),
-      3,
-      ..._compact(3),
-      1,
-      2,
-      0,
-      ..._compact(9),
-      3,
-      ..._u64(amount),
-    ];
+    final tokenProgramKey = Base58Decoder.decode(tokenProgramId);
+    final List<int> message;
+    if (createDestinationAta) {
+      final ownerText = destinationOwner?.trim() ?? '';
+      final mintText = mint?.trim() ?? '';
+      if (!isValidAddress(ownerText) || !isValidAddress(mintText)) {
+        throw const SolanaWalletException(
+          'ATA creation needs a valid destination owner and mint.',
+        );
+      }
+      final ata = associatedTokenAddress(owner: ownerText, mint: mintText);
+      if (ata.address != destinationTokenAccount.trim()) {
+        throw const SolanaWalletException(
+          'Destination token account is not the derived ATA.',
+        );
+      }
+      final ownerKey = Base58Decoder.decode(ownerText);
+      final mintKey = Base58Decoder.decode(mintText);
+      final ataProgramKey = Base58Decoder.decode(associatedTokenProgramId);
+      final systemKey = List<int>.filled(32, 0);
+      final keys = <List<int>>[
+        fromKey,
+        destinationKey,
+        sourceKey,
+        ataProgramKey,
+        ownerKey,
+        mintKey,
+        systemKey,
+        tokenProgramKey,
+      ];
+      message = <int>[
+        1,
+        0,
+        5,
+        ..._compact(keys.length),
+        for (final key in keys) ...key,
+        ...blockhashBytes,
+        ..._compact(2),
+        3, // Associated Token Account program
+        ..._compact(6),
+        0, // payer (sender)
+        1, // destination ATA
+        4, // allocated owner
+        5, // mint
+        6, // system program
+        7, // token program
+        ..._compact(1),
+        1, // CreateIdempotent
+        7, // SPL Token program
+        ..._compact(3),
+        2, // source token account
+        1, // destination ATA
+        0, // owner (sender)
+        ..._compact(9),
+        3, // Transfer
+        ..._u64(amount),
+      ];
+    } else {
+      final keys = <List<int>>[
+        fromKey,
+        sourceKey,
+        destinationKey,
+        tokenProgramKey,
+      ];
+      message = <int>[
+        1,
+        0,
+        1,
+        ..._compact(keys.length),
+        for (final key in keys) ...key,
+        ...blockhashBytes,
+        ..._compact(1),
+        3, // SPL Token program
+        ..._compact(3),
+        1, // source token account
+        2, // destination token account
+        0, // owner (sender)
+        ..._compact(9),
+        3, // Transfer
+        ..._u64(amount),
+      ];
+    }
     final signature = from.sign(message);
+    if (!Ed25519Verifier.fromKeyBytes(fromKey).verify(message, signature)) {
+      throw const SolanaWalletException(
+        'The locally produced Solana token signature did not verify; nothing '
+        'was signed or sent.',
+      );
+    }
     final transaction = <int>[..._compact(1), ...signature, ...message];
     return SolanaTransferPlan(
       base64Transaction: base64Encode(transaction),
@@ -310,6 +525,7 @@ class SolanaWallet {
       message: message,
       blockhash: blockhash,
       lamports: amount,
+      createdAta: createDestinationAta,
     );
   }
 
@@ -392,7 +608,11 @@ class SolanaWallet {
 
   static List<int> _u64(BigInt value) {
     final data = ByteData(8);
-    data.setUint64(0, value.toInt(), Endian.little);
+    var remaining = value;
+    for (var i = 0; i < 8; i++) {
+      data.setUint8(i, (remaining & BigInt.from(0xff)).toInt());
+      remaining >>= 8;
+    }
     return data.buffer.asUint8List();
   }
 }

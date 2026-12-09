@@ -1,5 +1,5 @@
 {
-  "fileCount": 100,
+  "fileCount": 101,
   "files": [
     {
       "lines": 101,
@@ -515,6 +515,13 @@
       "tests": 1
     },
     {
+      "lines": 265,
+      "path": "test/solana_ata_test.dart",
+      "sha256": "29d98bfb267623d0cf162b6a3328335f25f1e3b29d1a9732063b0a30437360a6",
+      "tags": [],
+      "tests": 8
+    },
+    {
       "lines": 225,
       "path": "test/solana_test.dart",
       "sha256": "d4972e0099037907f75d15cd9002d5956e1e698cbb69d4651755e42c8820a65e",
@@ -728,5 +735,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 623
+  "testCount": 631
 }

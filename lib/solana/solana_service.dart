@@ -141,6 +141,29 @@ class SolanaService {
     return '${(values.first as Map)['pubkey'] ?? ''}';
   }
 
+  Future<bool> accountExists(String address) async {
+    final result = await _call('getAccountInfo', [
+      address,
+      {'encoding': 'base64'},
+    ]);
+    if (result is! Map) {
+      throw const SolanaServiceException(
+        'Solana account info response is invalid.',
+      );
+    }
+    return result['value'] != null;
+  }
+
+  Future<BigInt> minimumBalanceForRentExemption(int bytes) async {
+    final result = await _call('getMinimumBalanceForRentExemption', [bytes]);
+    if (result is! num) {
+      throw const SolanaServiceException(
+        'Solana rent-exemption response is invalid.',
+      );
+    }
+    return BigInt.from(result.toInt());
+  }
+
   Future<int> mintDecimals(String mint) async {
     final result = await _call('getAccountInfo', [
       mint,

@@ -513,3 +513,8 @@ entries and mark superseded claims.
   Jetton send requires the recipient jetton wallet to exist.
 - **Verification:** full suite PASS — 97 files; TON 24/24; BOC/body vectors
   matched @ton/ton independently.
+
+## 2.10.0 — Solana ATA creation
+
+- ATA/PDA + on-curve check, createIdempotent+transfer, rent guard, vectors.
+- Full suite PASS — 98 files.

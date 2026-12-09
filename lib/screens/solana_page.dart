@@ -456,9 +456,10 @@ class _SolanaPageState extends State<SolanaPage> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'USDT and USDC use SPL token accounts. Receiving requires the '
-            'sender to create your token account; this build does not create '
-            'one automatically.',
+            'USDT and USDC use SPL token accounts. If the recipient has no '
+            'Associated Token Account yet, the wallet creates it in the same '
+            'transaction and charges the rent-exempt amount shown at review '
+            'in addition to the network fee.',
             style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
           ),
           const SizedBox(height: 6),
@@ -506,126 +507,269 @@ class _SolanaPageState extends State<SolanaPage> {
     if (account == null || service == null || _sending) return;
     final to = TextEditingController();
     final amount = TextEditingController();
-    var recipient = '';
-    var destination = '';
-    var raw = BigInt.zero;
-    String? error;
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text('Send ${row.token.symbol}'),
-          content: SizedBox(
-            width: 520,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: to,
-                  decoration: const InputDecoration(
-                    labelText: 'Recipient Solana address',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Amount (${row.token.symbol})',
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    error!,
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontSize: 12,
+    String? inputError;
+    final input =
+        await showDialog<
+          ({
+            String recipient,
+            BigInt amount,
+            String ata,
+            bool createAta,
+            BigInt rentLamports,
+          })
+        >(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => AlertDialog(
+              title: Text('Send ${row.token.symbol}'),
+              content: SizedBox(
+                width: 540,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: to,
+                      decoration: const InputDecoration(
+                        labelText: 'Recipient Solana address',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                const Text(
-                  'The recipient must already have a token account for this '
-                  'mint. This build does not create one automatically.',
-                  style: TextStyle(fontSize: 11.5, color: Color(0xFF6E6E6E)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: amount,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Amount (${row.token.symbol})',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    if (inputError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        inputError!,
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    const Text(
+                      'If the recipient has no Associated Token Account, one '
+                      'is created in the same transaction. The rent-exempt '
+                      'amount is charged in addition to the network fee.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF6E6E6E),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    final recipient = to.text.trim();
+                    if (!SolanaWallet.isValidAddress(recipient)) {
+                      setDialogState(
+                        () => inputError = 'Enter a valid Solana address.',
+                      );
+                      return;
+                    }
+                    BigInt raw;
+                    try {
+                      raw = _parseTokenAmount(amount.text, row.token.decimals);
+                    } catch (e) {
+                      setDialogState(() => inputError = '$e');
+                      return;
+                    }
+                    if (raw <= BigInt.zero) {
+                      setDialogState(
+                        () => inputError = 'Enter an amount above zero.',
+                      );
+                      return;
+                    }
+                    if (raw > row.amount) {
+                      setDialogState(
+                        () => inputError =
+                            'Amount exceeds the loaded token balance.',
+                      );
+                      return;
+                    }
+                    late final String ata;
+                    late final bool createAta;
+                    BigInt rent = BigInt.zero;
+                    try {
+                      ata = SolanaWallet.associatedTokenAddress(
+                        owner: recipient,
+                        mint: row.token.mint,
+                      ).address;
+                      createAta = !(await service.accountExists(ata));
+                      if (createAta) {
+                        rent = await service.minimumBalanceForRentExemption(
+                          165,
+                        );
+                      }
+                    } catch (e) {
+                      if (dialogContext.mounted) {
+                        setDialogState(
+                          () =>
+                              inputError = 'Could not check the token ATA: $e',
+                        );
+                      }
+                      return;
+                    }
+                    if (!dialogContext.mounted) return;
+                    final solBalance = _lamports;
+                    final cost = SolanaWallet.tokenSendSolCost(
+                      rentLamports: rent,
+                      createAta: createAta,
+                    );
+                    if (solBalance == null ||
+                        !SolanaWallet.canPayTokenSend(
+                          solBalance: solBalance,
+                          rentLamports: rent,
+                          createAta: createAta,
+                        )) {
+                      setDialogState(
+                        () => inputError =
+                            'SOL balance cannot cover the network fee and ATA '
+                            'rent (${SolanaWallet.formatSol(cost)} SOL).',
+                      );
+                      return;
+                    }
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext, (
+                        recipient: recipient,
+                        amount: raw,
+                        ata: ata,
+                        createAta: createAta,
+                        rentLamports: rent,
+                      ));
+                    }
+                  },
+                  child: const Text('Continue'),
                 ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                recipient = to.text.trim();
-                if (!SolanaWallet.isValidAddress(recipient)) {
-                  setDialogState(() => error = 'Enter a valid Solana address.');
-                  return;
-                }
-                try {
-                  raw = _parseTokenAmount(amount.text, row.token.decimals);
-                } catch (e) {
-                  setDialogState(() => error = '$e');
-                  return;
-                }
-                if (raw <= BigInt.zero) {
-                  setDialogState(() => error = 'Enter an amount above zero.');
-                  return;
-                }
-                final found = await service.tokenAccountFor(
-                  recipient,
-                  row.token.mint,
-                );
-                if (found == null) {
-                  setDialogState(
-                    () => error =
-                        'That address has no ${row.token.symbol} token account.',
-                  );
-                  return;
-                }
-                destination = found;
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext, true);
-                }
-              },
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
-      ),
-    );
+        );
     to.dispose();
     amount.dispose();
+    if (input == null || !mounted) return;
+    final reviewSession = appState.signingSessionGeneration;
+    final reviewMnemonic = appState.mnemonic;
+    final feeLamports = BigInt.from(SolanaWallet.transactionFeeLamports);
+    final totalSol = SolanaWallet.tokenSendSolCost(
+      rentLamports: input.rentLamports,
+      createAta: input.createAta,
+    );
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Review ${row.token.symbol} transfer'),
+        content: SizedBox(
+          width: 560,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_spec.name} · ${_spec.isTestnet ? 'DEVNET' : 'MAINNET'}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text('Token: ${row.token.symbol} · ${row.token.name}'),
+              Text('From: ${account.address}'),
+              Text('To: ${input.recipient}'),
+              Text('Destination ATA: ${input.ata}'),
+              Text(
+                'Amount: '
+                '${WalletCore.formatUnits(input.amount, row.token.decimals)} '
+                '${row.token.symbol}',
+              ),
+              Text(
+                input.createAta
+                    ? 'The recipient ATA does not exist and will be created in '
+                          'the same transaction.'
+                    : 'The recipient ATA already exists; no rent is charged.',
+              ),
+              Text('Network fee: ${SolanaWallet.formatSol(feeLamports)} SOL'),
+              Text(
+                'ATA rent: ${SolanaWallet.formatSol(input.rentLamports)} SOL',
+              ),
+              Text('Total SOL cost: ${SolanaWallet.formatSol(totalSol)} SOL'),
+              Text(
+                'SOL balance: '
+                '${_lamports == null ? '—' : '${SolanaWallet.formatSol(_lamports!)} SOL'}',
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'The transaction signs locally and is broadcast as a legacy '
+                'Solana message. A signature is not final confirmation.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Review'),
+          ),
+        ],
+      ),
+    );
     if (approved != true || !mounted) return;
     final held = await showHoldToConfirm(
       context,
       title: 'Sign and broadcast ${row.token.symbol}?',
-      message:
-          'This signs the exact SPL transfer shown. Releasing early cancels; '
-          'nothing is signed or sent.',
+      message: input.createAta
+          ? 'This signs the exact SPL ATA creation and transfer shown. '
+                'Releasing early cancels; nothing is signed or sent.'
+          : 'This signs the exact SPL transfer shown. Releasing early '
+                'cancels; nothing is signed or sent.',
     );
     if (!held || !mounted) return;
+    if (!appState.unlocked ||
+        appState.coldMode ||
+        appState.appLocked ||
+        appState.signingSessionGeneration != reviewSession ||
+        appState.mnemonic != reviewMnemonic) {
+      showError(context, 'The wallet session changed. Nothing was sent.');
+      return;
+    }
     setState(() => _sending = true);
     try {
       final blockhash = await service.latestBlockhash();
       final plan = SolanaWallet.buildTokenTransfer(
         from: account,
         sourceTokenAccount: row.tokenAccount,
-        destinationTokenAccount: destination,
-        amount: raw,
+        destinationTokenAccount: input.ata,
+        destinationOwner: input.recipient,
+        mint: row.token.mint,
+        amount: input.amount,
         blockhash: blockhash,
+        createDestinationAta: input.createAta,
       );
       final signature = await service.sendTransfer(plan);
       if (!mounted) return;
-      showInfo(context, 'Broadcast accepted. Signature: $signature');
+      showInfo(
+        context,
+        'Broadcast accepted${plan.createdAta ? ' (ATA create + transfer)' : ''}. '
+        'Signature: $signature',
+      );
       final confirmed = await service.waitConfirmed(signature);
       if (!mounted) return;
       if (!confirmed) {
