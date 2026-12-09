@@ -1391,6 +1391,25 @@ class AppStorage {
   static Future<void> setSolanaTokens(List<Map<String, dynamic>> tokens) =>
       prefs.setString('solana_tokens', jsonEncode(tokens));
 
+  /// User-added TRC20 tokens. The built-in USDT token is merged in AppState.
+  static List<Map<String, dynamic>> get tronTokens {
+    final raw = prefs.getString('tron_tokens');
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is Map<String, dynamic>) item,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> setTronTokens(List<Map<String, dynamic>> tokens) =>
+      prefs.setString('tron_tokens', jsonEncode(tokens));
+
   /// Preferred address type for a raw private-key wallet on a UTXO network.
   /// Keys are chain-agnostic; this remembers how the user chose to present
   /// the same key for Bitcoin/Litecoin/Dogecoin.

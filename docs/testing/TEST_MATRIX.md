@@ -31,6 +31,7 @@
 | `native_node_probe_test.dart` | 5 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
 | `solana_test.dart` | 9 | (light) | Local PASS | Solana derivation, passphrase, raw key, amounts, signed transfer bytes, RPC and kill switch |
 | `tron_test.dart` | 11 | (light) | Local PASS | Tron BIP44, addresses, amounts, protobuf TransferContract, signature/recovery, service and kill switch |
+| `tron_token_test.dart` | 10 | (light) | Local PASS | TRC20 calldata, metadata, node-built transaction verification, send/broadcast and kill switch |
 | `xrp_live_test.dart` | 1 | integration | Local PASS | Live XRPL mainnet account and fee read |
 | `xrp_live_send_test.dart` | 1 | integration | Local PASS | Live XRPL testnet sign, submit and validated result |
 

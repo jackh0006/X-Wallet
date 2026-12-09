@@ -3,6 +3,11 @@
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## 2.8.0 — 2026-12-09
+
+- Add verified Tron USDT, TRC20 balances, transfers and contract adding.
+- Tron USDC is not added: the supplied contract does not exist on-chain.
+
 ## 2.7.0 — 2026-12-09
 
 - Add native Tron TRX mainnet/Nile: BIP44 195, base58 addresses, balance,

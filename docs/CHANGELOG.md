@@ -3,6 +3,11 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.8.0+32 — Tron USDT / TRC20
+
+- Verified USDT, TRC20 balance/send, contract add.
+- No fake USDC; supplied contract was inactive/nonexistent.
+
 ## 2.7.0+31 — native Tron TRX
 
 - Tron mainnet/Nile wallet, send, history, node test and private-key backup.

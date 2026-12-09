@@ -496,3 +496,11 @@ entries and mark superseded claims.
 - **Artifact:** signed `.deb` `46ff8a21…f9878a`; installed over 2.6.0 and
   launched. The installed binary contains the Tron page, TRX logo and
   TransferContract strings.
+
+## 2.8.0 — Tron USDT / TRC20
+
+- **USDT:** verified contract, balanceOf, transfer calldata, node-built
+  transaction validation, signature, broadcast, contract add.
+- **USDC:** not added; the supplied contract returned CONTRACT_VALIDATE_ERROR
+  and getaccount was empty. No fake token.
+- **Verification:** full suite PASS — 95 files; tron_token_test 10/10.

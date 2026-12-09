@@ -26,6 +26,8 @@ import '../storage.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
 import '../tron/tron_service.dart';
+import '../tron/tron_token.dart';
+import '../tron/tron_wallet.dart';
 import '../utxo/utxo_service.dart';
 import '../wallet_core.dart';
 import '../xrp/xrp_service.dart';
@@ -98,6 +100,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _solMint = TextEditingController();
   final _solSymbol = TextEditingController();
   final _solName = TextEditingController();
+  final _tronContract = TextEditingController();
   final _maxPerTxController = TextEditingController();
   final _allowlistController = TextEditingController();
   final _networkKey = GlobalKey();
@@ -167,6 +170,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _solMint.dispose();
     _solSymbol.dispose();
     _solName.dispose();
+    _tronContract.dispose();
     _maxPerTxController.dispose();
     _allowlistController.dispose();
     super.dispose();
@@ -1934,37 +1938,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _tokensSection() {
     final active = appState.activeNetwork;
     if (active.isSolana) return _solanaTokensSection(active);
-    if (active.isTron) {
-      return InfoCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionTitle('Assets'),
-            const SizedBox(height: 8),
-            const Text(
-              'TRX is the native Tron asset. TRC20 tokens (USDT, USDC) are '
-              'not enabled in this build, and the EVM token registry does not '
-              'apply to Tron. No TRC20 contract is invented here.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: ClipOval(
-                child: Image.asset(
-                  active.logoAsset,
-                  width: 34,
-                  height: 34,
-                  errorBuilder: (_, _, _) => const Icon(Icons.bolt, size: 30),
-                ),
-              ),
-              title: const Text('TRX'),
-              subtitle: const Text('Tron · native asset'),
-            ),
-          ],
-        ),
-      );
-    }
+    if (active.isTron) return _tronTokensSection(active);
     if (!active.isEvm) {
       return InfoCard(
         child: Column(
@@ -2540,6 +2514,102 @@ class _SettingsPageState extends State<SettingsPage> {
             },
             icon: const Icon(Icons.add, size: 17),
             label: const Text('Add SPL token'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tronTokensSection(WalletNetwork active) {
+    final network = appState.effectiveTronNetwork(active.tron!);
+    final tokens = appState.tronTokensFor(network);
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionTitle('TRC20 tokens'),
+          const SizedBox(height: 8),
+          const Text(
+            'Add a TRC20 contract. Its name, symbol and decimals are read '
+            'from the contract before it is saved; no symbol or decimals are '
+            'invented. USDT is built in on mainnet. Only add contracts you '
+            'trust.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          if (tokens.isEmpty)
+            const Text(
+              'No TRC20 tokens are enabled for this network. The built-in '
+              'USDT token is mainnet-only; add a Nile contract below if needed.',
+              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            )
+          else
+            for (final token in tokens)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: ClipOval(
+                  child: token.logoAsset == null
+                      ? const Icon(Icons.paid, size: 24)
+                      : Image.asset(
+                          token.logoAsset!,
+                          width: 28,
+                          height: 28,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.paid, size: 24),
+                        ),
+                ),
+                title: Text('${token.symbol} · ${token.name}'),
+                subtitle: Text(
+                  '${token.contract} · ${token.decimals} decimals'
+                  '${token.isDefault ? ' · built in' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10.5),
+                ),
+              ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _tronContract,
+            decoration: const InputDecoration(
+              labelText: 'TRC20 contract address',
+              border: OutlineInputBorder(),
+            ),
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final contract = _tronContract.text.trim();
+              if (!TronWallet.isValidAddress(contract)) {
+                showError(context, 'Enter a valid Tron contract address.');
+                return;
+              }
+              if (appState.tronTokens.any((t) => t.contract == contract)) {
+                showError(context, 'This TRC20 contract is already listed.');
+                return;
+              }
+              try {
+                final service = TronService(
+                  network: network,
+                  killSwitch: () => appState.networkKillSwitch,
+                );
+                late final TronToken metadata;
+                try {
+                  metadata = await service.tokenMetadata(contract);
+                } finally {
+                  service.dispose();
+                }
+                await appState.addTronToken(metadata);
+                _tronContract.clear();
+                if (mounted) showInfo(context, '${metadata.symbol} added.');
+              } catch (error) {
+                if (mounted) showError(context, error);
+              }
+            },
+            icon: const Icon(Icons.add, size: 17),
+            label: const Text('Add TRC20 token'),
           ),
         ],
       ),

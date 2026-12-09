@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../tron/tron_service.dart';
+import '../tron/tron_token.dart';
 import '../tron/tron_wallet.dart';
 import '../wallet_core.dart';
 import '../widgets/hold_to_confirm.dart';
@@ -49,6 +50,7 @@ class _TronPageState extends State<TronPage> {
   TronAccount? _account;
   TronAccountInfo? _info;
   List<TronHistoryRow> _history = const [];
+  List<TronTokenBalance> _tokenBalances = const [];
   bool _loading = false;
   bool _sending = false;
   String? _error;
@@ -59,6 +61,8 @@ class _TronPageState extends State<TronPage> {
 
   TronNetworkSpec get _spec =>
       appState.effectiveTronNetwork(TronNetworks.spec(_network));
+
+  List<TronToken> get _activeTokens => appState.tronTokensFor(_spec);
 
   bool get _showOverview =>
       widget.section == TronSection.all ||
@@ -100,6 +104,7 @@ class _TronPageState extends State<TronPage> {
         _account = null;
         _info = null;
         _history = const [];
+        _tokenBalances = const [];
         _loading = false;
         _error = 'The wallet session changed. Re-derive this Tron account.';
       });
@@ -133,6 +138,7 @@ class _TronPageState extends State<TronPage> {
         _account = account;
         _info = null;
         _history = const [];
+        _tokenBalances = const [];
         _error = null;
         _lastTxId = null;
         _lastConfirmed = false;
@@ -156,17 +162,20 @@ class _TronPageState extends State<TronPage> {
       final results = await Future.wait([
         service.accountInfo(account.address),
         service.history(account.address),
+        service.tokenBalances(account.address, _activeTokens),
       ]);
       if (!mounted || generation != _accountGeneration) return;
       setState(() {
         _info = results[0] as TronAccountInfo;
         _history = results[1] as List<TronHistoryRow>;
+        _tokenBalances = results[2] as List<TronTokenBalance>;
         _loading = false;
       });
     } catch (error) {
       if (!mounted || generation != _accountGeneration) return;
       setState(() {
         _loading = false;
+        _tokenBalances = const [];
         _error = '$error';
       });
     }
@@ -365,6 +374,10 @@ class _TronPageState extends State<TronPage> {
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
             if (_showOverview) _heroCard(account),
+            if (_showOverview && account != null) ...[
+              const SizedBox(height: 14),
+              _tokensCard(),
+            ],
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
               InfoCard(
@@ -532,6 +545,335 @@ class _TronPageState extends State<TronPage> {
         ],
       ),
     );
+  }
+
+  Widget _tokensCard() {
+    final tokens = _activeTokens;
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'TRC20 tokens',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Balances are read directly from each token contract. A token is '
+            'only listed after its name, symbol and decimals were verified '
+            'on-chain. USDT is built in on mainnet; add other TRC20 contracts '
+            'in Settings.',
+            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+          ),
+          const SizedBox(height: 6),
+          if (_tokenBalances.isEmpty)
+            Text(
+              tokens.isEmpty
+                  ? 'No TRC20 tokens are enabled for this network. Add a '
+                        'contract in Settings.'
+                  : 'No TRC20 balances loaded yet.',
+              style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            )
+          else
+            for (final row in _tokenBalances)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: ClipOval(
+                  child: row.token.logoAsset == null
+                      ? const Icon(Icons.paid, size: 26)
+                      : Image.asset(
+                          row.token.logoAsset!,
+                          width: 30,
+                          height: 30,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.paid, size: 26),
+                        ),
+                ),
+                title: Text(
+                  '${WalletCore.formatUnits(row.amount, row.token.decimals)} '
+                  '${row.token.symbol}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  'TRC20 · ${shortAddress(row.token.contract)}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                trailing: TextButton(
+                  onPressed: row.amount > BigInt.zero
+                      ? () => _sendToken(row)
+                      : null,
+                  child: const Text('Send'),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _sendToken(TronTokenBalance row) async {
+    final account = _account;
+    final service = _service;
+    if (account == null || service == null || _sending) return;
+    if (appState.coldMode) {
+      showError(
+        context,
+        'Cold-signer mode blocks network requests and sending. Nothing was '
+        'signed.',
+      );
+      return;
+    }
+    final to = TextEditingController();
+    final amount = TextEditingController();
+    String? inputError;
+    final input = await showDialog<({String recipient, BigInt amount})>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('Send ${row.token.symbol}'),
+          content: SizedBox(
+            width: 540,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Available: '
+                  '${WalletCore.formatUnits(row.amount, row.token.decimals)} '
+                  '${row.token.symbol}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: to,
+                  decoration: const InputDecoration(
+                    labelText: 'Recipient Tron address',
+                    border: OutlineInputBorder(),
+                  ),
+                  autocorrect: false,
+                  enableSuggestions: false,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Amount (${row.token.symbol})',
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                if (inputError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    inputError!,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Contract: ${row.token.contract}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF6E6E6E),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final recipient = to.text.trim();
+                if (!TronWallet.isValidAddress(recipient)) {
+                  setDialogState(
+                    () => inputError = 'Enter a valid Tron address.',
+                  );
+                  return;
+                }
+                BigInt parsed;
+                try {
+                  parsed = _parseTokenAmount(amount.text, row.token.decimals);
+                } catch (error) {
+                  setDialogState(() => inputError = '$error');
+                  return;
+                }
+                if (parsed <= BigInt.zero) {
+                  setDialogState(
+                    () => inputError = 'Enter an amount above zero.',
+                  );
+                  return;
+                }
+                if (parsed > row.amount) {
+                  setDialogState(
+                    () => inputError = 'Amount exceeds the loaded balance.',
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, (
+                  recipient: recipient,
+                  amount: parsed,
+                ));
+              },
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+    to.dispose();
+    amount.dispose();
+    if (input == null || !mounted) return;
+    final reviewSession = appState.signingSessionGeneration;
+    final reviewMnemonic = appState.mnemonic;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Review ${row.token.symbol} transfer'),
+        content: SizedBox(
+          width: 560,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_spec.name} · ${_spec.isTestnet ? 'TESTNET' : 'MAINNET'}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text('Token: ${row.token.symbol} · ${row.token.name}'),
+              Text('Contract: ${row.token.contract}'),
+              Text('From: ${account.address}'),
+              Text('To: ${input.recipient}'),
+              Text(
+                'Amount: '
+                '${WalletCore.formatUnits(input.amount, row.token.decimals)} '
+                '${row.token.symbol}',
+              ),
+              Text(
+                'TRX balance for network energy: '
+                '${_info == null ? '—' : '${TronWallet.formatTrx(_info!.balanceSun)} TRX'}',
+              ),
+              Text(
+                'Energy is paid in TRX. The fee_limit caps it at '
+                '${TronWallet.formatTrx(BigInt.from(TronService.defaultTokenFeeLimitSun))} '
+                'TRX; unused energy is not charged.',
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'The TRC20 calldata is checked against the exact contract, '
+                'recipient and amount before signing. A broadcast accepted by '
+                'the node is not final confirmation.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Review'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    final held = await showHoldToConfirm(
+      context,
+      title: 'Sign and broadcast ${row.token.symbol}?',
+      message:
+          'This signs the exact TRC20 transfer shown. Releasing early cancels; '
+          'nothing is signed or sent.',
+    );
+    if (!held || !mounted) return;
+    if (!appState.unlocked ||
+        appState.coldMode ||
+        appState.appLocked ||
+        appState.signingSessionGeneration != reviewSession ||
+        appState.mnemonic != reviewMnemonic) {
+      showError(context, 'The wallet session changed. Nothing was sent.');
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final plan = await service.buildTokenTransfer(
+        from: account,
+        token: row.token,
+        to: input.recipient,
+        amount: input.amount,
+        canSign: () =>
+            appState.unlocked &&
+            !appState.coldMode &&
+            !appState.appLocked &&
+            appState.signingSessionGeneration == reviewSession &&
+            appState.mnemonic == reviewMnemonic,
+      );
+      setState(() {
+        _lastTxId = plan.txId;
+        _lastConfirmed = false;
+      });
+      final result = await service.broadcastTokenTransfer(plan);
+      if (!mounted) return;
+      setState(() => _lastTxId = result.txId);
+      showInfo(context, 'Broadcast accepted. TxID: ${result.txId}');
+      final confirmation = await service.waitConfirmed(result.txId);
+      if (!mounted) return;
+      if (confirmation == null) {
+        showError(
+          context,
+          'Not solidified within 90 seconds. Check the TxID before retrying.',
+        );
+      } else {
+        setState(() => _lastConfirmed = confirmation.success);
+        if (confirmation.success) {
+          final fee = confirmation.feeSun > BigInt.zero
+              ? ' · fee ${TronWallet.formatTrx(confirmation.feeSun)} TRX'
+              : '';
+          showInfo(
+            context,
+            'Transaction solidified in block '
+            '${confirmation.blockNumber}$fee.',
+          );
+        } else {
+          showError(
+            context,
+            'Transaction included in block ${confirmation.blockNumber} but '
+            'failed${confirmation.result.isEmpty ? '.' : ': ${confirmation.result}'}',
+          );
+        }
+      }
+      await _refresh();
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  BigInt _parseTokenAmount(String value, int decimals) {
+    final text = value.trim().replaceAll(',', '');
+    if (!RegExp('^\\d+(\\.\\d{0,$decimals})?\$').hasMatch(text)) {
+      throw TronWalletException(
+        'Enter an amount with at most $decimals decimal places.',
+      );
+    }
+    final parts = text.split('.');
+    final fraction = parts.length == 1
+        ? ''
+        : parts[1].padRight(decimals, '0').substring(0, decimals);
+    return BigInt.parse(parts[0]) * BigInt.from(10).pow(decimals) +
+        BigInt.parse(fraction.isEmpty ? '0' : fraction);
   }
 
   Widget _sendCard(TronAccount? account) => InfoCard(
@@ -777,8 +1119,9 @@ class _TronPageState extends State<TronPage> {
           'protobuf TransferContracts with TAPOS replay protection: a recent '
           'block reference and an expiration of about 60 seconds. The sender '
           'pays with daily free bandwidth or burns a small amount of TRX. '
-          'TRC20 tokens (USDT, USDC) are not enabled in this build; this page '
-          'handles TRX only.',
+          'TRC20 balances are read directly from each token contract; USDT is '
+          'built in, and other TRC20 contracts can be added in Settings after '
+          'on-chain metadata verification.',
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 12.5,

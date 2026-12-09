@@ -1,5 +1,5 @@
 {
-  "fileCount": 97,
+  "fileCount": 98,
   "files": [
     {
       "lines": 101,
@@ -571,6 +571,13 @@
       "tests": 11
     },
     {
+      "lines": 431,
+      "path": "test/tron_token_test.dart",
+      "sha256": "7e49cacdfbb7f57806d54cc769b69a3e6a37c87bc4f548e0ffd9a74660797d32",
+      "tags": [],
+      "tests": 10
+    },
+    {
       "lines": 329,
       "path": "test/tx_lifecycle_test.dart",
       "sha256": "2c8b27fe605ff02ee1b7b3296b31fbeba6216156ec342cfa9c939492e9ce8fcb",
@@ -707,5 +714,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 587
+  "testCount": 597
 }

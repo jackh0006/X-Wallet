@@ -469,7 +469,7 @@ class TronWallet {
     );
     final digest = QuickCrypto.sha256Hash(rawData);
     final signature = from.signDigest(digest);
-    _verifySignature(from: from, digest: digest, signature: signature);
+    verifySignature(from: from, digest: digest, signature: signature);
     final transaction = _encodeTransaction(rawData, signature);
     return TronTransferPlan(
       txId: BytesUtils.toHexString(digest),
@@ -489,7 +489,10 @@ class TronWallet {
     );
   }
 
-  static void _verifySignature({
+  /// Verifies a 65-byte Tron `r || s || v` signature against [from]'s public
+  /// key, including the recovery-id check. Throws [TronWalletException] if the
+  /// signature is malformed or does not recover to the owner key.
+  static void verifySignature({
     required TronAccount from,
     required List<int> digest,
     required List<int> signature,

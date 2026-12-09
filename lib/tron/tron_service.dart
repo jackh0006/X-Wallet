@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:blockchain_utils/blockchain_utils.dart' show BytesUtils;
+import 'package:blockchain_utils/blockchain_utils.dart'
+    show BytesUtils, QuickCrypto;
 import 'package:http/http.dart' as http;
 
 import '../net/privacy_client.dart';
+import 'tron_token.dart';
 import 'tron_wallet.dart';
 
 class TronServiceException implements Exception {
@@ -118,6 +120,46 @@ class TronConfirmation {
   final bool success;
   final BigInt feeSun;
   final String result;
+}
+
+class TronTokenTransferPlan {
+  const TronTokenTransferPlan({
+    required this.txId,
+    required this.rawData,
+    required this.rawDataHex,
+    required this.rawDataJson,
+    required this.signature,
+    required this.ownerAddress,
+    required this.toAddress,
+    required this.contract,
+    required this.amount,
+    required this.feeLimitSun,
+  });
+
+  final String txId;
+  final List<int> rawData;
+  final String rawDataHex;
+
+  /// The node's raw_data object, verified against [rawData] before signing.
+  final Map<String, dynamic> rawDataJson;
+
+  /// 65-byte `r || s || v` signature over SHA-256(rawData).
+  final List<int> signature;
+  final String ownerAddress;
+  final String toAddress;
+  final String contract;
+  final BigInt amount;
+  final int feeLimitSun;
+
+  String get signatureHex => BytesUtils.toHexString(signature);
+
+  Map<String, dynamic> broadcastJson() => {
+    'visible': false,
+    'txID': txId,
+    'raw_data': rawDataJson,
+    'raw_data_hex': rawDataHex,
+    'signature': [signatureHex],
+  };
 }
 
 class TronService {
@@ -252,13 +294,21 @@ class TronService {
 
   /// `wallet/broadcasttransaction`. A `result: true` answer only means the
   /// node accepted the payload; [waitConfirmed] checks inclusion and result.
-  Future<TronBroadcastResult> broadcastTransaction(
-    TronTransferPlan plan,
+  Future<TronBroadcastResult> broadcastTransaction(TronTransferPlan plan) =>
+      _broadcast(plan.broadcastJson(), plan.txId);
+
+  /// Broadcasts a signed TRC20 transfer and verifies the node's txid.
+  /// Call [waitConfirmed] with the returned txid for the solidified receipt
+  /// and contract result.
+  Future<TronBroadcastResult> broadcastTokenTransfer(
+    TronTokenTransferPlan plan,
+  ) => _broadcast(plan.broadcastJson(), plan.txId);
+
+  Future<TronBroadcastResult> _broadcast(
+    Map<String, dynamic> body,
+    String expectedTxId,
   ) async {
-    final map = await _post(
-      '/wallet/broadcasttransaction',
-      plan.broadcastJson(),
-    );
+    final map = await _post('/wallet/broadcasttransaction', body);
     if (map['result'] != true) {
       final code = '${map['code'] ?? 'BROADCAST_ERROR'}';
       final message = _decodeMessage(map['message']);
@@ -267,13 +317,13 @@ class TronService {
         '${message.isEmpty ? '.' : ': $message'}',
       );
     }
-    final txId = '${map['txid'] ?? plan.txId}';
+    final txId = '${map['txid'] ?? expectedTxId}';
     if (txId.isEmpty) {
       throw const TronServiceException(
         'The Tron node accepted the broadcast without a txid.',
       );
     }
-    if (txId.toLowerCase() != plan.txId.toLowerCase()) {
+    if (txId.toLowerCase() != expectedTxId.toLowerCase()) {
       throw const TronServiceException(
         'The Tron node returned a different txid than the signed transaction. '
         'Nothing was confirmed.',
@@ -406,6 +456,466 @@ class TronService {
     );
   }
 
+  static const String _zeroOwnerHex =
+      '410000000000000000000000000000000000000000';
+  static const String _triggerSmartContractTypeUrl =
+      'type.googleapis.com/protocol.TriggerSmartContract';
+
+  /// Default caller-side energy cap for a TRC20 transfer: 100 TRX. This is a
+  /// cap, not a fee; unused energy is not charged.
+  static const int defaultTokenFeeLimitSun = 100000000;
+
+  /// `wallet/triggerconstantcontract` `balanceOf(address)`.
+  Future<BigInt> tokenBalance(String owner, String contract) async {
+    final ownerHex = TronWallet.addressToHex41(owner);
+    final contractHex = TronWallet.addressToHex41(contract);
+    final map = await _triggerConstant(
+      ownerAddressHex: ownerHex,
+      contractAddressHex: contractHex,
+      functionSelector: 'balanceOf(address)',
+      parameter: TronTokenAbi.balanceOfParameter(owner),
+    );
+    final result = _constantResult(map).first;
+    try {
+      return TronTokenAbi.decodeUint(result);
+    } on TronTokenException catch (error) {
+      throw TronServiceException('TRC20 balanceOf result is invalid: $error');
+    }
+  }
+
+  Future<List<TronTokenBalance>> tokenBalances(
+    String owner,
+    List<TronToken> tokens,
+  ) async {
+    final rows = <TronTokenBalance>[];
+    for (final token in tokens) {
+      rows.add(
+        TronTokenBalance(
+          token: token,
+          amount: await tokenBalance(owner, token.contract),
+        ),
+      );
+    }
+    return rows;
+  }
+
+  /// Reads `name()`, `symbol()` and `decimals()` directly from the contract.
+  /// Any failed call rejects the contract; no symbol or decimals are guessed.
+  Future<TronToken> tokenMetadata(String contract) async {
+    final contractText = contract.trim();
+    final contractHex = TronWallet.addressToHex41(contractText);
+    try {
+      final name = (await _tokenString(contractHex, 'name()')).trim();
+      final symbol = (await _tokenString(contractHex, 'symbol()')).trim();
+      final decimals = await _tokenDecimals(contractHex);
+      if (name.isEmpty || symbol.isEmpty) {
+        throw const TronServiceException(
+          'TRC20 metadata returned an empty name or symbol.',
+        );
+      }
+      if (name.length > 80 || symbol.length > 32) {
+        throw const TronServiceException(
+          'TRC20 metadata is unreasonably long.',
+        );
+      }
+      if (_hasControlCharacter(name) || _hasControlCharacter(symbol)) {
+        throw const TronServiceException(
+          'TRC20 metadata contains control characters.',
+        );
+      }
+      return TronToken(
+        contract: contractText,
+        name: name,
+        symbol: symbol,
+        decimals: decimals,
+      );
+    } on TronServiceException {
+      rethrow;
+    } on TronTokenException catch (error) {
+      throw TronServiceException('Invalid TRC20 metadata: $error');
+    } catch (error) {
+      throw TronServiceException('Could not read TRC20 metadata: $error');
+    }
+  }
+
+  /// Builds a `transfer(address,uint256)` through `wallet/triggersmartcontract`,
+  /// verifies the node's raw_data/txID against the exact transfer requested,
+  /// then signs SHA-256(raw_data) locally.
+  Future<TronTokenTransferPlan> buildTokenTransfer({
+    required TronAccount from,
+    required TronToken token,
+    required String to,
+    required BigInt amount,
+    int feeLimitSun = defaultTokenFeeLimitSun,
+    bool Function()? canSign,
+  }) async {
+    if (!TronWallet.isValidAddress(to)) {
+      throw const TronWalletException('Recipient is not a Tron address.');
+    }
+    if (amount <= BigInt.zero) {
+      throw const TronWalletException('Amount must be greater than zero.');
+    }
+    if (amount > TronTokenAbi.maxUint256) {
+      throw const TronWalletException('Token amount is too large.');
+    }
+    if (feeLimitSun <= 0 || BigInt.from(feeLimitSun) > TronWallet.maxInt64) {
+      throw const TronWalletException('TRC20 fee limit is invalid.');
+    }
+    final ownerHex = from.addressHex;
+    final contractHex = TronWallet.addressToHex41(token.contract);
+    final parameter = TronTokenAbi.transferParameter(to, amount);
+    final expectedData = '${TronTokenAbi.transferSelector}$parameter';
+    final map = await _post('/wallet/triggersmartcontract', {
+      'owner_address': ownerHex,
+      'contract_address': contractHex,
+      'function_selector': TronTokenAbi.transferFunction,
+      'parameter': parameter,
+      'fee_limit': feeLimitSun,
+      'call_value': 0,
+      'visible': false,
+    });
+    final result = map['result'];
+    if (result is Map &&
+        (result['result'] == false || result['code'] != null)) {
+      final code = '${result['code'] ?? map['code'] ?? 'CONTRACT_CALL_FAILED'}';
+      final message = _decodeMessage(result['message'] ?? map['message']);
+      throw TronServiceException(
+        'The Tron node refused to build the TRC20 transfer ($code)'
+        '${message.isEmpty ? '.' : ': $message'}',
+      );
+    }
+    final tx = map['transaction'];
+    if (tx is! Map) {
+      throw const TronServiceException(
+        'The Tron node returned no TRC20 transaction.',
+      );
+    }
+    final rawDataHex = '${tx['raw_data_hex'] ?? ''}'.trim();
+    final rawDataJson = tx['raw_data'];
+    final txId = '${tx['txID'] ?? ''}'.trim();
+    if (rawDataJson is! Map ||
+        rawDataHex.isEmpty ||
+        rawDataHex.length.isOdd ||
+        !RegExp(r'^[0-9a-fA-F]+$').hasMatch(rawDataHex)) {
+      throw const TronServiceException(
+        'The Tron node returned an invalid TRC20 transaction.',
+      );
+    }
+    final rawData = BytesUtils.fromHexString(rawDataHex);
+    final digest = QuickCrypto.sha256Hash(rawData);
+    final expectedTxId = BytesUtils.toHexString(digest);
+    if (txId.toLowerCase() != expectedTxId) {
+      throw const TronServiceException(
+        'TRC20 txID does not match SHA-256(raw_data_hex). Nothing was signed.',
+      );
+    }
+    _verifyTokenRawData(
+      rawData: rawData,
+      rawDataJson: Map<String, dynamic>.from(rawDataJson),
+      expectedOwnerHex: ownerHex,
+      expectedContractHex: contractHex,
+      expectedDataHex: expectedData,
+      expectedFeeLimit: feeLimitSun,
+    );
+    if (canSign != null && !canSign()) {
+      throw const TronServiceException(
+        'The wallet session changed before signing. Nothing was signed.',
+      );
+    }
+    final signature = from.signDigest(digest);
+    TronWallet.verifySignature(
+      from: from,
+      digest: digest,
+      signature: signature,
+    );
+    return TronTokenTransferPlan(
+      txId: txId,
+      rawData: rawData,
+      rawDataHex: rawDataHex,
+      rawDataJson: Map<String, dynamic>.from(rawDataJson),
+      signature: signature,
+      ownerAddress: from.address,
+      toAddress: to,
+      contract: token.contract,
+      amount: amount,
+      feeLimitSun: feeLimitSun,
+    );
+  }
+
+  Future<Map<String, dynamic>> _triggerConstant({
+    required String ownerAddressHex,
+    required String contractAddressHex,
+    required String functionSelector,
+    required String parameter,
+  }) => _post('/wallet/triggerconstantcontract', {
+    'owner_address': ownerAddressHex,
+    'contract_address': contractAddressHex,
+    'function_selector': functionSelector,
+    'parameter': parameter,
+    'visible': false,
+  });
+
+  Future<String> _tokenString(String contractHex, String label) async {
+    final map = await _triggerConstant(
+      ownerAddressHex: _zeroOwnerHex,
+      contractAddressHex: contractHex,
+      functionSelector: label,
+      parameter: '',
+    );
+    final result = _constantResult(map).first;
+    try {
+      return TronTokenAbi.decodeString(result);
+    } on TronTokenException catch (error) {
+      throw TronServiceException('TRC20 $label result is invalid: $error');
+    }
+  }
+
+  Future<int> _tokenDecimals(String contractHex) async {
+    final map = await _triggerConstant(
+      ownerAddressHex: _zeroOwnerHex,
+      contractAddressHex: contractHex,
+      functionSelector: 'decimals()',
+      parameter: '',
+    );
+    final result = _constantResult(map).first;
+    try {
+      return TronTokenAbi.decodeUint8(result);
+    } on TronTokenException catch (error) {
+      throw TronServiceException('TRC20 decimals() result is invalid: $error');
+    }
+  }
+
+  List<String> _constantResult(Map<String, dynamic> map) {
+    final result = map['result'];
+    if (result is Map) {
+      final code = '${result['code'] ?? map['code'] ?? ''}';
+      final message = _decodeMessage(result['message'] ?? map['message']);
+      if (result['result'] == false || code.isNotEmpty) {
+        final label = code.isEmpty ? 'CONTRACT_CALL_FAILED' : code;
+        throw TronServiceException(
+          'TRC20 call failed ($label)${message.isEmpty ? '.' : ': $message'}',
+        );
+      }
+    }
+    final list = map['constant_result'];
+    if (list is! List || list.isEmpty) {
+      throw const TronServiceException(
+        'TRC20 call returned no value (reverted or not a contract).',
+      );
+    }
+    final out = <String>[];
+    for (final item in list) {
+      final text = '${item ?? ''}'.trim();
+      if (text.isEmpty) {
+        throw const TronServiceException('TRC20 call returned an empty value.');
+      }
+      out.add(text);
+    }
+    return out;
+  }
+
+  void _verifyTokenRawData({
+    required List<int> rawData,
+    required Map<String, dynamic> rawDataJson,
+    required String expectedOwnerHex,
+    required String expectedContractHex,
+    required String expectedDataHex,
+    required int expectedFeeLimit,
+  }) {
+    final rawFields = _parseProto(rawData);
+    final contracts = rawFields.where((field) => field.number == 11).toList();
+    if (contracts.length != 1) {
+      throw const TronServiceException(
+        'TRC20 raw_data must contain exactly one contract.',
+      );
+    }
+    final contractBytesField = contracts.single.bytes;
+    if (contractBytesField == null) {
+      throw const TronServiceException(
+        'TRC20 raw_data contract field is malformed.',
+      );
+    }
+    final contractFields = _parseProto(contractBytesField);
+    if (_requiredVarint(contractFields, 1) != 31) {
+      throw const TronServiceException(
+        'TRC20 raw_data contract is not TriggerSmartContract.',
+      );
+    }
+    final anyFields = _parseProto(_requiredBytes(contractFields, 2));
+    final typeUrl = _requiredString(anyFields, 1);
+    if (typeUrl != _triggerSmartContractTypeUrl) {
+      throw const TronServiceException('TRC20 contract type_url is wrong.');
+    }
+    final valueFields = _parseProto(_requiredBytes(anyFields, 2));
+    final owner = _requiredBytes(valueFields, 1);
+    final contract = _requiredBytes(valueFields, 2);
+    final callValue = _optionalVarint(valueFields, 3) ?? 0;
+    final data = _requiredBytes(valueFields, 4);
+    final callTokenValue = _optionalVarint(valueFields, 5) ?? 0;
+    final tokenId = _optionalVarint(valueFields, 6) ?? 0;
+    final ownerBytes = BytesUtils.fromHexString(expectedOwnerHex);
+    final contractBytes = BytesUtils.fromHexString(expectedContractHex);
+    final dataBytes = BytesUtils.fromHexString(expectedDataHex);
+    if (!_bytesEqual(owner, ownerBytes) ||
+        !_bytesEqual(contract, contractBytes) ||
+        !_bytesEqual(data, dataBytes)) {
+      throw const TronServiceException(
+        'TRC20 raw_data does not match the requested owner/contract/amount. '
+        'Nothing was signed.',
+      );
+    }
+    if (callValue != 0 || callTokenValue != 0 || tokenId != 0) {
+      throw const TronServiceException(
+        'TRC20 raw_data contains an unexpected value transfer.',
+      );
+    }
+    final feeLimit = _optionalVarint(rawFields, 18) ?? 0;
+    if (feeLimit != expectedFeeLimit) {
+      throw const TronServiceException(
+        'TRC20 raw_data fee_limit does not match the request.',
+      );
+    }
+    final refBytes = _requiredBytes(rawFields, 1);
+    final refHash = _requiredBytes(rawFields, 4);
+    final expiration = _requiredVarint(rawFields, 8);
+    final timestamp = _requiredVarint(rawFields, 14);
+    if (refBytes.length != 2 ||
+        refHash.length != 8 ||
+        expiration <= 0 ||
+        timestamp <= 0) {
+      throw const TronServiceException(
+        'TRC20 raw_data has invalid TAPOS fields.',
+      );
+    }
+    final jsonContracts = rawDataJson['contract'];
+    if (jsonContracts is! List || jsonContracts.length != 1) {
+      throw const TronServiceException(
+        'TRC20 raw_data JSON contract list is wrong.',
+      );
+    }
+    final jsonContract = jsonContracts.first;
+    if (jsonContract is! Map) {
+      throw const TronServiceException(
+        'TRC20 raw_data JSON contract is wrong.',
+      );
+    }
+    final jsonType = '${jsonContract['type'] ?? ''}';
+    final parameter = jsonContract['parameter'];
+    if (jsonType != 'TriggerSmartContract' || parameter is! Map) {
+      throw const TronServiceException(
+        'TRC20 raw_data JSON contract type is wrong.',
+      );
+    }
+    if ('${parameter['type_url'] ?? ''}' != _triggerSmartContractTypeUrl) {
+      throw const TronServiceException(
+        'TRC20 raw_data JSON type_url is wrong.',
+      );
+    }
+    final value = parameter['value'];
+    if (value is! Map) {
+      throw const TronServiceException('TRC20 raw_data JSON value is missing.');
+    }
+    final jsonCallValue = value['call_value'];
+    if (jsonCallValue != null && '$jsonCallValue' != '0') {
+      throw const TronServiceException(
+        'TRC20 raw_data JSON contains an unexpected value transfer.',
+      );
+    }
+    if ('${value['owner_address'] ?? ''}'.toLowerCase() !=
+            expectedOwnerHex.toLowerCase() ||
+        '${value['contract_address'] ?? ''}'.toLowerCase() !=
+            expectedContractHex.toLowerCase() ||
+        '${value['data'] ?? ''}'.toLowerCase() !=
+            expectedDataHex.toLowerCase()) {
+      throw const TronServiceException(
+        'TRC20 raw_data JSON does not match the requested transfer. '
+        'Nothing was signed.',
+      );
+    }
+    final jsonExpiration = rawDataJson['expiration'];
+    final jsonTimestamp = rawDataJson['timestamp'];
+    final jsonFeeLimit = rawDataJson['fee_limit'];
+    if ('${rawDataJson['ref_block_bytes'] ?? ''}'.toLowerCase() !=
+            BytesUtils.toHexString(refBytes).toLowerCase() ||
+        '${rawDataJson['ref_block_hash'] ?? ''}'.toLowerCase() !=
+            BytesUtils.toHexString(refHash).toLowerCase() ||
+        jsonExpiration is! num ||
+        jsonExpiration.toInt() != expiration ||
+        jsonTimestamp is! num ||
+        jsonTimestamp.toInt() != timestamp ||
+        jsonFeeLimit is! num ||
+        jsonFeeLimit.toInt() != feeLimit) {
+      throw const TronServiceException(
+        'TRC20 raw_data JSON does not match its raw_data_hex.',
+      );
+    }
+  }
+
+  static bool _bytesEqual(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _hasControlCharacter(String value) =>
+      value.runes.any((rune) => rune < 0x20 || rune == 0x7f);
+
+  static List<_ProtoField> _parseProto(List<int> data) =>
+      _ProtoReader(data).readFields();
+
+  static List<_ProtoField> _fields(List<_ProtoField> fields, int number) =>
+      fields.where((field) => field.number == number).toList();
+
+  static _ProtoField _requiredField(List<_ProtoField> fields, int number) {
+    final matches = _fields(fields, number);
+    if (matches.length != 1) {
+      throw const TronServiceException(
+        'TRC20 raw_data has a missing or repeated field.',
+      );
+    }
+    return matches.single;
+  }
+
+  static int _requiredVarint(List<_ProtoField> fields, int number) {
+    final field = _requiredField(fields, number);
+    if (field.varint == null) {
+      throw const TronServiceException(
+        'TRC20 raw_data has a non-varint field.',
+      );
+    }
+    return field.varint!;
+  }
+
+  static int? _optionalVarint(List<_ProtoField> fields, int number) {
+    final matches = _fields(fields, number);
+    if (matches.isEmpty) return null;
+    if (matches.length != 1 || matches.single.varint == null) {
+      throw const TronServiceException(
+        'TRC20 raw_data has a malformed varint field.',
+      );
+    }
+    return matches.single.varint;
+  }
+
+  static List<int> _requiredBytes(List<_ProtoField> fields, int number) {
+    final field = _requiredField(fields, number);
+    if (field.bytes == null) {
+      throw const TronServiceException('TRC20 raw_data has a non-bytes field.');
+    }
+    return field.bytes!;
+  }
+
+  static String _requiredString(List<_ProtoField> fields, int number) {
+    final bytes = _requiredBytes(fields, number);
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      throw const TronServiceException('TRC20 raw_data type_url is not UTF-8.');
+    }
+  }
+
   static String _decodeMessage(Object? raw) {
     final text = '${raw ?? ''}';
     if (text.isEmpty) return '';
@@ -417,5 +927,99 @@ class TronService {
       }
     }
     return text;
+  }
+}
+
+class _ProtoField {
+  const _ProtoField(this.number, this.wireType, this.varint, this.bytes);
+  final int number;
+  final int wireType;
+  final int? varint;
+  final List<int>? bytes;
+}
+
+/// Minimal protobuf reader used only to re-check the node's TRC20 raw_data
+/// before signing. It skips fixed-width unknown fields and rejects malformed
+/// data.
+class _ProtoReader {
+  _ProtoReader(this.data);
+  final List<int> data;
+  int _offset = 0;
+
+  List<_ProtoField> readFields() {
+    final fields = <_ProtoField>[];
+    while (_offset < data.length) {
+      final tag = _readVarint();
+      final number = tag >> 3;
+      final wireType = tag & 7;
+      if (number <= 0) {
+        throw const TronServiceException(
+          'TRC20 raw_data contains an invalid protobuf field.',
+        );
+      }
+      switch (wireType) {
+        case 0:
+          fields.add(_ProtoField(number, wireType, _readVarint(), null));
+          break;
+        case 1:
+          _skip(8);
+          break;
+        case 2:
+          final length = _readVarint();
+          if (length < 0 || _offset + length > data.length) {
+            throw const TronServiceException(
+              'TRC20 raw_data contains a truncated protobuf field.',
+            );
+          }
+          fields.add(
+            _ProtoField(
+              number,
+              wireType,
+              null,
+              data.sublist(_offset, _offset + length),
+            ),
+          );
+          _offset += length;
+          break;
+        case 5:
+          _skip(4);
+          break;
+        default:
+          throw const TronServiceException(
+            'TRC20 raw_data contains an unsupported protobuf wire type.',
+          );
+      }
+    }
+    return fields;
+  }
+
+  int _readVarint() {
+    var result = 0;
+    var shift = 0;
+    while (true) {
+      if (_offset >= data.length) {
+        throw const TronServiceException(
+          'TRC20 raw_data contains a truncated varint.',
+        );
+      }
+      final byte = data[_offset++];
+      result |= (byte & 0x7f) << shift;
+      if (byte & 0x80 == 0) return result;
+      shift += 7;
+      if (shift > 63) {
+        throw const TronServiceException(
+          'TRC20 raw_data contains an oversized varint.',
+        );
+      }
+    }
+  }
+
+  void _skip(int count) {
+    if (_offset + count > data.length) {
+      throw const TronServiceException(
+        'TRC20 raw_data contains a truncated field.',
+      );
+    }
+    _offset += count;
   }
 }

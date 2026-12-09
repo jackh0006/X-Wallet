@@ -28,6 +28,7 @@ import 'rpc_story.dart';
 import 'security.dart';
 import 'storage.dart';
 import 'tor_manager.dart';
+import 'tron/tron_token.dart';
 import 'tron/tron_wallet.dart';
 import 'utxo/utxo_network.dart';
 import 'vault.dart';
@@ -117,6 +118,7 @@ class AppState extends ChangeNotifier {
   String? _activeWalletNetworkKey;
   int _nativeEndpointRevision = 0;
   List<SolanaToken> _solanaTokens = const [];
+  List<TronToken> _tronTokens = const [];
 
   /// The one workspace the whole app is looking at. EVM networks use the
   /// existing EVM engine; Bitcoin/Litecoin/Dogecoin and XRP keep their own
@@ -192,6 +194,32 @@ class AppState extends ChangeNotifier {
     _solanaTokens = [..._solanaTokens, token];
     await AppStorage.setSolanaTokens([
       for (final t in _solanaTokens)
+        if (!t.isDefault) t.toJson(),
+    ]);
+    _bumpDataRevision();
+    notifyListeners();
+  }
+
+  /// All configured TRC20 tokens. UI code should use [tronTokensFor] so the
+  /// mainnet-only built-in tokens never appear on Nile testnet.
+  List<TronToken> get tronTokens => List.unmodifiable(_tronTokens);
+
+  /// Defaults are mainnet-only. On Nile testnet only custom contracts that the
+  /// user added after on-chain metadata verification are shown.
+  List<TronToken> tronTokensFor(TronNetworkSpec network) {
+    if (network.isTestnet) {
+      return List.unmodifiable(_tronTokens.where((token) => !token.isDefault));
+    }
+    return List.unmodifiable(_tronTokens);
+  }
+
+  Future<void> addTronToken(TronToken token) async {
+    if (_tronTokens.any((t) => t.contract == token.contract)) {
+      throw StateError('This TRC20 contract is already in the list.');
+    }
+    _tronTokens = [..._tronTokens, token];
+    await AppStorage.setTronTokens([
+      for (final t in _tronTokens)
         if (!t.isDefault) t.toJson(),
     ]);
     _bumpDataRevision();
@@ -591,6 +619,14 @@ class AppState extends ChangeNotifier {
       for (final item in AppStorage.solanaTokens)
         if (!defaultSolanaTokens.any((t) => t.mint == '${item['mint'] ?? ''}'))
           SolanaToken.fromJson(item),
+    ];
+    _tronTokens = [
+      ...defaultTronTokens,
+      for (final item in AppStorage.tronTokens)
+        if (!defaultTronTokens.any(
+          (t) => t.contract == '${item['contract'] ?? ''}',
+        ))
+          TronToken.fromJson(item),
     ];
     final savedActive = AppStorage.activeWalletNetwork;
     _activeWalletNetworkKey =
