@@ -493,3 +493,6 @@ entries and mark superseded claims.
   private-key backup/copy, node test and endpoint override. Official TRX mark.
 - **Verification:** fast suite PASS — 94 files; tron_test 11/11.
 - **Still missing:** TRC20 USDT/USDC, TON, ATA creation, DEX/swaps.
+- **Artifact:** signed `.deb` `46ff8a21…f9878a`; installed over 2.6.0 and
+  launched. The installed binary contains the Tron page, TRX logo and
+  TransferContract strings.
