@@ -145,6 +145,12 @@ class WalletNetworks {
       ),
   ];
 
+  /// Networks shown in the picker. Testnets are intentionally hidden.
+  static List<WalletNetwork> get visible => [
+    for (final network in all)
+      if (!network.isTestnet) network,
+  ];
+
   static WalletNetwork? byKey(String key) {
     for (final network in all) {
       if (network.key == key) return network;

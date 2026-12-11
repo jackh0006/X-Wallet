@@ -24,7 +24,7 @@ class NetworksPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final networks = WalletNetworks.all;
+    final networks = WalletNetworks.visible;
     return Scaffold(
       appBar: AppBar(title: const Text('Networks')),
       body: SafeArea(

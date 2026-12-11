@@ -421,11 +421,6 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
                 icon: Icons.swap_horiz,
                 onPressed: () => appState.focusTab(4),
               ),
-              QuickAction(
-                label: 'Activity',
-                icon: Icons.receipt_long,
-                onPressed: () => appState.focusTab(3),
-              ),
             ],
           ),
           const SizedBox(height: 10),
