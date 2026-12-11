@@ -40,49 +40,19 @@ void main() {
     expect(find.text('Not available in this build'), findsNothing);
   });
 
-  testWidgets('choosing Bitcoin changes the global workspace', (tester) async {
+  testWidgets('locked native networks are visible but not selectable', (
+    tester,
+  ) async {
     big(tester);
     await tester.pumpWidget(const MaterialApp(home: NetworksPage()));
     await tester.pumpAndSettle();
+    expect(
+      find.textContaining('LOCKED — coming in a later version'),
+      findsWidgets,
+    );
     await tester.ensureVisible(find.text('Bitcoin'));
     await tester.tap(find.text('Bitcoin'));
     await tester.pumpAndSettle();
-    expect(appState.activeNetwork.key, 'utxo:btc-mainnet');
-    expect(appState.activeNetwork.isUtxo, isTrue);
-  });
-
-  testWidgets('choosing XRP changes the global workspace', (tester) async {
-    big(tester);
-    await tester.pumpWidget(const MaterialApp(home: NetworksPage()));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('XRP Ledger').last);
-    await tester.tap(find.text('XRP Ledger').last);
-    await tester.pumpAndSettle();
-    expect(appState.activeNetwork.key, 'xrp:xrp-mainnet');
-    expect(appState.activeNetwork.isXrp, isTrue);
-  });
-
-  testWidgets('choosing Tron changes the global workspace', (tester) async {
-    big(tester);
-    await tester.pumpWidget(const MaterialApp(home: NetworksPage()));
-    await tester.pumpAndSettle();
-    final tron = find.widgetWithText(ListTile, 'Tron');
-    await tester.ensureVisible(tron);
-    await tester.tap(tron);
-    await tester.pumpAndSettle();
-    expect(appState.activeNetwork.key, 'tron:tron-mainnet');
-    expect(appState.activeNetwork.isTron, isTrue);
-  });
-
-  testWidgets('choosing TON changes the global workspace', (tester) async {
-    big(tester);
-    await tester.pumpWidget(const MaterialApp(home: NetworksPage()));
-    await tester.pumpAndSettle();
-    final ton = find.widgetWithText(ListTile, 'TON');
-    await tester.ensureVisible(ton);
-    await tester.tap(ton);
-    await tester.pumpAndSettle();
-    expect(appState.activeNetwork.key, 'ton:ton-mainnet');
-    expect(appState.activeNetwork.isTon, isTrue);
+    expect(appState.activeNetwork.isEvm, isTrue);
   });
 }

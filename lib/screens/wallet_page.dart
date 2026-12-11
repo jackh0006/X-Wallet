@@ -147,13 +147,6 @@ class _CreateWalletConfig {
 
 const _privateKeyTargets = <(String, String)>[
   ('evm', 'BNB Smart Chain / Ethereum'),
-  ('utxo:btc-mainnet', 'Bitcoin'),
-  ('utxo:ltc-mainnet', 'Litecoin'),
-  ('utxo:doge-mainnet', 'Dogecoin'),
-  ('xrp:xrp-mainnet', 'XRP Ledger'),
-  ('solana:solana-mainnet', 'Solana'),
-  ('tron:tron-mainnet', 'Tron'),
-  ('ton:ton-mainnet', 'TON'),
 ];
 
 String _privateKeyTargetLabel(String key) {

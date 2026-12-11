@@ -128,20 +128,16 @@ class AppState extends ChangeNotifier {
   /// The one workspace the whole app is looking at. EVM networks use the
   /// existing EVM engine; Bitcoin/Litecoin/Dogecoin and XRP keep their own
   /// keys and transaction formats but are selected from the same place.
-  WalletNetwork get activeNetwork {
-    final fallback = WalletNetworks.byKey('evm:${rpc.network}')!;
-    final saved = _activeWalletNetworkKey;
-    // EVM selection is authoritative in RpcService, so direct rpc.setNetwork
-    // calls (tests, restored config, node switching) always show the truth.
-    if (saved == null || saved.startsWith('evm:')) return fallback;
-    return WalletNetworks.byKey(saved) ?? fallback;
-  }
+  WalletNetwork get activeNetwork =>
+      WalletNetworks.byKey('evm:${rpc.network}')!;
+
+  /// Native families are present as locked demos and cannot be selected until
+  /// their next-version unlock. Only EVM mainnets are live in this build.
+  bool get nativeFamiliesLocked => true;
 
   bool isWalletNetworkAllowed(WalletNetwork network) {
-    if (network.isEvm) {
-      return ChainPolicy.isAllowedNetwork(network.evmChain!.key);
-    }
-    return ChainPolicy.isAllowedNative(isTestnet: network.isTestnet);
+    if (!network.isEvm) return false;
+    return ChainPolicy.isAllowedNetwork(network.evmChain!.key);
   }
 
   String nativeEndpointFor(WalletNetwork network) {
@@ -380,8 +376,8 @@ class AppState extends ChangeNotifier {
   Future<void> selectWalletNetwork(WalletNetwork network) async {
     if (!isWalletNetworkAllowed(network)) {
       throw StateError(
-        'This build is restricted to test networks. ${network.name} is not '
-        'allowed, so nothing was selected.',
+        '${network.name} is locked in this version and will be unlocked in a '
+        'later update. Only BNB Smart Chain and Ethereum are live now.',
       );
     }
     if (network.isEvm) {
@@ -727,11 +723,7 @@ class AppState extends ChangeNotifier {
       for (final item in AppStorage.xrpIssuedAssets)
         ?XrpIssuedAsset.tryFromJson(item),
     ];
-    final savedActive = AppStorage.activeWalletNetwork;
-    _activeWalletNetworkKey =
-        savedActive != null && WalletNetworks.byKey(savedActive) != null
-        ? savedActive
-        : 'evm:${rpc.network}';
+    _activeWalletNetworkKey = 'evm:${rpc.network}';
     rpc.setCustomTokens(AppStorage.customTokens);
     _bscscanKey = await AppStorage.getBscscanKey();
     _etherscanKey = await AppStorage.getExplorerKey('ethereum');

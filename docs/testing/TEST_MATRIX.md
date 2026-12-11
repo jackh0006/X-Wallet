@@ -26,7 +26,7 @@
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
 | `swap_test.dart` | 13 | (light) | Local PASS | V2 ABI, multi-DEX routers, exact approvals, DEX signing guard and unlock gate |
 | `xrp_test.dart` | 7 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
-| `networks_page_test.dart` | 5 | (light) | Local PASS | Network list and global workspace selection |
+| `networks_page_test.dart` | 2 | (light) | Local PASS | Network list and global workspace selection |
 | `native_key_import_test.dart` | 2 | (light) | Local PASS | 0x hex, bare hex and WIF private-key import validation |
 | `native_node_probe_test.dart` | 13 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
 | `solana_test.dart` | 9 | (light) | Local PASS | Solana derivation, passphrase, raw key, amounts, signed transfer bytes, RPC and kill switch |
@@ -139,7 +139,7 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `widget_test.dart` | 4 | (light) | ✅ PASS | App launch, home tab, app lock |
 | `navigation_flow_test.dart` | 3 | (light) | ✅ PASS | Unlock→send, unlock→wallet, no save dialogs |
-| `settings_state_test.dart` | 6 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
+| `settings_state_test.dart` | 5 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
 | `spending_policy_test.dart` | 7 | (light) | Local PASS | Frozen signing, allowlist, native limit and cancellation value |
 | `signing_boundary_test.dart` | 11 | (light) | Local PASS | Service-entry enforcement: frozen, limit, allowlist, unreadable allowlist, session, signer mismatch, chain allowlist, hot signer |

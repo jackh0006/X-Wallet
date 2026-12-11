@@ -29,7 +29,7 @@ class SwapNetworkMenu extends StatelessWidget {
           enabled: false,
           child: Text('Choose network'),
         ),
-        for (final network in WalletNetworks.all)
+        for (final network in WalletNetworks.visible.where((n) => n.isEvm))
           PopupMenuItem<WalletNetwork>(
             value: network,
             child: Row(

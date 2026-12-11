@@ -198,11 +198,16 @@ class _NetworkTile extends StatelessWidget {
         ],
       ),
       subtitle: Text(
-        '${network.symbol} · ${network.familyLabel}'
-        '${network.isTestnet ? ' · TESTNET' : ' · MAINNET'}',
+        network.isEvm
+            ? '${network.symbol} · ${network.familyLabel}'
+                  '${network.isTestnet ? ' · TESTNET' : ' · MAINNET'}'
+            : '${network.symbol} · ${network.familyLabel} · '
+                  'LOCKED — coming in a later version',
         style: const TextStyle(fontSize: 11.5),
       ),
-      trailing: const Icon(Icons.chevron_right, size: 20),
+      trailing: onTap == null
+          ? const Icon(Icons.lock_outline, size: 20)
+          : const Icon(Icons.chevron_right, size: 20),
     );
   }
 }

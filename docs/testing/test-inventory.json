@@ -359,11 +359,11 @@
       "tests": 4
     },
     {
-      "lines": 88,
+      "lines": 58,
       "path": "test/networks_page_test.dart",
-      "sha256": "4d9d714a9bda31e0a95239821b8403d79fc68b4826c71bf9f205a6bd51ff38b3",
+      "sha256": "6fd953595836bf5057c92f0daafac71760197484d7e34d68946681c34465600a",
       "tags": [],
-      "tests": 5
+      "tests": 2
     },
     {
       "lines": 277,
@@ -494,11 +494,11 @@
       "tests": 6
     },
     {
-      "lines": 212,
+      "lines": 134,
       "path": "test/settings_state_test.dart",
-      "sha256": "e05b1033e89b6a904ec9273590e9006af707d6b3e7b1aead61040d1921398db8",
+      "sha256": "a1547b34ff73ab9e2a2480334bc6c1a8a05ef1c6ec873e034750e3a167de7176",
       "tags": [],
-      "tests": 6
+      "tests": 5
     },
     {
       "lines": 271,
@@ -763,5 +763,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 691
+  "testCount": 687
 }
