@@ -24,6 +24,7 @@ import '../tron/tron_wallet.dart';
 import '../utxo/utxo_wallet.dart';
 import '../wallet_core.dart';
 import '../xrp/xrp_wallet.dart';
+import '../widgets/network_badge.dart';
 import '../widgets/seed_picker.dart';
 import 'backup_quiz_dialog.dart';
 import 'common.dart';
@@ -100,7 +101,7 @@ class _VaultAccountTile extends StatelessWidget {
                 ),
               )
             else
-              FilledButton(onPressed: onUnlock, child: const Text('Use')),
+              FilledButton(onPressed: onUnlock, child: const Text('Switch')),
             PopupMenuButton<String>(
               tooltip: 'More',
               onSelected: (value) {
@@ -319,6 +320,7 @@ enum _HistoryFilter { all, success, failed, outgoing, incoming, bnb, token }
 class _WalletPageState extends State<WalletPage>
     with AutomaticKeepAliveClientMixin {
   _HistoryFilter _historyFilter = _HistoryFilter.all;
+  final _walletCardKey = GlobalKey();
 
   List<LocalReceipt> get _filteredReceipts {
     if (_receipts == null) return const [];
@@ -519,6 +521,10 @@ class _WalletPageState extends State<WalletPage>
           children: [
             if (!appState.unlocked) ...[
               _lockedCard(),
+              if (appState.hasVault) ...[
+                const SizedBox(height: 14),
+                KeyedSubtree(key: _walletCardKey, child: _walletsCard()),
+              ],
             ] else if (Platform.isAndroid) ...[
               AnimatedBuilder(
                 animation: PriceService.instance,
@@ -544,7 +550,13 @@ class _WalletPageState extends State<WalletPage>
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-            children: [_lockedCard()],
+            children: [
+              _lockedCard(),
+              if (appState.hasVault) ...[
+                const SizedBox(height: 14),
+                KeyedSubtree(key: _walletCardKey, child: _walletsCard()),
+              ],
+            ],
           ),
         ),
       );
@@ -656,14 +668,18 @@ class _WalletPageState extends State<WalletPage>
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                native == null || native < BigInt.zero
-                    ? '—'
-                    : '${WalletCore.formatUnits(native, 18)} ${appState.rpc.chain.nativeSymbol}',
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  native == null || native < BigInt.zero
+                      ? '—'
+                      : '${WalletCore.formatUnits(native, 18)} ${appState.rpc.chain.nativeSymbol}',
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -691,85 +707,52 @@ class _WalletPageState extends State<WalletPage>
                 },
               ),
               const SizedBox(height: 18),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = (constraints.maxWidth - 16) / 3;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      SizedBox(
-                        width: width,
-                        child: FilledButton.icon(
-                          onPressed: () => appState.focusTab(2),
-                          icon: const Icon(Icons.send_rounded, size: 18),
-                          label: const Text('Send'),
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 14,
-                            ),
-                            textStyle: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: width,
-                        child: OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const SwapPage()),
-                          ),
-                          icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                          label: const Text('Swap'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 14,
-                            ),
-                            textStyle: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: width,
-                        child: OutlinedButton.icon(
-                          onPressed: () => showQrDialog(context, address),
-                          icon: const Icon(Icons.qr_code_2, size: 18),
-                          label: const Text('Receive'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 14,
-                            ),
-                            textStyle: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+              QuickActionGrid(
+                actions: [
+                  QuickAction(
+                    label: 'Send',
+                    icon: Icons.send_rounded,
+                    primary: true,
+                    onPressed: () => appState.focusTab(2),
+                  ),
+                  QuickAction(
+                    label: 'Receive',
+                    icon: Icons.qr_code_2,
+                    onPressed: () => showQrDialog(context, address),
+                  ),
+                  QuickAction(
+                    label: 'Swap',
+                    icon: Icons.swap_horiz_rounded,
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute(builder: (_) => const SwapPage())),
+                  ),
+                  QuickAction(
+                    label: 'Wallets',
+                    icon: Icons.account_balance_wallet_outlined,
+                    onPressed: () {
+                      final card = _walletCardKey.currentContext;
+                      if (card != null) {
+                        Scrollable.ensureVisible(
+                          card,
+                          duration: const Duration(milliseconds: 250),
+                        );
+                      }
+                    },
+                  ),
+                ],
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        if (!appState.watchOnly)
+        if (!appState.watchOnly && !_currentWalletSaved(address))
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _currentWalletSaved(address)
-                  ? null
-                  : () => _saveVault(context),
-              icon: Icon(
-                _currentWalletSaved(address)
-                    ? Icons.check_circle
-                    : Icons.save_outlined,
-              ),
-              label: Text(
-                _currentWalletSaved(address)
-                    ? 'Saved in vault'
-                    : 'Save to vault',
-              ),
+              onPressed: () => _saveVault(context),
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Save to vault'),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 textStyle: const TextStyle(
@@ -778,29 +761,31 @@ class _WalletPageState extends State<WalletPage>
                 ),
               ),
             ),
+          )
+        else if (!appState.watchOnly && _currentWalletSaved(address))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: StatusPill(
+              'SAVED IN VAULT',
+              color: const Color(0xFF4CAF50),
+              compact: true,
+            ),
           ),
         const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Assets',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+        KeyedSubtree(key: _walletCardKey, child: _walletsCard()),
+        const SizedBox(height: 18),
+        CardTitle(
+          'Assets',
+          trailing: Text(
+            'USD · ${PriceService.instance.sourceLabel}',
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-            Text(
-              'USD · ${PriceService.instance.sourceLabel}',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 6),
         _androidAssetList(),
-        const SizedBox(height: 18),
-        _walletsCard(),
         const SizedBox(height: 18),
         _androidRecentActivity(),
       ],
@@ -1009,12 +994,18 @@ class _WalletPageState extends State<WalletPage>
                     height: 46,
                   ),
                   const SizedBox(width: 12),
-                  const Text(
-                    'X Wallet',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
+                  const Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'X Wallet',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1139,9 +1130,9 @@ class _WalletPageState extends State<WalletPage>
                     ),
                     Text(
                       shortAddress(address),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'monospace',
-                        color: Color(0xFF6E6E6E),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -1157,6 +1148,27 @@ class _WalletPageState extends State<WalletPage>
                 icon: const Icon(Icons.qr_code, size: 18),
                 onPressed: () => showQrDialog(context, address),
               ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              NetworkBadge(network: appState.rpc.network, compact: true),
+              if (appState.vaultUnlocked)
+                StatusPill(
+                  'VAULT OPEN',
+                  color: const Color(0xFF4CAF50),
+                  compact: true,
+                )
+              else if (appState.hasVault)
+                StatusPill(
+                  'VAULT LOCKED',
+                  color: const Color(0xFFF9A825),
+                  compact: true,
+                ),
             ],
           ),
           if (appState.watchOnly) ...[
@@ -1197,22 +1209,24 @@ class _WalletPageState extends State<WalletPage>
               ),
             ),
           if (!appState.watchOnly) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: saved ? null : () => _saveVault(context),
-                icon: Icon(saved ? Icons.check : Icons.save_outlined),
-                label: Text(saved ? 'Saved in vault' : 'Save to vault'),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+            if (!saved) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _saveVault(context),
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Save to vault'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
             const SizedBox(height: 8),
             Row(
               children: [
@@ -1291,9 +1305,12 @@ class _WalletPageState extends State<WalletPage>
             ],
           ),
           if (_balances == null)
-            const Text(
+            Text(
               'Fetching balances…',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
             )
           else
             for (final token in [
@@ -1416,30 +1433,28 @@ class _WalletPageState extends State<WalletPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Saved wallets',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-              ),
-              if (appState.hasVault && appState.vaultUnlocked)
-                TextButton.icon(
-                  onPressed: () async {
-                    if (mounted) await _showAddWalletDialog(context);
-                  },
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add'),
-                ),
-            ],
+          CardTitle(
+            'Saved wallets',
+            subtitle: 'Unlock, add, switch or lock the list.',
+            trailing: appState.hasVault && appState.vaultUnlocked
+                ? TextButton.icon(
+                    onPressed: () async {
+                      if (mounted) await _showAddWalletDialog(context);
+                    },
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add'),
+                  )
+                : null,
           ),
           if (!appState.hasVault) ...[
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'No vault yet. A vault is one encrypted file that holds your '
               'wallets. Create it once, then every wallet can be selected here.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12.5,
+              ),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
@@ -1447,8 +1462,17 @@ class _WalletPageState extends State<WalletPage>
               icon: const Icon(Icons.add_box_outlined, size: 17),
               label: const Text('Create vault'),
             ),
-          ] else
+          ] else ...[
+            if (appState.vaultAccountsCache == null) ...[
+              const SizedBox(height: 4),
+              const Text(
+                'The saved wallet list is locked. Unlock it to switch wallets.',
+                style: TextStyle(fontSize: 12.5),
+              ),
+              const SizedBox(height: 8),
+            ],
             _vaultAccountsSection(),
+          ],
         ],
       ),
     );
@@ -1471,9 +1495,9 @@ class _WalletPageState extends State<WalletPage>
       );
     }
     if (accounts.isEmpty) {
-      return const Text(
+      return Text(
         'No saved wallets yet. Use Add, then Save to vault.',
-        style: TextStyle(color: Color(0xFF6E6E6E)),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       );
     }
     return Column(
@@ -1621,71 +1645,76 @@ class _WalletPageState extends State<WalletPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Transaction history',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+          CardTitle(
+            'Transaction history',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.filter_list),
+                  onSelected: (value) {
+                    if (value == 'all') {
+                      setState(() => _historyFilter = _HistoryFilter.all);
+                    }
+                    if (value == 'success') {
+                      setState(() => _historyFilter = _HistoryFilter.success);
+                    }
+                    if (value == 'failed') {
+                      setState(() => _historyFilter = _HistoryFilter.failed);
+                    }
+                    if (value == 'out') {
+                      setState(() => _historyFilter = _HistoryFilter.outgoing);
+                    }
+                    if (value == 'in') {
+                      setState(() => _historyFilter = _HistoryFilter.incoming);
+                    }
+                    if (value == 'token') {
+                      setState(() => _historyFilter = _HistoryFilter.token);
+                    }
+                    if (value == 'bnb') {
+                      setState(() => _historyFilter = _HistoryFilter.bnb);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'all', child: Text('All')),
+                    PopupMenuItem(
+                      value: 'success',
+                      child: Text('Successful only'),
+                    ),
+                    PopupMenuItem(value: 'failed', child: Text('Failed only')),
+                    PopupMenuDivider(),
+                    PopupMenuItem(value: 'out', child: Text('Outgoing (sent)')),
+                    PopupMenuItem(
+                      value: 'in',
+                      child: Text('Incoming (received)'),
+                    ),
+                    PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'bnb',
+                      child: Text('Native coin only'),
+                    ),
+                    PopupMenuItem(
+                      value: 'token',
+                      child: Text('Tokens (USDT, USDC, etc.)'),
+                    ),
+                  ],
                 ),
-              ),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.filter_list),
-                onSelected: (value) {
-                  if (value == 'all') {
-                    setState(() => _historyFilter = _HistoryFilter.all);
-                  }
-                  if (value == 'success') {
-                    setState(() => _historyFilter = _HistoryFilter.success);
-                  }
-                  if (value == 'failed') {
-                    setState(() => _historyFilter = _HistoryFilter.failed);
-                  }
-                  if (value == 'out') {
-                    setState(() => _historyFilter = _HistoryFilter.outgoing);
-                  }
-                  if (value == 'in') {
-                    setState(() => _historyFilter = _HistoryFilter.incoming);
-                  }
-                  if (value == 'token') {
-                    setState(() => _historyFilter = _HistoryFilter.token);
-                  }
-                  if (value == 'bnb') {
-                    setState(() => _historyFilter = _HistoryFilter.bnb);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'all', child: Text('All')),
-                  PopupMenuItem(
-                    value: 'success',
-                    child: Text('Successful only'),
-                  ),
-                  PopupMenuItem(value: 'failed', child: Text('Failed only')),
-                  PopupMenuDivider(),
-                  PopupMenuItem(value: 'out', child: Text('Outgoing (sent)')),
-                  PopupMenuItem(
-                    value: 'in',
-                    child: Text('Incoming (received)'),
-                  ),
-                  PopupMenuDivider(),
-                  PopupMenuItem(value: 'bnb', child: Text('Native coin only')),
-                  PopupMenuItem(
-                    value: 'token',
-                    child: Text('Tokens (USDT, USDC, etc.)'),
-                  ),
-                ],
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh, size: 18),
-                onPressed: _loadHistory,
-              ),
-            ],
+                IconButton(
+                  tooltip: 'Refresh history',
+                  icon: const Icon(Icons.refresh, size: 18),
+                  onPressed: _loadHistory,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 4),
           if (_receipts != null && _receipts!.isNotEmpty) ...[
-            const Text(
+            Text(
               'Local receipts (kept encrypted, offline)',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 4),
             for (final receipt in _filteredReceipts)
@@ -1713,6 +1742,7 @@ class _WalletPageState extends State<WalletPage>
                   style: const TextStyle(fontSize: 11),
                 ),
                 trailing: IconButton(
+                  tooltip: 'Copy transaction hash',
                   icon: const Icon(Icons.content_copy, size: 18),
                   onPressed: () =>
                       copyText(context, receipt.hash, 'Transaction hash'),
@@ -1729,7 +1759,10 @@ class _WalletPageState extends State<WalletPage>
             Text(
               'Add an ${appState.rpc.chain.apiKeyHost} API key in Settings to '
               'enable full history. Balances and transfers do not need it.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
             )
           else if (_loadingHistory)
             const Padding(
@@ -1742,9 +1775,11 @@ class _WalletPageState extends State<WalletPage>
               style: const TextStyle(color: Colors.redAccent),
             )
           else if (_history == null || _history!.isEmpty)
-            const Text(
+            Text(
               'No normal transactions found.',
-              style: TextStyle(color: Color(0xFF6E6E6E)),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             )
           else
             for (final tx in _history!)
@@ -1763,6 +1798,7 @@ class _WalletPageState extends State<WalletPage>
                   style: const TextStyle(fontSize: 12),
                 ),
                 trailing: IconButton(
+                  tooltip: 'Copy transaction hash',
                   icon: const Icon(Icons.content_copy, size: 16),
                   onPressed: () =>
                       copyText(context, tx.hash, 'Transaction hash'),
@@ -2676,12 +2712,15 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
                       ),
                     ],
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'A raw secp256k1 private key has no derivation path. '
                       'This choice sets the preview address and opens that '
                       'network after the wallet is created. The same key '
                       'remains available on every network.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     if (kind == _CreateKind.existingPrivateKey) ...[
                       const SizedBox(height: 6),
@@ -2691,11 +2730,13 @@ Future<void> showCreateWalletDialog(BuildContext context) async {
                             existingKeyController.text,
                           );
                           if (normalized == null) {
-                            return const Text(
+                            return Text(
                               'Paste a valid key to preview its address.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF6E6E6E),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             );
                           }

@@ -216,15 +216,19 @@ class _UtxoPageState extends State<UtxoPage> {
             ],
           ),
           const SizedBox(height: 18),
-          Text(
-            account == null
-                ? 'Unlock a wallet to receive ${_network.nativeSymbol}'
-                : '${WalletCore.formatUnits(BigInt.from(_balanceSatoshi), 8)} ${_network.nativeSymbol}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              account == null
+                  ? 'Unlock a wallet to receive ${_network.nativeSymbol}'
+                  : '${WalletCore.formatUnits(BigInt.from(_balanceSatoshi), 8)} ${_network.nativeSymbol}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -382,7 +386,10 @@ class _UtxoPageState extends State<UtxoPage> {
           Text(
             'Export the WIF for the ${_network.shortName} address above '
             '(${account.addressType}). Anyone with it can spend the funds.',
-            style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12.5,
+            ),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -494,9 +501,12 @@ class _UtxoPageState extends State<UtxoPage> {
               style: const TextStyle(color: Color(0xFFEF5350), fontSize: 12.5),
             )
           else if (!_historyLoading && _history.isEmpty)
-            const Text(
+            Text(
               'No transactions found for this address yet.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12.5,
+              ),
             )
           else
             for (final row in _history)
@@ -694,11 +704,14 @@ class _UtxoPageState extends State<UtxoPage> {
                 children: [
                   const SectionTitle('UTXO chain'),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Bitcoin, Litecoin and Dogecoin use UTXOs, not accounts. '
                     'Keys are derived locally with the correct coin type and '
                     'network prefixes. MAINNET means real funds.',
-                    style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<UtxoAddressKind>(
@@ -804,8 +817,8 @@ class _UtxoPageState extends State<UtxoPage> {
                   const SizedBox(height: 6),
                   Text(
                     '${account.addressType} · ${account.path}',
-                    style: const TextStyle(
-                      color: Color(0xFF6E6E6E),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                     ),
                   ),
@@ -843,8 +856,8 @@ class _UtxoPageState extends State<UtxoPage> {
                   Text(
                     '${_utxos.length} UTXO(s) · kill switch '
                     '${appState.networkKillSwitch ? 'ON' : 'off'}',
-                    style: const TextStyle(
-                      color: Color(0xFF6E6E6E),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                     ),
                   ),
@@ -878,6 +891,7 @@ class _UtxoPageState extends State<UtxoPage> {
                 ],
               ),
             ),
+          if (_showOverview) ...widget.footer,
           if (_showSend) const SizedBox(height: 14),
           if (_showSend)
             InfoCard(
@@ -885,7 +899,11 @@ class _UtxoPageState extends State<UtxoPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SectionTitle('Send'),
+                  SectionTitle('Send ${_network.nativeSymbol}'),
+                  const SizedBox(height: 8),
+                  const SendSteps(),
+                  const SizedBox(height: 8),
+                  SendFromRow(address: account?.address),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _to,
@@ -948,11 +966,14 @@ class _UtxoPageState extends State<UtxoPage> {
                     label: const Text('Review and send'),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Only confirmed UTXOs are spent. Change is paid to the '
                     'next internal address. Dust change is added to the fee. '
                     'A broadcast response is not final confirmation.',
-                    style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
@@ -962,7 +983,6 @@ class _UtxoPageState extends State<UtxoPage> {
             const SizedBox(height: 14),
             _privateKeyCard(),
           ],
-          ...widget.footer,
         ],
       ),
     );

@@ -400,13 +400,14 @@ class _XrpPageState extends State<XrpPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
-            if (appState.mnemonic == null || appState.mnemonic!.isEmpty)
+            if (appState.mnemonic == null || appState.mnemonic!.isEmpty) ...[
               _notice(
                 'Recovery phrase required',
                 'XRP is derived from the wallet recovery phrase. Open a '
                     'wallet that was created or imported with a phrase.',
-              )
-            else ...[
+              ),
+              if (_showOverview) ...widget.footer,
+            ] else ...[
               if (_showOverview) _heroCard(account),
               if (_showOverview && _importedKey) ...[
                 const SizedBox(height: 14),
@@ -422,6 +423,7 @@ class _XrpPageState extends State<XrpPage> {
               ],
               if (_showOverview) const SizedBox(height: 14),
               if (_showOverview && !_importedKey) _passphraseCard(),
+              if (_showOverview) ...widget.footer,
               if (_showOverview && _showSend) const SizedBox(height: 14),
               if (_showSend) _sendCard(account),
               if (_showSend && _showActivity) const SizedBox(height: 14),
@@ -473,7 +475,6 @@ class _XrpPageState extends State<XrpPage> {
                   ],
                 ),
               ),
-            ...widget.footer,
           ],
         ),
       ),
@@ -508,10 +509,13 @@ class _XrpPageState extends State<XrpPage> {
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Export the 32-byte secp256k1 key for this XRP account. The '
             'optional BIP39 passphrase is already applied to the account above.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12.5,
+            ),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -662,18 +666,22 @@ class _XrpPageState extends State<XrpPage> {
             ],
           ),
           const SizedBox(height: 18),
-          Text(
-            _loading && _info == null
-                ? 'Loading…'
-                : balance == null
-                ? '—'
-                : '${XrpWallet.formatXrp(balance)} XRP',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 34,
-              height: 1.05,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _loading && _info == null
+                  ? 'Loading…'
+                  : balance == null
+                  ? '—'
+                  : '${XrpWallet.formatXrp(balance)} XRP',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                height: 1.05,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.8,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -794,6 +802,10 @@ class _XrpPageState extends State<XrpPage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
+        const SendSteps(),
+        const SizedBox(height: 8),
+        SendFromRow(address: account?.address),
+        const SizedBox(height: 8),
         TextField(
           controller: _destination,
           decoration: const InputDecoration(
@@ -857,7 +869,7 @@ class _XrpPageState extends State<XrpPage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.send),
-          label: Text(_sending ? 'Sending…' : 'Review & send'),
+          label: Text(_sending ? 'Sending…' : 'Review and send'),
         ),
         if (_lastHash != null) ...[
           const SizedBox(height: 8),
@@ -878,7 +890,7 @@ class _XrpPageState extends State<XrpPage> {
           children: [
             const Text(
               'Recent XRP activity',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const Spacer(),
             if (_loading)

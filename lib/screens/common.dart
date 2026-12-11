@@ -14,17 +14,316 @@ import '../platform_files.dart';
 
 /// Small shared UI helpers for every screen.
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key});
+  const SectionTitle(this.text, {super.key, this.trailing});
   final String text;
+  final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
     ),
   );
+}
+
+/// Consistent card heading. Use instead of an inline bold `Text` so every
+/// card has the same title size and optional subtitle/trailing widget.
+class CardTitle extends StatelessWidget {
+  const CardTitle(this.title, {super.key, this.subtitle, this.trailing});
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+      ],
+    );
+  }
+}
+
+/// Small state chip with text, never colour alone.
+class StatusPill extends StatelessWidget {
+  const StatusPill(this.label, {super.key, this.color, this.compact = false});
+
+  final String label;
+  final Color? color;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final effective = color ?? Theme.of(context).colorScheme.primary;
+    final textColor = Theme.of(context).brightness == Brightness.light
+        ? Color.lerp(effective, Colors.black, 0.35)!
+        : Color.lerp(effective, Colors.white, 0.15)!;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 3 : 5,
+      ),
+      decoration: BoxDecoration(
+        color: effective.withValues(alpha: 0.12),
+        border: Border.all(color: effective.withValues(alpha: 0.55)),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: textColor,
+          fontSize: compact ? 10 : 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared empty state: icon, short title, one explanation and an optional
+/// real action. It never fakes data.
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Column(
+        children: [
+          Icon(icon, size: 48, color: scheme.primary),
+          const SizedBox(height: 12),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          ),
+          if (action != null) ...[const SizedBox(height: 14), action!],
+        ],
+      ),
+    );
+  }
+}
+
+/// One quick action on Home or the wallet header. `primary` is the filled
+/// button; every button is at least 48 px tall for a comfortable tap.
+class QuickAction {
+  const QuickAction({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.primary = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool primary;
+}
+
+class QuickActionGrid extends StatelessWidget {
+  const QuickActionGrid({
+    super.key,
+    required this.actions,
+    this.onDark = false,
+  });
+
+  final List<QuickAction> actions;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 440 ? actions.length : 2;
+        final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final action in actions)
+              SizedBox(
+                width: width,
+                child: action.primary
+                    ? FilledButton.icon(
+                        onPressed: action.onPressed,
+                        icon: Icon(action.icon, size: 18),
+                        label: Text(action.label, maxLines: 1),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          backgroundColor: onDark ? Colors.white : null,
+                          foregroundColor: onDark
+                              ? const Color(0xFF5A4300)
+                              : null,
+                        ),
+                      )
+                    : OutlinedButton.icon(
+                        onPressed: action.onPressed,
+                        icon: Icon(action.icon, size: 18),
+                        label: Text(action.label, maxLines: 1),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          foregroundColor: onDark ? Colors.white : null,
+                          side: onDark
+                              ? BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                )
+                              : null,
+                        ),
+                      ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The same field order everywhere: From → To → Amount → Fee → Review.
+/// The fee is calculated from live data later; this strip never shows a
+/// guessed fee.
+class SendSteps extends StatelessWidget {
+  const SendSteps({super.key});
+
+  static const _steps = ['From', 'To', 'Amount', 'Fee', 'Review'];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Send steps: from, to, amount, fee, review',
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (var i = 0; i < _steps.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Text(
+                '${i + 1} ${_steps[i]}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Read-only sender row used by every send form. When the wallet is locked
+/// it says exactly what is missing instead of leaving a silent disabled
+/// button.
+class SendFromRow extends StatelessWidget {
+  const SendFromRow({super.key, required this.address});
+
+  final String? address;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        const Text('From', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: address == null
+              ? Text(
+                  'Wallet locked — open a wallet to choose the sender.',
+                  style: TextStyle(fontSize: 12.5, color: scheme.error),
+                )
+              : Text(
+                  shortAddress(address!),
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+        ),
+        if (address != null)
+          IconButton(
+            tooltip: 'Copy sender address',
+            onPressed: () => copyText(context, address!, 'Address'),
+            icon: const Icon(Icons.copy, size: 18),
+          ),
+      ],
+    );
+  }
 }
 
 class InfoCard extends StatelessWidget {

@@ -321,6 +321,7 @@ class _SolanaPageState extends State<SolanaPage> {
               const SizedBox(height: 14),
               _swapCard(account),
             ],
+            if (_showOverview) ...widget.footer,
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
               InfoCard(
@@ -338,7 +339,6 @@ class _SolanaPageState extends State<SolanaPage> {
               const SizedBox(height: 14),
               _privateKeyCard(account),
             ],
-            ...widget.footer,
           ],
         ),
       ),
@@ -405,17 +405,21 @@ class _SolanaPageState extends State<SolanaPage> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(
-            _loading && _lamports == null
-                ? 'Loading…'
-                : _lamports == null
-                ? '—'
-                : '${SolanaWallet.formatSol(_lamports!)} SOL',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 34,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _loading && _lamports == null
+                  ? 'Loading…'
+                  : _lamports == null
+                  ? '—'
+                  : '${SolanaWallet.formatSol(_lamports!)} SOL',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.8,
+              ),
             ),
           ),
           if (account != null) ...[
@@ -488,18 +492,24 @@ class _SolanaPageState extends State<SolanaPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'USDT and USDC use SPL token accounts. If the recipient has no '
             'Associated Token Account yet, the wallet creates it in the same '
             'transaction and charges the rent-exempt amount shown at review '
             'in addition to the network fee.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
           ),
           const SizedBox(height: 6),
           if (_tokenBalances.isEmpty)
-            const Text(
+            Text(
               'No token balances loaded yet.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             )
           else
             for (final row in _tokenBalances)
@@ -547,11 +557,14 @@ class _SolanaPageState extends State<SolanaPage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Jupiter swaps are available on Solana mainnet only. Switch the '
               'workspace to Solana mainnet to use the aggregator. This wallet '
               'does not invent a devnet rate.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -568,10 +581,13 @@ class _SolanaPageState extends State<SolanaPage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Add an SPL token in Settings before swapping. SOL alone cannot '
               'form a swap pair.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -591,11 +607,14 @@ class _SolanaPageState extends State<SolanaPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Quotes and routes come from Jupiter. The wallet never invents a '
             'rate. Jupiter may route through intermediate tokens; the minimum '
             'received is enforced by the transaction slippage threshold.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
@@ -762,11 +781,14 @@ class _SolanaPageState extends State<SolanaPage> {
             _swapQuoteDetails(quote, from, to),
           ],
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Network fee is at least 0.000005 SOL; Jupiter may add a priority '
             'fee. Output ATA rent and temporary wrapped-SOL rent are checked '
             'at review. A signature is not final confirmation.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
           ),
         ],
       ),
@@ -785,7 +807,7 @@ class _SolanaPageState extends State<SolanaPage> {
         ? Colors.redAccent
         : impactPercent >= 1
         ? Colors.orange
-        : const Color(0xFF6E6E6E);
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     final host = Uri.tryParse(quote.endpoint)?.host ?? quote.endpoint;
     return Container(
       padding: const EdgeInsets.all(12),
@@ -835,7 +857,10 @@ class _SolanaPageState extends State<SolanaPage> {
           width: 150,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         Expanded(
@@ -1348,13 +1373,13 @@ class _SolanaPageState extends State<SolanaPage> {
                       ),
                     ],
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'If the recipient has no Associated Token Account, one '
                       'is created in the same transaction. The rent-exempt '
                       'amount is charged in addition to the network fee.',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: Color(0xFF6E6E6E),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -1600,6 +1625,10 @@ class _SolanaPageState extends State<SolanaPage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
+        const SendSteps(),
+        const SizedBox(height: 8),
+        SendFromRow(address: account?.address),
+        const SizedBox(height: 8),
         TextField(
           controller: _destination,
           decoration: const InputDecoration(
@@ -1623,7 +1652,10 @@ class _SolanaPageState extends State<SolanaPage> {
           'Balance: '
           '${_lamports == null ? '—' : '${SolanaWallet.formatSol(_lamports!)} SOL'}'
           ' · network fee 0.000005 SOL',
-          style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+          ),
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
@@ -1655,9 +1687,12 @@ class _SolanaPageState extends State<SolanaPage> {
           ],
         ),
         if (_history.isEmpty)
-          const Text(
+          Text(
             'No transactions found for this address yet.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12.5,
+            ),
           )
         else
           for (final row in _history)
@@ -1692,7 +1727,10 @@ class _SolanaPageState extends State<SolanaPage> {
           const SizedBox(height: 8),
           Text(
             'Last transaction: ${_lastConfirmed ? 'confirmed' : 'pending'}',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],
@@ -1711,7 +1749,10 @@ class _SolanaPageState extends State<SolanaPage> {
         Text(
           'Export the 32-byte ed25519 key for ${account.address}. Anyone with '
           'it can spend the funds.',
-          style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12.5,
+          ),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(

@@ -394,6 +394,7 @@ class _TonPageState extends State<TonPage> {
               const SizedBox(height: 14),
               _swapCard(account),
             ],
+            if (_showOverview) ...widget.footer,
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
               InfoCard(
@@ -412,7 +413,6 @@ class _TonPageState extends State<TonPage> {
               const SizedBox(height: 14),
               _specificsCard(),
             ],
-            ...widget.footer,
           ],
         ),
       ),
@@ -479,17 +479,21 @@ class _TonPageState extends State<TonPage> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(
-            _loading && _info == null
-                ? 'Loading…'
-                : _info == null
-                ? '—'
-                : '${TonWallet.formatTon(_info!.balanceNano)} TON',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 34,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _loading && _info == null
+                  ? 'Loading…'
+                  : _info == null
+                  ? '—'
+                  : '${TonWallet.formatTon(_info!.balanceNano)} TON',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.8,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -576,12 +580,15 @@ class _TonPageState extends State<TonPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'USDT is built in on mainnet. Jetton balances come from each '
             'owner jetton wallet. Sending is enabled only when the recipient '
             'jetton wallet is already deployed; no state-init deployment is '
             'attempted.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
           ),
           const SizedBox(height: 6),
           if (_tokenBalances.isEmpty)
@@ -590,7 +597,10 @@ class _TonPageState extends State<TonPage> {
                   ? 'No jetton tokens are enabled for this network. Add a '
                         'master in Settings.'
                   : 'No jetton balances loaded yet.',
-              style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             )
           else
             for (final row in _tokenBalances)
@@ -640,10 +650,13 @@ class _TonPageState extends State<TonPage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'DeDust swaps are verified on TON mainnet only. This wallet does '
               'not invent a testnet rate.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -660,9 +673,12 @@ class _TonPageState extends State<TonPage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Add a jetton in Settings to form a swap pair with TON.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -681,12 +697,15 @@ class _TonPageState extends State<TonPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Quotes come from the verified DeDust volatile pool '
             'estimate_swap_out get-method. The factory, native/USDT vaults '
             'and TON/USDT pool are checked on-chain before quoting. No local '
             'rate is invented.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
@@ -849,11 +868,14 @@ class _TonPageState extends State<TonPage> {
             _swapQuoteDetails(quote),
           ],
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'One wallet message is required. Jetton input is a jetton transfer '
             'carrying the DeDust swap payload; no separate approval is needed. '
             'A broadcast accepted by the node is not final confirmation.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
           ),
         ],
       ),
@@ -864,12 +886,12 @@ class _TonPageState extends State<TonPage> {
     final impact = quote.priceImpact;
     final impactPercent = impact == null ? null : impact.toDouble() * 100;
     final impactColor = impactPercent == null
-        ? const Color(0xFF6E6E6E)
+        ? Theme.of(context).colorScheme.onSurfaceVariant
         : impactPercent >= 5
         ? Colors.redAccent
         : impactPercent >= 1
         ? Colors.orange
-        : const Color(0xFF6E6E6E);
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     final humanRate = quote.rate;
     final feePercent = quote.feeDenominator == 0
         ? '—'
@@ -959,7 +981,10 @@ class _TonPageState extends State<TonPage> {
           width: 170,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         Expanded(
@@ -1395,9 +1420,9 @@ class _TonPageState extends State<TonPage> {
                 const SizedBox(height: 8),
                 Text(
                   'Jetton master: ${row.token.master}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF6E6E6E),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -1638,6 +1663,10 @@ class _TonPageState extends State<TonPage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
+        const SendSteps(),
+        const SizedBox(height: 8),
+        SendFromRow(address: account?.address),
+        const SizedBox(height: 8),
         TextField(
           controller: _destination,
           decoration: const InputDecoration(
@@ -1661,7 +1690,10 @@ class _TonPageState extends State<TonPage> {
           'Balance: '
           '${_info == null ? '—' : '${TonWallet.formatTon(_info!.balanceNano)} TON'}'
           ' · fee reserve 0.01 TON',
-          style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+          ),
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
@@ -1683,7 +1715,10 @@ class _TonPageState extends State<TonPage> {
           ),
           Text(
             _lastConfirmed ? 'Included' : 'Confirmation pending or unknown',
-            style: const TextStyle(fontSize: 11, color: Color(0xFF6E6E6E)),
+            style: TextStyle(
+              fontSize: 11,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],
@@ -1716,9 +1751,12 @@ class _TonPageState extends State<TonPage> {
           ],
         ),
         if (_history.isEmpty)
-          const Text(
+          Text(
             'No TON transactions found for this address yet.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12.5,
+            ),
           )
         else
           for (final row in _history) _historyTile(row),
@@ -1777,7 +1815,10 @@ class _TonPageState extends State<TonPage> {
           'it can spend the TON and jettons on this address. Automatic '
           'clipboard copy is blocked for private keys; select the revealed '
           'text to copy it manually.',
-          style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12.5,
+          ),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -1833,10 +1874,13 @@ class _TonPageState extends State<TonPage> {
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Select the text to copy it. The wallet does not place '
                 'private keys on the clipboard automatically.',
-                style: TextStyle(fontSize: 11, color: Color(0xFF6E6E6E)),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -1874,16 +1918,16 @@ class _TonPageState extends State<TonPage> {
         const SizedBox(height: 10),
         Text(
           'Node: ${_spec.rpcUrl}',
-          style: const TextStyle(
-            color: Color(0xFF6E6E6E),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 11.5,
             fontFamily: 'monospace',
           ),
         ),
         Text(
           'Explorer: ${_spec.explorerBase}',
-          style: const TextStyle(
-            color: Color(0xFF6E6E6E),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 11.5,
             fontFamily: 'monospace',
           ),

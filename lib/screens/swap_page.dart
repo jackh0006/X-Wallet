@@ -15,6 +15,7 @@ import '../token_logos.dart';
 import '../tx_lifecycle.dart';
 import '../wallet_core.dart';
 import '../widgets/hold_to_confirm.dart';
+import '../widgets/network_badge.dart';
 import 'common.dart';
 
 /// Safe, exact-input swaps through the compiled V2 routers.
@@ -1324,6 +1325,21 @@ class _SwapPageState extends State<SwapPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                NetworkBadge(network: appState.rpc.network, compact: true),
+                const SizedBox(height: 6),
+                Text(
+                  'Reviewed DEX routes on this network.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             if (!appState.unlocked)
               _notice(
                 'Unlock a wallet to swap',
@@ -1353,10 +1369,7 @@ class _SwapPageState extends State<SwapPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'How this swap works',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
+                  const CardTitle('How this swap works'),
                   const SizedBox(height: 6),
                   Text(
                     'The quote is read from several reviewed V2 DEXes '
@@ -1391,31 +1404,7 @@ class _SwapPageState extends State<SwapPage> {
   }
 
   Widget _notice(String title, String message) => InfoCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Icon(
-          Icons.swap_horiz,
-          size: 40,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 13,
-          ),
-        ),
-      ],
-    ),
+    child: EmptyState(icon: Icons.swap_horiz, title: title, message: message),
   );
 
   Widget _tokenField({required bool input}) {
@@ -1587,18 +1576,12 @@ class _SwapPageState extends State<SwapPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Text(
-                'Quote',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const Spacer(),
-              Text(
-                quote.venue.label,
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-              ),
-            ],
+          CardTitle(
+            'Quote',
+            trailing: Text(
+              quote.venue.label,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
           ),
           const SizedBox(height: 8),
           _row('Rate', _rateLine(quote)),

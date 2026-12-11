@@ -603,6 +603,7 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
         style: FilledButton.styleFrom(
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
+          minimumSize: const Size(0, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -612,6 +613,7 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.primary,
+          minimumSize: const Size(0, 48),
           side: BorderSide(color: scheme.primary.withValues(alpha: 0.45)),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -620,7 +622,10 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: scheme.primary),
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          minimumSize: const Size(0, 44),
+        ),
       ),
       dividerColor: scheme.outlineVariant,
       iconTheme: IconThemeData(color: scheme.onSurface),

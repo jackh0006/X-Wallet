@@ -412,6 +412,7 @@ class _TronPageState extends State<TronPage> {
               const SizedBox(height: 14),
               _swapCard(account),
             ],
+            if (_showOverview) ...widget.footer,
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
               InfoCard(
@@ -430,7 +431,6 @@ class _TronPageState extends State<TronPage> {
               const SizedBox(height: 14),
               _specificsCard(),
             ],
-            ...widget.footer,
           ],
         ),
       ),
@@ -497,17 +497,21 @@ class _TronPageState extends State<TronPage> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(
-            _loading && _info == null
-                ? 'Loading…'
-                : _info == null
-                ? '—'
-                : '${TronWallet.formatTrx(_info!.balanceSun)} TRX',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 34,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _loading && _info == null
+                  ? 'Loading…'
+                  : _info == null
+                  ? '—'
+                  : '${TronWallet.formatTrx(_info!.balanceSun)} TRX',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.8,
+              ),
             ),
           ),
           if (_info != null && !_info!.exists) ...[
@@ -592,12 +596,15 @@ class _TronPageState extends State<TronPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Balances are read directly from each token contract. A token is '
             'only listed after its name, symbol and decimals were verified '
             'on-chain. USDT is built in on mainnet; add other TRC20 contracts '
             'in Settings.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
           ),
           const SizedBox(height: 6),
           if (_tokenBalances.isEmpty)
@@ -606,7 +613,10 @@ class _TronPageState extends State<TronPage> {
                   ? 'No TRC20 tokens are enabled for this network. Add a '
                         'contract in Settings.'
                   : 'No TRC20 balances loaded yet.',
-              style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             )
           else
             for (final row in _tokenBalances)
@@ -655,10 +665,13 @@ class _TronPageState extends State<TronPage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'SunSwap V2 swaps are verified on Tron mainnet only. This wallet '
               'does not invent a testnet rate.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -675,9 +688,12 @@ class _TronPageState extends State<TronPage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Add a TRC20 token in Settings to form a swap pair with TRX.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -696,12 +712,15 @@ class _TronPageState extends State<TronPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Quotes come from the verified SunSwap V2 router getAmountsOut. '
             'The router factory and WTRX are checked on-chain before the first '
             'quote. TRC20 sells may need two transactions: an exact approval '
             'and the swap.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
@@ -864,11 +883,14 @@ class _TronPageState extends State<TronPage> {
             _swapQuoteDetails(quote),
           ],
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Fee limits are caps, not charges: approval up to 100 TRX and the '
             'swap up to 300 TRX. The actual energy fee is read from the '
             'solidified receipt. A broadcast accepted by the node is not final.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 11),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
           ),
         ],
       ),
@@ -879,12 +901,12 @@ class _TronPageState extends State<TronPage> {
     final impact = quote.priceImpact;
     final impactPercent = impact == null ? null : impact.toDouble() * 100;
     final impactColor = impactPercent == null
-        ? const Color(0xFF6E6E6E)
+        ? Theme.of(context).colorScheme.onSurfaceVariant
         : impactPercent >= 5
         ? Colors.redAccent
         : impactPercent >= 1
         ? Colors.orange
-        : const Color(0xFF6E6E6E);
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     final humanRate = BigRational(
       quote.amountOut * BigInt.from(10).pow(quote.input.decimals),
       denominator: quote.amountIn * BigInt.from(10).pow(quote.output.decimals),
@@ -963,7 +985,10 @@ class _TronPageState extends State<TronPage> {
           width: 170,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         Expanded(
@@ -1636,9 +1661,9 @@ class _TronPageState extends State<TronPage> {
                 const SizedBox(height: 8),
                 Text(
                   'Contract: ${row.token.contract}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF6E6E6E),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -1846,6 +1871,10 @@ class _TronPageState extends State<TronPage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
+        const SendSteps(),
+        const SizedBox(height: 8),
+        SendFromRow(address: account?.address),
+        const SizedBox(height: 8),
         TextField(
           controller: _destination,
           decoration: const InputDecoration(
@@ -1870,7 +1899,10 @@ class _TronPageState extends State<TronPage> {
           '${_info == null ? '—' : '${TronWallet.formatTrx(_info!.balanceSun)} TRX'}'
           ' · fee reserve 1 TRX (usually 0, or about 0.27 TRX of burned '
           'bandwidth)',
-          style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+          ),
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
@@ -1892,7 +1924,10 @@ class _TronPageState extends State<TronPage> {
           ),
           Text(
             _lastConfirmed ? 'Solidified' : 'Confirmation pending or unknown',
-            style: const TextStyle(fontSize: 11, color: Color(0xFF6E6E6E)),
+            style: TextStyle(
+              fontSize: 11,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],
@@ -1925,9 +1960,12 @@ class _TronPageState extends State<TronPage> {
           ],
         ),
         if (_history.isEmpty)
-          const Text(
+          Text(
             'No confirmed TRX transactions found for this address yet.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12.5,
+            ),
           )
         else
           for (final row in _history) _historyTile(row),
@@ -1992,7 +2030,10 @@ class _TronPageState extends State<TronPage> {
         Text(
           'Export the 32-byte secp256k1 key for ${account.address}. Anyone with '
           'it can spend the TRX on this address.',
-          style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12.5),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12.5,
+          ),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -2091,16 +2132,16 @@ class _TronPageState extends State<TronPage> {
         const SizedBox(height: 10),
         Text(
           'Node: ${_spec.rpcUrl}',
-          style: const TextStyle(
-            color: Color(0xFF6E6E6E),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 11.5,
             fontFamily: 'monospace',
           ),
         ),
         Text(
           'Explorer: ${_spec.explorerBase}',
-          style: const TextStyle(
-            color: Color(0xFF6E6E6E),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 11.5,
             fontFamily: 'monospace',
           ),

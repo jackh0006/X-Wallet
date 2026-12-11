@@ -275,12 +275,19 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
                       ),
                     ),
                     Text(
-                      '${active.familyLabel} · $_symbol · '
-                      '${active.isTestnet ? 'TESTNET' : 'MAINNET'}',
+                      '${active.familyLabel} · $_symbol',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.7),
                         fontSize: 11.5,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    StatusPill(
+                      active.isTestnet ? 'TESTNET' : 'MAINNET',
+                      compact: true,
+                      color: active.isTestnet
+                          ? const Color(0xFFF9A825)
+                          : const Color(0xFF4CAF50),
                     ),
                   ],
                 ),
@@ -293,16 +300,22 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(
-            _loading
-                ? 'Loading…'
-                : (_formatted ??
-                      (appState.networkKillSwitch ? 'Network disabled' : '—')),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.6,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _loading
+                  ? 'Loading…'
+                  : (_formatted ??
+                        (appState.networkKillSwitch
+                            ? 'Network disabled'
+                            : '—')),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+              ),
             ),
           ),
           if (_error != null) ...[
@@ -323,14 +336,30 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
               child: Row(
                 children: [
                   Expanded(
-                    child: SelectableText(
-                      _address!,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontFamily: 'monospace',
-                        fontSize: 11.5,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SelectableText(
+                          _address!,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontFamily: 'monospace',
+                            fontSize: 11.5,
+                          ),
+                        ),
+                        Text(
+                          appState.hasVault
+                              ? '${appState.activeVaultLabel} · wallet open'
+                              : 'Session wallet · no vault',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   IconButton(
@@ -347,24 +376,32 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
             ),
           ],
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
+          QuickActionGrid(
+            onDark: true,
+            actions: [
+              QuickAction(
+                label: 'Wallet',
+                icon: Icons.account_balance_wallet,
+                primary: true,
                 onPressed: () => appState.focusTab(1),
-                icon: const Icon(Icons.account_balance_wallet, size: 18),
-                label: const Text('Wallet'),
               ),
-              OutlinedButton.icon(
+              QuickAction(
+                label: 'Send',
+                icon: Icons.send,
                 onPressed: () => appState.focusTab(2),
-                icon: const Icon(Icons.send, size: 18),
-                label: const Text('Send'),
               ),
-              OutlinedButton.icon(
+              QuickAction(
+                label: 'Receive',
+                icon: Icons.qr_code_2,
+                onPressed: () {
+                  final address = _address;
+                  if (address != null) showQrDialog(context, address);
+                },
+              ),
+              QuickAction(
+                label: 'Activity',
+                icon: Icons.receipt_long,
                 onPressed: () => appState.focusTab(3),
-                icon: const Icon(Icons.receipt_long, size: 18),
-                label: const Text('Activity'),
               ),
             ],
           ),

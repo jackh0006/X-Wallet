@@ -303,13 +303,16 @@ class _SendPageState extends State<SendPage>
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'This wallet blocks new network requests. Disconnect this '
                 'device from networks for an air gap. Prepare '
                 'the transfer on the online companion, carry its request here, '
                 'review it, and carry the signed response back.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
@@ -347,12 +350,15 @@ class _SendPageState extends State<SendPage>
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'This online companion holds no key. Import the public pairing '
                 'from the cold device and verify the fingerprint on both '
                 'screens before preparing a transfer.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
@@ -378,7 +384,10 @@ class _SendPageState extends State<SendPage>
           Text(
             'Ready for the signer. ID ${pending.id} · expires '
             '${pending.expiresAt}',
-            style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -429,13 +438,16 @@ class _SendPageState extends State<SendPage>
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'No key for this address exists on this device, so it cannot '
                 'sign or send. Balances, history and receipts still work. To '
                 'send, open the wallet that holds the key, or import the key '
                 'or recovery phrase here on purpose.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 14),
               OutlinedButton.icon(
@@ -479,11 +491,14 @@ class _SendPageState extends State<SendPage>
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Enter your vault password to open it and continue. Nothing '
                   'is copied; keys stay on this device.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
@@ -497,11 +512,43 @@ class _SendPageState extends State<SendPage>
         ),
       );
     }
-    return const Center(
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(28),
-        child: Text(
-          'Open or import a wallet first. The Wallet tab does it in two taps.',
+        padding: const EdgeInsets.all(28),
+        child: InfoCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(
+                Icons.account_balance_wallet_outlined,
+                color: Color(0xFFF0B90B),
+                size: 40,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'No wallet is open yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Open, create or import a wallet first. It takes two taps on '
+                'the Wallet tab.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: () => appState.focusTab(1),
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                label: const Text('Go to Wallet'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -517,12 +564,17 @@ class _SendPageState extends State<SendPage>
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'The transaction is rehearsed on the chain first, then reviewed — '
-            'recipient, raw units, fees measured from live nodes, and exactly '
-            'what the node sees. The chain native coin always pays the network fee.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+          Text(
+            'Choose the sender, recipient and amount. The wallet checks the '
+            'recipient and live network fee, then shows one review before you '
+            'sign. The native coin pays the network fee.',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 13,
+            ),
           ),
+          const SizedBox(height: 10),
+          const SendSteps(),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -531,9 +583,9 @@ class _SendPageState extends State<SendPage>
               Expanded(
                 child: Text(
                   shortAddress(appState.address!),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'monospace',
-                    color: Color(0xFF6E6E6E),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -641,6 +693,27 @@ class _SendPageState extends State<SendPage>
                 ),
             ],
           ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Network fee',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Calculated on review and paid in '
+                  '${appState.rpc.chain.nativeSymbol}.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
@@ -713,7 +786,10 @@ class _SendPageState extends State<SendPage>
             else
               Text(
                 stage.detail,
-                style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
             const SizedBox(height: 10),
             JourneyMap(
@@ -893,13 +969,19 @@ class _SendPageState extends State<SendPage>
             const SizedBox(height: 6),
             Text(
               quote.reason,
-              style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               'Source: ${quote.sourceLabel} · confidence ${quote.confidence}'
               '${quote.blockSeconds != null ? ' · newest blocks ≈ ${quote.blockSeconds!.toStringAsFixed(1)} s each' : ''}',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF6E6E6E)),
+              style: TextStyle(
+                fontSize: 11,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -940,8 +1022,8 @@ class _SendPageState extends State<SendPage>
                     const SizedBox(height: 2),
                     Text(
                       _feeLine(preset, gasEstimate),
-                      style: const TextStyle(
-                        color: Color(0xFF6E6E6E),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 12,
                       ),
                     ),
@@ -1080,8 +1162,8 @@ class _SendPageState extends State<SendPage>
                   Text(
                     'The limit can never go below the simulation. A custom fee is '
                     'your own number — not a live recommendation.',
-                    style: const TextStyle(
-                      color: Color(0xFF6E6E6E),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 11,
                     ),
                   ),
@@ -1352,9 +1434,12 @@ class _SendPageState extends State<SendPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'To (full address — verify ALL of it):',
-                  style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 SelectableText(
@@ -1407,9 +1492,12 @@ class _SendPageState extends State<SendPage>
                 ),
                 if (!_asset.native) ...[
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Token contract (verify this, not only the symbol):',
-                    style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                   SelectableText(
                     _groupAddress(_asset.address),
@@ -1432,8 +1520,8 @@ class _SendPageState extends State<SendPage>
                 ),
                 Text(
                   'Raw units sent: ${amount.toString()} ($assetDecimals decimals)',
-                  style: const TextStyle(
-                    color: Color(0xFF6E6E6E),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 12,
                   ),
                 ),
@@ -1448,9 +1536,12 @@ class _SendPageState extends State<SendPage>
                   'Maximum reserved fee: ${WalletCore.formatEther(maxFee)} ${rpc.chain.nativeSymbol}',
                 ),
                 if (maxFee != expectedFee)
-                  const Text(
+                  Text(
                     'Unused EIP-1559 headroom and gas limit are never charged.',
-                    style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                 Text('Fee tier: ${selected.label} · ${selected.target}'),
                 if (selected.warning != null)
@@ -1463,14 +1554,17 @@ class _SendPageState extends State<SendPage>
                   ),
                 Text(
                   'Fee source: ${selected.source}',
-                  style: const TextStyle(
-                    color: Color(0xFF6E6E6E),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 12,
                   ),
                 ),
-                const Text(
+                Text(
                   'Actual paid fee appears on the receipt when the chain answers.',
-                  style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
                 Row(
                   children: [
@@ -1483,8 +1577,8 @@ class _SendPageState extends State<SendPage>
                 ),
                 Text(
                   'Node for this send: $nodeHost',
-                  style: const TextStyle(
-                    color: Color(0xFF6E6E6E),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 12,
                   ),
                 ),
@@ -1499,18 +1593,18 @@ class _SendPageState extends State<SendPage>
                       style: TextStyle(fontSize: 13),
                     ),
                     children: [
-                      const Text(
+                      Text(
                         'This panel is generated from the calls this send actually made — not a fixed claim.',
                         style: TextStyle(
-                          color: Color(0xFF6E6E6E),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 11,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         disclosure,
-                        style: const TextStyle(
-                          color: Color(0xFF6E6E6E),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 11,
                           height: 1.4,
                         ),
@@ -2245,10 +2339,13 @@ class _SendPageState extends State<SendPage>
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Transactions sent from this device that are not resolved yet. '
               'Nothing here is ever resent on its own.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 6),
             for (final tx in mine) _pendingRow(tx),
@@ -2281,7 +2378,10 @@ class _SendPageState extends State<SendPage>
           const SizedBox(height: 2),
           Text(
             'sent ${_ageText(tx.sentAt)} ago · nonce ${tx.nonce} · ${tx.tierLabel} · $status',
-            style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
           ),
           if (tx.note != null)
             Padding(
@@ -2299,7 +2399,10 @@ class _SendPageState extends State<SendPage>
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 'Replaced by ${shortAddress(tx.replacedBy!)} — only one of the two same-nonce transactions can confirm.',
-                style: const TextStyle(color: Color(0xFF6E6E6E), fontSize: 11),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 11,
+                ),
               ),
             ),
           const SizedBox(height: 2),

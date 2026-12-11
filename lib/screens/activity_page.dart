@@ -5,6 +5,7 @@ import '../localized_text.dart';
 import '../app_state.dart';
 import '../networks.dart';
 import '../models.dart';
+import '../widgets/network_badge.dart';
 import 'common.dart';
 import 'solana_page.dart';
 import 'ton_page.dart';
@@ -163,25 +164,40 @@ class _ActivityPageState extends State<ActivityPage>
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
             children: [
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Everything you sent, in one place.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: scheme.onSurfaceVariant,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: NetworkBadge(
+                            network: appState.rpc.network,
+                            compact: true,
+                          ),
+                        ),
                       ),
+                      if (_receipts != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          '${_receipts!.length} saved',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Everything you sent, in one place.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  if (_receipts != null)
-                    Text(
-                      '${_receipts!.length} saved',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -244,26 +260,17 @@ class _ActivityPageState extends State<ActivityPage>
   }
 
   Widget _emptyCard() {
-    final scheme = Theme.of(context).colorScheme;
     return InfoCard(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 26),
-        child: Column(
-          children: [
-            Icon(Icons.receipt_long_outlined, size: 52, color: scheme.primary),
-            const SizedBox(height: 12),
-            const Text(
-              'No activity yet',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'When you send the native coin or a token, its status and receipt appear '
-              'here — offline, on this device.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-            ),
-          ],
+      child: EmptyState(
+        icon: Icons.receipt_long_outlined,
+        title: 'No activity yet',
+        message:
+            'When you send the native coin or a token, its status and receipt '
+            'appear here — offline, on this device.',
+        action: OutlinedButton.icon(
+          onPressed: () => appState.focusTab(2),
+          icon: const Icon(Icons.send_outlined, size: 18),
+          label: const Text('Send something'),
         ),
       ),
     );
@@ -401,17 +408,14 @@ class _ActivityPageState extends State<ActivityPage>
             ],
             if (unknown) ...[
               const SizedBox(height: 4),
-              SizedBox(
-                height: 28,
-                child: TextButton(
-                  onPressed: () => _checkPending(pending),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text('Check', style: TextStyle(fontSize: 11)),
+              TextButton.icon(
+                onPressed: () => _checkPending(pending),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
+                icon: const Icon(Icons.fact_check_outlined, size: 16),
+                label: const Text('Check', style: TextStyle(fontSize: 12)),
               ),
             ],
           ],

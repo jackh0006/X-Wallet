@@ -18,11 +18,12 @@ class NetworkBadge extends StatelessWidget {
     final label = !known
         ? 'CUSTOM NETWORK'
         : '${chain.shortName.toUpperCase()} · ${isTest ? 'TESTNET' : 'MAINNET'}';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = !known
-        ? const Color(0xFF8E24AA)
+        ? (isDark ? const Color(0xFFCE93D8) : const Color(0xFF8E24AA))
         : isTest
-        ? const Color(0xFFF9A825)
-        : const Color(0xFF2E7D32);
+        ? (isDark ? const Color(0xFFFFB74D) : const Color(0xFFF9A825))
+        : (isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32));
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
@@ -35,6 +36,8 @@ class NetworkBadge extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: color,
           fontSize: compact ? 9.5 : 11,

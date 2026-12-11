@@ -9,6 +9,7 @@ import '../price_service.dart';
 import '../rpc_story.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
+import '../widgets/network_badge.dart';
 import 'common.dart';
 import 'native_home_card.dart';
 import 'vault_actions.dart';
@@ -144,22 +145,31 @@ class _HomePageState extends State<HomePage>
               ),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('X Wallet'),
-                Text(
-                  active.isEvm
-                      ? '${rpc.chain.name} · chain ${rpc.chain.chainId}'
-                      : '${active.name} · '
-                            '${active.isTestnet ? 'TESTNET' : 'MAINNET'}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'X Wallet',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                  Text(
+                    active.isEvm
+                        ? '${rpc.chain.name} · '
+                              '${rpc.chain.isTestnet ? 'TESTNET' : 'MAINNET'}'
+                        : '${active.name} · '
+                              '${active.isTestnet ? 'TESTNET' : 'MAINNET'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -179,19 +189,20 @@ class _HomePageState extends State<HomePage>
             if (active.isEvm) ...[
               if (!appState.unlocked)
                 _welcomeCard()
-              else ...[
+              else
                 AnimatedBuilder(
                   animation: PriceService.instance,
                   builder: (context, _) => _heroCard(),
                 ),
+              const SizedBox(height: 14),
+              _vaultCard(),
+              if (appState.unlocked) ...[
                 const SizedBox(height: 14),
                 AnimatedBuilder(
                   animation: PriceService.instance,
                   builder: (context, _) => _assetsCard(),
                 ),
               ],
-              const SizedBox(height: 14),
-              _vaultCard(),
               const SizedBox(height: 14),
               _noticeCard(),
               const SizedBox(height: 14),
@@ -244,10 +255,13 @@ class _HomePageState extends State<HomePage>
           ),
           const SizedBox(height: 8),
           if (lines.isEmpty)
-            const Text(
+            Text(
               'No network requests yet. Requests and their results appear here. '
               'Your keys never leave this device.',
-              style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
             )
           else
             Container(
@@ -268,7 +282,7 @@ class _HomePageState extends State<HomePage>
       RpcStoryKind.ok => const Color(0xFF6FCF97),
       RpcStoryKind.fail => Colors.redAccent,
       RpcStoryKind.wait => const Color(0xFFF0B90B),
-      RpcStoryKind.info => Color(0xFF6E6E6E),
+      RpcStoryKind.info => Theme.of(context).colorScheme.onSurfaceVariant,
     };
     final icon = switch (line.kind) {
       RpcStoryKind.ok => Icons.check_circle_outline,
@@ -327,7 +341,7 @@ class _HomePageState extends State<HomePage>
     final faceColor = !connected
         ? Color(0xFF808080)
         : (ms == null
-              ? Color(0xFF6E6E6E)
+              ? Theme.of(context).colorScheme.onSurfaceVariant
               : (ms < 250
                     ? const Color(0xFF69C77A)
                     : (ms < 900
@@ -355,8 +369,8 @@ class _HomePageState extends State<HomePage>
                           ? 'Node: ${_host(rpc.activeRpc)}'
                                 '${rpc.strictModeOn ? ' · strict, no fallback' : ' · fallbacks allowed'}'
                           : 'Node not connected. Tap Refresh or open Settings → Network.',
-                      style: const TextStyle(
-                        color: Color(0xFF6E6E6E),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 12.5,
                       ),
                     ),
@@ -419,8 +433,8 @@ class _HomePageState extends State<HomePage>
                     ms == null
                         ? 'not measured yet'
                         : '$ms ms · ${_speedWord(ms)}',
-                    style: const TextStyle(
-                      color: Color(0xFF6E6E6E),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                     ),
                   ),
@@ -467,8 +481,8 @@ class _HomePageState extends State<HomePage>
                   Expanded(
                     child: Text(
                       'Privacy route: ${rpc.routeDescription}',
-                      style: const TextStyle(
-                        color: Color(0xFF6E6E6E),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 12.5,
                       ),
                     ),
@@ -570,6 +584,7 @@ class _HomePageState extends State<HomePage>
                   'Last probe: ${probe == null ? 'not measured this session' : '${probe.ok ? 'answered' : 'failed'} · ${probe.latencyMs ?? '—'} ms · chain ${probe.chainId ?? '—'}'}'
                   '${probe?.reason == null ? '' : '\nReason: ${probe!.reason}'}\n'
                   'Latest block: ${_block ?? '—'}\n'
+                  'Account nonce: ${_nonce ?? '—'}\n'
                   'Requests this session: ${rpc.requestCount}\n'
                   'Latency samples: ${rpc.latencyHistory.length} of 50\n\n'
                   'What the badges mean: "right chain" means this node answered with '
@@ -627,25 +642,35 @@ class _HomePageState extends State<HomePage>
     final vaults = appState.vaults;
     final hasVault = appState.hasVault;
     final unlocked = appState.vaultUnlocked;
+    final scheme = Theme.of(context).colorScheme;
+    final statusLabel = !hasVault ? 'NO VAULT' : (unlocked ? 'OPEN' : 'LOCKED');
+    final statusColor = !hasVault
+        ? scheme.error
+        : (unlocked ? const Color(0xFF4CAF50) : const Color(0xFFF9A825));
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionTitle('Vault & wallets'),
-          const SizedBox(height: 6),
+          CardTitle(
+            'Vault & wallets',
+            subtitle: hasVault
+                ? '${appState.activeVaultLabel} · '
+                      '${unlocked ? 'unlocked on this device' : 'locked'}'
+                : 'One encrypted file for all your wallets.',
+            trailing: StatusPill(
+              statusLabel,
+              color: statusColor,
+              compact: true,
+            ),
+          ),
+          const SizedBox(height: 8),
           Text(
             hasVault
-                ? 'Active vault: ${appState.activeVaultLabel}'
-                      '${unlocked ? ' · open' : ' · locked'}'
-                : 'No encrypted vault yet. Create one, then add wallets to it.',
-            style: const TextStyle(fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'A vault is one encrypted file with its own password. Inside it, '
-            'each wallet can be created from one recovery phrase or imported '
-            'from a private key. The same wallet works across every network.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
+                ? 'Create, switch, unlock or add a wallet. Everything stays '
+                      'encrypted on this device.'
+                : 'Create a vault once, then add or import wallets inside it. '
+                      'The same wallet works on every network.',
+            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -656,9 +681,7 @@ class _HomePageState extends State<HomePage>
                 OutlinedButton.icon(
                   onPressed: () => showCreateVaultFlow(context),
                   icon: const Icon(Icons.add_box_outlined, size: 17),
-                  label: Text(
-                    hasVault ? 'Create another vault' : 'Create vault',
-                  ),
+                  label: Text(hasVault ? 'New vault' : 'Create vault'),
                 ),
               if (hasVault)
                 OutlinedButton.icon(
@@ -699,20 +722,20 @@ class _HomePageState extends State<HomePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Welcome',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
+          const CardTitle('Welcome to X Wallet'),
           const SizedBox(height: 8),
           const Text(
-            'Create a new wallet or import an existing one to see balances, '
-            'send the native coin and EVM tokens, and manage your addresses.',
+            'Create or import a wallet to see balances, send funds and keep '
+            'every address on this device.',
           ),
-          const SizedBox(height: 14),
-          const Text(
-            'Use the Wallet tab to create or import a wallet, then return here '
-            'to see balances and send.',
-            style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
+          const SizedBox(height: 8),
+          Text(
+            'Your recovery phrase never leaves this device. No account, no '
+            'cloud, no analytics.',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12.5,
+            ),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -732,6 +755,15 @@ class _HomePageState extends State<HomePage>
                   fontWeight: FontWeight.bold,
                 ),
               ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => appState.focusTab(1),
+              icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+              label: const Text('Manage wallets'),
             ),
           ),
         ],
@@ -804,27 +836,15 @@ class _HomePageState extends State<HomePage>
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${appState.rpc.chain.shortName.toUpperCase()} · '
-                  '${appState.rpc.chain.isTestnet ? 'TESTNET' : 'MAINNET'}',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: NetworkBadge(
+                    network: appState.rpc.network,
+                    compact: true,
                   ),
                 ),
               ),
-              const Spacer(),
               IconButton(
                 tooltip: tr(context, 'Copy address'),
                 onPressed: () => copyText(context, address, 'Address'),
@@ -846,14 +866,18 @@ class _HomePageState extends State<HomePage>
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            _loading ? 'Loading…' : (total == null ? '—' : usdLabel(total)),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 40,
-              height: 1.05,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _loading ? 'Loading…' : (total == null ? '—' : usdLabel(total)),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 40,
+                height: 1.05,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1,
+              ),
             ),
           ),
           if (native != null && native >= BigInt.zero) ...[
@@ -883,86 +907,61 @@ class _HomePageState extends State<HomePage>
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    shortAddress(address),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        shortAddress(address),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        appState.hasVault
+                            ? '${appState.activeVaultLabel} · wallet open'
+                            : 'Session wallet · no vault',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = (constraints.maxWidth - 16) / 3;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  SizedBox(
-                    width: width,
-                    child: FilledButton.icon(
-                      onPressed: () => appState.focusTab(2),
-                      icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                      label: const Text('Send'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF5A4300),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 14,
-                        ),
-                        textStyle: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const SwapPage()),
-                      ),
-                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                      label: const Text('Swap'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.6),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 14,
-                        ),
-                        textStyle: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: OutlinedButton.icon(
-                      onPressed: () => showQrDialog(context, address),
-                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                      label: const Text('Receive'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.6),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 14,
-                        ),
-                        textStyle: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+          QuickActionGrid(
+            onDark: true,
+            actions: [
+              QuickAction(
+                label: 'Send',
+                icon: Icons.arrow_upward_rounded,
+                primary: true,
+                onPressed: () => appState.focusTab(2),
+              ),
+              QuickAction(
+                label: 'Receive',
+                icon: Icons.qr_code_2_rounded,
+                onPressed: () => showQrDialog(context, address),
+              ),
+              QuickAction(
+                label: 'Swap',
+                icon: Icons.swap_horiz_rounded,
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const SwapPage())),
+              ),
+              QuickAction(
+                label: 'Wallets',
+                icon: Icons.account_balance_wallet_outlined,
+                onPressed: () => appState.focusTab(1),
+              ),
+            ],
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
@@ -998,19 +997,12 @@ class _HomePageState extends State<HomePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Assets',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              Text(
-                'USD · ${PriceService.instance.sourceLabel}',
-                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-              ),
-            ],
+          CardTitle(
+            'Assets',
+            trailing: Text(
+              'USD · ${PriceService.instance.sourceLabel}',
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
           ),
           const SizedBox(height: 6),
           if (_loading)
@@ -1035,7 +1027,9 @@ class _HomePageState extends State<HomePage>
             for (final token in tokens) _assetTile(token),
           const Divider(height: 26),
           Text(
-            'nonce ${_nonce ?? '—'} · block ${_block ?? '—'}',
+            _loading
+                ? 'Updating balances…'
+                : 'Balances update from the active node.',
             style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
           ),
         ],
