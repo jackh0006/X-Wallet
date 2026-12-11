@@ -651,15 +651,19 @@ class _HomePageState extends State<HomePage>
     final statusColor = !hasVault
         ? scheme.error
         : (unlocked ? const Color(0xFF4CAF50) : const Color(0xFFF9A825));
+    final primaryLabel = !hasVault
+        ? 'Create vault'
+        : !unlocked
+        ? 'Open vault'
+        : 'Add wallet';
     return InfoCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           CardTitle(
-            'Vault & wallets',
+            'Vault',
             subtitle: hasVault
-                ? '${appState.activeVaultLabel} · '
-                      '${unlocked ? 'unlocked on this device' : 'locked'}'
+                ? appState.activeVaultLabel
                 : 'One encrypted file for all your wallets.',
             trailing: StatusPill(
               statusLabel,
@@ -669,50 +673,65 @@ class _HomePageState extends State<HomePage>
           ),
           const SizedBox(height: 8),
           Text(
-            hasVault
-                ? 'Create, switch, unlock or add a wallet. Everything stays '
-                      'encrypted on this device.'
-                : 'Create a vault once, then add or import wallets inside it. '
-                      'The same wallet works on every network.',
-            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+            !hasVault
+                ? 'Tap Create vault. Choose a password. Then add a wallet.'
+                : unlocked
+                ? 'Your vault is open. Add a wallet or open Wallet to manage it.'
+                : 'Tap Open vault and enter your password.',
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          FilledButton.icon(
+            onPressed: () {
+              if (!hasVault) {
+                showCreateVaultFlow(context);
+              } else if (!unlocked) {
+                showUnlockVaultDialog(context, jumpToWalletTab: true);
+              } else {
+                showCreateWalletDialog(context);
+              }
+            },
+            icon: Icon(
+              !hasVault
+                  ? Icons.add_box_outlined
+                  : !unlocked
+                  ? Icons.lock_open
+                  : Icons.add,
+            ),
+            label: Text(primaryLabel),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
             children: [
-              if (vaults.length < AppState.maxVaults)
-                OutlinedButton.icon(
-                  onPressed: () => showCreateVaultFlow(context),
-                  icon: const Icon(Icons.add_box_outlined, size: 17),
-                  label: Text(hasVault ? 'New vault' : 'Create vault'),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: () => appState.focusTab(1),
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                  label: const Text('Manage wallets'),
                 ),
-              if (hasVault)
-                OutlinedButton.icon(
-                  onPressed: () => showSwitchVaultFlow(context),
-                  icon: const Icon(Icons.swap_horiz, size: 17),
-                  label: const Text('Switch vault'),
-                ),
-              if (hasVault && !appState.unlocked)
-                FilledButton.icon(
-                  onPressed: () =>
-                      showUnlockVaultDialog(context, jumpToWalletTab: true),
-                  icon: const Icon(Icons.lock_open, size: 17),
-                  label: const Text('Open vault'),
-                ),
-              if (appState.unlocked)
-                FilledButton.icon(
-                  onPressed: () => showCreateWalletDialog(context),
-                  icon: const Icon(Icons.add, size: 17),
-                  label: const Text('Add wallet'),
-                ),
-              OutlinedButton.icon(
-                onPressed: () => appState.focusTab(1),
-                icon: const Icon(
-                  Icons.account_balance_wallet_outlined,
-                  size: 17,
-                ),
-                label: const Text('Manage wallets'),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'More vault actions',
+                onSelected: (value) {
+                  if (value == 'new') showCreateVaultFlow(context);
+                  if (value == 'switch') showSwitchVaultFlow(context);
+                },
+                itemBuilder: (_) => [
+                  if (vaults.length < AppState.maxVaults)
+                    const PopupMenuItem(
+                      value: 'new',
+                      child: Text('Create another vault'),
+                    ),
+                  if (hasVault)
+                    const PopupMenuItem(
+                      value: 'switch',
+                      child: Text('Switch vault'),
+                    ),
+                ],
+                icon: const Icon(Icons.more_horiz),
               ),
             ],
           ),

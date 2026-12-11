@@ -477,9 +477,15 @@ class NativeHomeNodeLog extends StatelessWidget {
         children: [
           CardTitle(
             'Live node log',
-            trailing: TextButton(
-              onPressed: () => appState.focusTab(5),
-              child: const Text('Node settings'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                NativeNodeTestButton(network: network),
+                TextButton(
+                  onPressed: () => appState.focusTab(5),
+                  child: const Text('Settings'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -530,4 +536,91 @@ class NativeHomeNodeLog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Direct node probe on Home, matching the BNB/ETH node card action.
+class NativeNodeTestButton extends StatefulWidget {
+  const NativeNodeTestButton({super.key, required this.network});
+  final WalletNetwork network;
+
+  @override
+  State<NativeNodeTestButton> createState() => _NativeNodeTestButtonState();
+}
+
+class _NativeNodeTestButtonState extends State<NativeNodeTestButton> {
+  bool _testing = false;
+
+  Future<void> _run() async {
+    setState(() => _testing = true);
+    try {
+      final network = widget.network;
+      String detail;
+      if (network.isUtxo) {
+        final spec = appState.effectiveUtxoNetwork(network.utxo!);
+        final probe = await UtxoService(
+          killSwitch: () => appState.networkKillSwitch,
+        ).testNode(spec);
+        detail = '${probe.latencyMs} ms · block ${probe.height ?? '?'}';
+      } else if (network.isXrp) {
+        final spec = appState.effectiveXrpNetwork(network.xrp!);
+        final service = XrpService(
+          network: spec,
+          killSwitch: () => appState.networkKillSwitch,
+        );
+        try {
+          final probe = await service.testNode();
+          detail = '${probe.latencyMs} ms · ${probe.serverState}';
+        } finally {
+          service.dispose();
+        }
+      } else if (network.isSolana) {
+        final spec = appState.effectiveSolanaNetwork(network.solana!);
+        final service = SolanaService(
+          network: spec,
+          killSwitch: () => appState.networkKillSwitch,
+        );
+        try {
+          final probe = await service.testNode();
+          detail = '${probe.latencyMs} ms';
+        } finally {
+          service.dispose();
+        }
+      } else if (network.isTron) {
+        final spec = appState.effectiveTronNetwork(network.tron!);
+        final service = TronService(
+          network: spec,
+          killSwitch: () => appState.networkKillSwitch,
+        );
+        try {
+          final probe = await service.testNode();
+          detail = '${probe.latencyMs} ms · block ${probe.blockNumber}';
+        } finally {
+          service.dispose();
+        }
+      } else {
+        final spec = appState.effectiveTonNetwork(network.ton!);
+        final service = TonService(
+          network: spec,
+          killSwitch: () => appState.networkKillSwitch,
+        );
+        try {
+          final probe = await service.testNode();
+          detail = '${probe.latencyMs} ms';
+        } finally {
+          service.dispose();
+        }
+      }
+      if (mounted) showInfo(context, '${network.shortName} node: $detail');
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: _testing ? null : _run,
+    child: Text(_testing ? 'Testing…' : 'Test node'),
+  );
 }
