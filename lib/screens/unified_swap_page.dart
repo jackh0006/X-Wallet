@@ -12,7 +12,15 @@ class UnifiedSwapPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final active = appState.activeNetwork;
-    return active.isEvm ? const SwapPage() : NativeSwapPage(network: active);
+    return AnimatedBuilder(
+      animation: appState,
+      builder: (context, _) {
+        final active = appState.activeNetwork;
+        final key = ValueKey('swap-${active.key}');
+        return active.isEvm
+            ? SwapPage(key: key)
+            : NativeSwapPage(key: key, network: active);
+      },
+    );
   }
 }

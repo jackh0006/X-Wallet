@@ -108,8 +108,33 @@ class _ActivityPageState extends State<ActivityPage>
             section: SolanaSection.activity,
           );
     return Scaffold(
-      appBar: AppBar(title: Text('Activity · ${active.shortName}')),
-      body: child,
+      appBar: AppBar(title: const Text('Activity')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Everything you sent, in one place.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                ),
+                Text(
+                  '${active.shortName} · '
+                  '${active.isTestnet ? 'TESTNET' : 'MAINNET'}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
     );
   }
 

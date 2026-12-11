@@ -180,6 +180,52 @@ class _HomePageState extends State<HomePage>
               onPressed: _refresh,
               icon: const Icon(Icons.refresh),
             ),
+          PopupMenuButton<String>(
+            tooltip: 'Vault and wallets',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              switch (value) {
+                case 'create':
+                  showCreateVaultFlow(context);
+                case 'open':
+                  showUnlockVaultDialog(context, jumpToWalletTab: true);
+                case 'switch':
+                  showSwitchVaultFlow(context);
+                case 'add':
+                  showCreateWalletDialog(context);
+                case 'manage':
+                  appState.focusTab(1);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                enabled: false,
+                child: Text(
+                  appState.hasVault
+                      ? 'Vault: ${appState.activeVaultLabel}'
+                      : 'No vault yet',
+                ),
+              ),
+              if (!appState.hasVault)
+                const PopupMenuItem(
+                  value: 'create',
+                  child: Text('Create vault'),
+                ),
+              if (appState.hasVault && !appState.unlocked)
+                const PopupMenuItem(value: 'open', child: Text('Open vault')),
+              if (appState.hasVault)
+                const PopupMenuItem(
+                  value: 'switch',
+                  child: Text('Switch vault'),
+                ),
+              if (appState.unlocked)
+                const PopupMenuItem(value: 'add', child: Text('Add wallet')),
+              const PopupMenuItem(
+                value: 'manage',
+                child: Text('Manage wallets'),
+              ),
+            ],
+          ),
         ],
       ),
       body: SafeArea(
@@ -194,8 +240,6 @@ class _HomePageState extends State<HomePage>
                   animation: PriceService.instance,
                   builder: (context, _) => _heroCard(),
                 ),
-              const SizedBox(height: 14),
-              _vaultCard(),
               if (appState.unlocked) ...[
                 const SizedBox(height: 14),
                 AnimatedBuilder(
@@ -204,11 +248,11 @@ class _HomePageState extends State<HomePage>
                 ),
               ],
               const SizedBox(height: 14),
-              _noticeCard(),
-              const SizedBox(height: 14),
               _storyCard(rpc),
               const SizedBox(height: 14),
               _nodeCard(rpc),
+              const SizedBox(height: 14),
+              _noticeCard(),
             ] else ...[
               if (!appState.unlocked)
                 _welcomeCard()
@@ -223,8 +267,6 @@ class _HomePageState extends State<HomePage>
                 const SizedBox(height: 14),
                 NativeHomeNodeLog(network: active),
               ],
-              const SizedBox(height: 14),
-              _vaultCard(),
               const SizedBox(height: 14),
               _noticeCard(),
             ],
@@ -636,104 +678,6 @@ class _HomePageState extends State<HomePage>
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _vaultCard() {
-    final vaults = appState.vaults;
-    final hasVault = appState.hasVault;
-    final unlocked = appState.vaultUnlocked;
-    final scheme = Theme.of(context).colorScheme;
-    final statusLabel = !hasVault ? 'NO VAULT' : (unlocked ? 'OPEN' : 'LOCKED');
-    final statusColor = !hasVault
-        ? scheme.error
-        : (unlocked ? const Color(0xFF4CAF50) : const Color(0xFFF9A825));
-    final primaryLabel = !hasVault
-        ? 'Create vault'
-        : !unlocked
-        ? 'Open vault'
-        : 'Add wallet';
-    return InfoCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          CardTitle(
-            'Vault',
-            subtitle: hasVault
-                ? appState.activeVaultLabel
-                : 'One encrypted file for all your wallets.',
-            trailing: StatusPill(
-              statusLabel,
-              color: statusColor,
-              compact: true,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            !hasVault
-                ? 'Tap Create vault. Choose a password. Then add a wallet.'
-                : unlocked
-                ? 'Your vault is open. Add a wallet or open Wallet to manage it.'
-                : 'Tap Open vault and enter your password.',
-            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: () {
-              if (!hasVault) {
-                showCreateVaultFlow(context);
-              } else if (!unlocked) {
-                showUnlockVaultDialog(context, jumpToWalletTab: true);
-              } else {
-                showCreateWalletDialog(context);
-              }
-            },
-            icon: Icon(
-              !hasVault
-                  ? Icons.add_box_outlined
-                  : !unlocked
-                  ? Icons.lock_open
-                  : Icons.add,
-            ),
-            label: Text(primaryLabel),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: () => appState.focusTab(1),
-                  icon: const Icon(Icons.account_balance_wallet_outlined),
-                  label: const Text('Manage wallets'),
-                ),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'More vault actions',
-                onSelected: (value) {
-                  if (value == 'new') showCreateVaultFlow(context);
-                  if (value == 'switch') showSwitchVaultFlow(context);
-                },
-                itemBuilder: (_) => [
-                  if (vaults.length < AppState.maxVaults)
-                    const PopupMenuItem(
-                      value: 'new',
-                      child: Text('Create another vault'),
-                    ),
-                  if (hasVault)
-                    const PopupMenuItem(
-                      value: 'switch',
-                      child: Text('Switch vault'),
-                    ),
-                ],
-                icon: const Icon(Icons.more_horiz),
-              ),
-            ],
           ),
         ],
       ),
