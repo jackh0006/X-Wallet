@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:bnb_wallet_gui/net/native_node_log.dart';
 import 'package:bnb_wallet_gui/solana/jupiter_swap.dart';
 import 'package:bnb_wallet_gui/solana/solana_service.dart';
 import 'package:bnb_wallet_gui/solana/solana_token.dart';
@@ -245,6 +246,7 @@ void main() {
     });
     final service = JupiterSwapService(client: client, killSwitch: () => false);
     addTearDown(service.dispose);
+    NativeNodeLog.instance.clear();
     final quote = await service.quote(
       inputMint: _sol,
       outputMint: _usdc,
@@ -253,6 +255,10 @@ void main() {
     );
     expect(quote.endpoint, 'https://lite-api.jup.ag/swap/v1');
     expect(calls.length, 1);
+    final log = NativeNodeLog.instance.forChain('solana-mainnet');
+    expect(log, hasLength(1));
+    expect(log.single.method, 'jupiter quote');
+    expect(log.single.ok, isTrue);
   });
 
   test('Jupiter quote falls back from lite to v6 at runtime', () async {

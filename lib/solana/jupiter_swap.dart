@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../net/native_node_log.dart';
 import '../net/privacy_client.dart';
 import 'solana_wallet.dart';
 
@@ -302,15 +303,23 @@ class JupiterSwapService {
         'swapMode': 'ExactIn',
       },
     );
-    final response = await _client
-        .get(uri, headers: const {'Accept': 'application/json'})
-        .timeout(_timeout);
-    if (response.statusCode != 200) {
-      throw JupiterSwapException(
-        'Jupiter quote endpoint returned HTTP ${response.statusCode}: '
-        '${_bodySnippet(response.body)}',
-      );
-    }
+    final response = await trackNativeRequest(
+      chain: 'solana-mainnet',
+      method: 'jupiter quote',
+      action: () async {
+        final response = await _client
+            .get(uri, headers: const {'Accept': 'application/json'})
+            .timeout(_timeout);
+        if (response.statusCode != 200) {
+          throw JupiterSwapException(
+            'Jupiter quote endpoint returned HTTP ${response.statusCode}: '
+            '${_bodySnippet(response.body)}',
+          );
+        }
+        return response;
+      },
+      success: (response) => response.statusCode == 200,
+    );
     final decoded = jsonDecode(response.body);
     if (decoded is! Map) {
       throw const JupiterSwapException('Jupiter quote returned invalid JSON.');
@@ -369,27 +378,35 @@ class JupiterSwapService {
     required String userPublicKey,
   }) async {
     _checkKillSwitch();
-    final response = await _client
-        .post(
-          Uri.parse('$base/swap'),
-          headers: const {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'quoteResponse': quote.raw,
-            'userPublicKey': userPublicKey,
-            'wrapAndUnwrapSol': true,
-            'dynamicComputeUnitLimit': true,
-          }),
-        )
-        .timeout(_timeout);
-    if (response.statusCode != 200) {
-      throw JupiterSwapException(
-        'Jupiter swap endpoint returned HTTP ${response.statusCode}: '
-        '${_bodySnippet(response.body)}',
-      );
-    }
+    final response = await trackNativeRequest(
+      chain: 'solana-mainnet',
+      method: 'jupiter swap',
+      action: () async {
+        final response = await _client
+            .post(
+              Uri.parse('$base/swap'),
+              headers: const {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+              },
+              body: jsonEncode({
+                'quoteResponse': quote.raw,
+                'userPublicKey': userPublicKey,
+                'wrapAndUnwrapSol': true,
+                'dynamicComputeUnitLimit': true,
+              }),
+            )
+            .timeout(_timeout);
+        if (response.statusCode != 200) {
+          throw JupiterSwapException(
+            'Jupiter swap endpoint returned HTTP ${response.statusCode}: '
+            '${_bodySnippet(response.body)}',
+          );
+        }
+        return response;
+      },
+      success: (response) => response.statusCode == 200,
+    );
     final decoded = jsonDecode(response.body);
     if (decoded is! Map) {
       throw const JupiterSwapException('Jupiter swap returned invalid JSON.');

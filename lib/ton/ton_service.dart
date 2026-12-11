@@ -6,6 +6,7 @@ import 'package:blockchain_utils/blockchain_utils.dart'
 import 'package:http/http.dart' as http;
 import 'package:ton_dart/ton_dart.dart' hide TonAccount;
 
+import '../net/native_node_log.dart';
 import '../net/privacy_client.dart';
 import 'ton_swap.dart';
 import 'ton_token.dart';
@@ -165,47 +166,58 @@ class TonService {
     }
   }
 
-  Future<dynamic> _rpcResult(String method, Map<String, dynamic> params) async {
+  Future<dynamic> _rpcResult(
+    String method,
+    Map<String, dynamic> params, {
+    String? logMethod,
+  }) async {
     _guard();
-    final response = await _client
-        .post(
-          Uri.parse(_endpoint),
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'jsonrpc': '2.0',
-            'id': '${++_requestId}',
-            'method': method,
-            'params': params,
-          }),
-        )
-        .timeout(const Duration(seconds: 25));
-    if (response.statusCode != 200) {
-      throw TonServiceException(
-        'TON request failed (HTTP ${response.statusCode}).',
-      );
-    }
-    Object? decoded;
-    try {
-      decoded = jsonDecode(response.body);
-    } on FormatException {
-      throw const TonServiceException('TON node returned invalid JSON.');
-    }
-    if (decoded is! Map) {
-      throw const TonServiceException('TON node returned invalid JSON.');
-    }
-    final map = decoded.cast<String, dynamic>();
-    if (map['ok'] != true) {
-      final error = '${map['error'] ?? map['result'] ?? 'unknown error'}';
-      throw TonServiceException('TON node error: $error');
-    }
-    return map['result'];
+    return trackNativeRequest(
+      chain: network.key,
+      method: logMethod ?? method,
+      action: () async {
+        final response = await _client
+            .post(
+              Uri.parse(_endpoint),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'jsonrpc': '2.0',
+                'id': '${++_requestId}',
+                'method': method,
+                'params': params,
+              }),
+            )
+            .timeout(const Duration(seconds: 25));
+        if (response.statusCode != 200) {
+          throw TonServiceException(
+            'TON request failed (HTTP ${response.statusCode}).',
+          );
+        }
+        Object? decoded;
+        try {
+          decoded = jsonDecode(response.body);
+        } on FormatException {
+          throw const TonServiceException('TON node returned invalid JSON.');
+        }
+        if (decoded is! Map) {
+          throw const TonServiceException('TON node returned invalid JSON.');
+        }
+        final map = decoded.cast<String, dynamic>();
+        if (map['ok'] != true) {
+          final error = '${map['error'] ?? map['result'] ?? 'unknown error'}';
+          throw TonServiceException('TON node error: $error');
+        }
+        return map['result'];
+      },
+    );
   }
 
   Future<Map<String, dynamic>> _rpcMap(
     String method,
-    Map<String, dynamic> params,
-  ) async {
-    final result = await _rpcResult(method, params);
+    Map<String, dynamic> params, {
+    String? logMethod,
+  }) async {
+    final result = await _rpcResult(method, params, logMethod: logMethod);
     if (result is! Map) {
       throw const TonServiceException('TON node returned an invalid result.');
     }
@@ -1118,7 +1130,7 @@ class TonService {
       'address': address,
       'method': method,
       'stack': stack,
-    });
+    }, logMethod: method);
     try {
       final response = TonCenterRunMethodResponse.fromJson(map);
       if (response.exitCode != 0) {
@@ -1147,22 +1159,31 @@ class TonService {
       );
     }
     _guard();
-    final request = http.Request('GET', uri)..followRedirects = false;
-    final streamed = await _client
-        .send(request)
-        .timeout(const Duration(seconds: 20));
-    if (streamed.contentLength != null && streamed.contentLength! > 100000) {
-      throw const TonServiceException('Jetton metadata is too large.');
-    }
-    final response = await http.Response.fromStream(streamed);
-    if (response.statusCode != 200) {
-      throw TonServiceException(
-        'Jetton metadata request failed (HTTP ${response.statusCode}).',
-      );
-    }
-    if (response.body.length > 100000) {
-      throw const TonServiceException('Jetton metadata is too large.');
-    }
+    final response = await trackNativeRequest(
+      chain: network.key,
+      method: 'jetton metadata',
+      action: () async {
+        final request = http.Request('GET', uri)..followRedirects = false;
+        final streamed = await _client
+            .send(request)
+            .timeout(const Duration(seconds: 20));
+        if (streamed.contentLength != null &&
+            streamed.contentLength! > 100000) {
+          throw const TonServiceException('Jetton metadata is too large.');
+        }
+        final response = await http.Response.fromStream(streamed);
+        if (response.statusCode != 200) {
+          throw TonServiceException(
+            'Jetton metadata request failed '
+            '(HTTP ${response.statusCode}).',
+          );
+        }
+        if (response.body.length > 100000) {
+          throw const TonServiceException('Jetton metadata is too large.');
+        }
+        return response;
+      },
+    );
     Object? decoded;
     try {
       decoded = jsonDecode(response.body);

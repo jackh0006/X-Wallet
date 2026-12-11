@@ -15,6 +15,57 @@ void main() {
     expect(PriceService.instance.usdValue(BigInt.one, 18, null), isNull);
   });
 
+  test('every native symbol has a fixed CoinGecko id', () {
+    const required = {
+      'BTC',
+      'LTC',
+      'DOGE',
+      'XRP',
+      'SOL',
+      'TRX',
+      'TON',
+      'USDT',
+      'USDC',
+      'XAUT',
+    };
+    for (final symbol in required) {
+      expect(
+        PriceService.geckoIds[symbol],
+        isNotNull,
+        reason: '$symbol must have a CoinGecko id',
+      );
+      expect(PriceService.geckoIds[symbol], isNotEmpty);
+    }
+    expect(PriceService.geckoIds['XAUT'], 'tether-gold');
+  });
+
+  test('native spot pairs cover the non-stable symbols', () {
+    for (final symbol in const [
+      'BTC',
+      'LTC',
+      'DOGE',
+      'XRP',
+      'SOL',
+      'TRX',
+      'TON',
+      'XAUT',
+    ]) {
+      expect(
+        PriceService.binancePairs[symbol],
+        isNotNull,
+        reason: '$symbol must have a Binance pair',
+      );
+    }
+    expect(PriceService.binancePairs['XAUT'], 'XAUTUSDT');
+  });
+
+  test('missing prices format as an explicit dash, not zero', () {
+    final raw = BigInt.parse('1500000000000000000');
+    final missing = PriceService.instance.usdValue(raw, 18, null);
+    expect(missing, isNull);
+    expect(usdLabel(missing), '—');
+  });
+
   test('usdLabel uses short, readable dollar amounts', () {
     expect(usdLabel(null), '—');
     expect(usdLabel(0), r'$0.00');

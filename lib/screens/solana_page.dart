@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../price_service.dart';
 import '../solana/jupiter_swap.dart';
 import '../solana/solana_service.dart';
 import '../solana/solana_token.dart';
@@ -164,6 +165,7 @@ class _SolanaPageState extends State<SolanaPage> {
     final account = _account;
     final service = _service;
     if (account == null || service == null || _loading) return;
+    if (appState.showUsd) unawaited(PriceService.instance.refresh());
     setState(() {
       _loading = true;
       _error = null;
@@ -420,6 +422,17 @@ class _SolanaPageState extends State<SolanaPage> {
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,
               ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          NativeUsdText(
+            raw: _lamports,
+            decimals: 9,
+            symbol: _spec.nativeSymbol,
+            testnet: _spec.isTestnet,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.78),
+              fontSize: 13,
             ),
           ),
           if (account != null) ...[

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../price_service.dart';
 import '../tron/tron_service.dart';
 import '../tron/tron_swap.dart';
 import '../tron/tron_token.dart';
@@ -185,6 +186,7 @@ class _TronPageState extends State<TronPage> {
     final account = _account;
     final service = _service;
     if (account == null || service == null || _loading) return;
+    if (appState.showUsd) unawaited(PriceService.instance.refresh());
     final generation = _accountGeneration;
     setState(() {
       _loading = true;
@@ -512,6 +514,17 @@ class _TronPageState extends State<TronPage> {
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,
               ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          NativeUsdText(
+            raw: _info?.balanceSun,
+            decimals: 6,
+            symbol: _spec.nativeSymbol,
+            testnet: _spec.isTestnet,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.78),
+              fontSize: 13,
             ),
           ),
           if (_info != null && !_info!.exists) ...[

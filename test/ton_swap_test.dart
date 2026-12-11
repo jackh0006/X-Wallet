@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ton_dart/ton_dart.dart' hide TonAccount;
 
+import 'package:bnb_wallet_gui/net/native_node_log.dart';
 import 'package:bnb_wallet_gui/ton/ton_service.dart';
 import 'package:bnb_wallet_gui/ton/ton_swap.dart';
 import 'package:bnb_wallet_gui/ton/ton_token.dart';
@@ -150,6 +151,7 @@ void main() {
   test(
     'DeDust quote parses get-methods, min received and price impact',
     () async {
+      NativeNodeLog.instance.clear();
       final service = TonService(
         network: TonNetworks.mainnet,
         client: _dedustClient(),
@@ -177,6 +179,9 @@ void main() {
       expect(quote.attachedTon, BigInt.from(1250000000));
       expect(quote.messageCount, 1);
       expect(quote.rate.toDouble(), closeTo(0.783803, 1e-9));
+      final log = NativeNodeLog.instance.forChain(TonNetworks.mainnet.key);
+      expect(log.any((entry) => entry.method == 'estimate_swap_out'), isTrue);
+      expect(log.every((entry) => entry.ok), isTrue);
 
       final reverse = await service.quoteDedust(
         owner: account.address,

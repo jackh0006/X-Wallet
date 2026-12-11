@@ -18,6 +18,7 @@ import '../models.dart';
 import '../networks.dart';
 import '../platform_files.dart';
 import '../price_service.dart';
+import '../net/native_node_log.dart';
 import '../net/privacy_client.dart';
 import '../security.dart';
 import '../solana/solana_service.dart';
@@ -88,6 +89,12 @@ String privacyNodeTransportLabel(
   return torEnabled ? 'Tor (SOCKS5)' : direct;
 }
 
+class _NativeProbeResult {
+  const _NativeProbeResult(this.latencyMs, this.detail);
+  final int latencyMs;
+  final String detail;
+}
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -99,6 +106,9 @@ class _SettingsPageState extends State<SettingsPage> {
   final _rpcController = TextEditingController();
   final _nativeRpcController = TextEditingController();
   String? _nativeRpcKey;
+  bool _nativeSpeedBusy = false;
+  NativeSpeedTestSummary? _nativeSpeedSummary;
+  String? _nativeSpeedKey;
   final _newTokenAddress = TextEditingController();
   final _solMint = TextEditingController();
   final _solSymbol = TextEditingController();
@@ -1101,107 +1111,32 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               OutlinedButton.icon(
                 onPressed: () async {
-                  final url = _nativeRpcController.text.trim();
-                  if (!url.startsWith('https://') &&
-                      !url.startsWith('http://127.0.0.1') &&
-                      !url.startsWith('http://localhost')) {
-                    showError(context, 'Use an HTTPS URL.');
+                  if (appState.networkKillSwitch) {
+                    showInfo(
+                      context,
+                      'The network kill switch is on. No request was sent.',
+                    );
+                    return;
+                  }
+                  if (appState.coldMode) {
+                    showInfo(
+                      context,
+                      'Cold-signer mode blocks network requests. No request '
+                      'was sent.',
+                    );
                     return;
                   }
                   try {
-                    if (active.isUtxo) {
-                      final spec = appState
-                          .effectiveUtxoNetwork(active.utxo!)
-                          .copyWith(indexerBase: url);
-                      final probe = await UtxoService(
-                        killSwitch: () => appState.networkKillSwitch,
-                      ).testNode(spec);
-                      if (mounted) {
-                        showInfo(
-                          context,
-                          'Node answered in ${probe.latencyMs} ms'
-                          '${probe.height == null ? '' : ' · block ${probe.height}'}.',
-                        );
-                      }
-                    } else if (active.isXrp) {
-                      final spec = appState
-                          .effectiveXrpNetwork(active.xrp!)
-                          .copyWith(rpcUrl: url);
-                      final service = XrpService(
-                        network: spec,
-                        killSwitch: () => appState.networkKillSwitch,
+                    final probe = await _probeNativeNode(
+                      active,
+                      _nativeRpcController.text.trim(),
+                    );
+                    if (mounted) {
+                      showInfo(
+                        context,
+                        'Node answered in ${probe.latencyMs} ms'
+                        '${probe.detail.isEmpty ? '' : ' · ${probe.detail}'}.',
                       );
-                      try {
-                        final probe = await service.testNode();
-                        if (mounted) {
-                          showInfo(
-                            context,
-                            'Node answered in ${probe.latencyMs} ms · '
-                            '${probe.serverState}.',
-                          );
-                        }
-                      } finally {
-                        service.dispose();
-                      }
-                    } else if (active.isTron) {
-                      final spec = appState
-                          .effectiveTronNetwork(active.tron!)
-                          .copyWith(rpcUrl: url);
-                      final service = TronService(
-                        network: spec,
-                        killSwitch: () => appState.networkKillSwitch,
-                      );
-                      try {
-                        final probe = await service.testNode();
-                        if (mounted) {
-                          showInfo(
-                            context,
-                            'Node answered in ${probe.latencyMs} ms · '
-                            'block ${probe.blockNumber}.',
-                          );
-                        }
-                      } finally {
-                        service.dispose();
-                      }
-                    } else if (active.isTon) {
-                      final spec = appState
-                          .effectiveTonNetwork(active.ton!)
-                          .copyWith(rpcUrl: url);
-                      final service = TonService(
-                        network: spec,
-                        killSwitch: () => appState.networkKillSwitch,
-                      );
-                      try {
-                        final probe = await service.testNode();
-                        if (mounted) {
-                          showInfo(
-                            context,
-                            'Node answered in ${probe.latencyMs} ms · '
-                            'masterchain ${probe.blockSeqno}.',
-                          );
-                        }
-                      } finally {
-                        service.dispose();
-                      }
-                    } else {
-                      final spec = appState
-                          .effectiveSolanaNetwork(active.solana!)
-                          .copyWith(rpcUrl: url);
-                      final service = SolanaService(
-                        network: spec,
-                        killSwitch: () => appState.networkKillSwitch,
-                      );
-                      try {
-                        final probe = await service.testNode();
-                        if (mounted) {
-                          showInfo(
-                            context,
-                            'Node answered in ${probe.latencyMs} ms.',
-                          );
-                        }
-                      } finally {
-                        service.dispose();
-                      }
                     }
                   } catch (error) {
                     if (mounted) showError(context, error);
@@ -1258,9 +1193,332 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  String _nativeLogChain(WalletNetwork active) => active.isUtxo
+      ? active.utxo!.key
+      : active.isXrp
+      ? active.xrp!.key
+      : active.isSolana
+      ? active.solana!.key
+      : active.isTron
+      ? active.tron!.key
+      : active.ton!.key;
+
+  String _nativeLogTime(DateTime value) =>
+      '${value.hour.toString().padLeft(2, '0')}:'
+      '${value.minute.toString().padLeft(2, '0')}:'
+      '${value.second.toString().padLeft(2, '0')}';
+
+  /// One probe against the URL currently in the field. It is used by the
+  /// Test node button and by the three sequential speed probes. It never
+  /// runs in cold mode or while the kill switch is on.
+  Future<_NativeProbeResult> _probeNativeNode(
+    WalletNetwork active,
+    String url,
+  ) async {
+    if (appState.networkKillSwitch) {
+      throw StateError('The network kill switch is on: no request was sent.');
+    }
+    if (appState.coldMode) {
+      throw StateError('Cold-signer mode blocks network requests.');
+    }
+    if (!url.startsWith('https://') &&
+        !url.startsWith('http://127.0.0.1') &&
+        !url.startsWith('http://localhost')) {
+      throw StateError('Use an HTTPS URL.');
+    }
+    if (active.isUtxo) {
+      final spec = appState
+          .effectiveUtxoNetwork(active.utxo!)
+          .copyWith(indexerBase: url);
+      final probe = await UtxoService(
+        killSwitch: () => appState.networkKillSwitch,
+      ).testNode(spec);
+      return _NativeProbeResult(
+        probe.latencyMs,
+        probe.height == null ? '' : 'block ${probe.height}',
+      );
+    }
+    if (active.isXrp) {
+      final spec = appState
+          .effectiveXrpNetwork(active.xrp!)
+          .copyWith(rpcUrl: url);
+      final service = XrpService(
+        network: spec,
+        killSwitch: () => appState.networkKillSwitch,
+      );
+      try {
+        final probe = await service.testNode();
+        return _NativeProbeResult(probe.latencyMs, probe.serverState);
+      } finally {
+        service.dispose();
+      }
+    }
+    if (active.isTron) {
+      final spec = appState
+          .effectiveTronNetwork(active.tron!)
+          .copyWith(rpcUrl: url);
+      final service = TronService(
+        network: spec,
+        killSwitch: () => appState.networkKillSwitch,
+      );
+      try {
+        final probe = await service.testNode();
+        return _NativeProbeResult(
+          probe.latencyMs,
+          'block ${probe.blockNumber}',
+        );
+      } finally {
+        service.dispose();
+      }
+    }
+    if (active.isTon) {
+      final spec = appState
+          .effectiveTonNetwork(active.ton!)
+          .copyWith(rpcUrl: url);
+      final service = TonService(
+        network: spec,
+        killSwitch: () => appState.networkKillSwitch,
+      );
+      try {
+        final probe = await service.testNode();
+        return _NativeProbeResult(
+          probe.latencyMs,
+          'masterchain ${probe.blockSeqno}',
+        );
+      } finally {
+        service.dispose();
+      }
+    }
+    final spec = appState
+        .effectiveSolanaNetwork(active.solana!)
+        .copyWith(rpcUrl: url);
+    final service = SolanaService(
+      network: spec,
+      killSwitch: () => appState.networkKillSwitch,
+    );
+    try {
+      final probe = await service.testNode();
+      return _NativeProbeResult(probe.latencyMs, '');
+    } finally {
+      service.dispose();
+    }
+  }
+
+  Future<void> _runNativeSpeedTest(WalletNetwork active) async {
+    if (_nativeSpeedBusy) return;
+    if (appState.networkKillSwitch) {
+      showInfo(context, 'The network kill switch is on. No request was sent.');
+      return;
+    }
+    if (appState.coldMode) {
+      showInfo(
+        context,
+        'Cold-signer mode blocks network requests. No request was sent.',
+      );
+      return;
+    }
+    final url = _nativeRpcController.text.trim();
+    setState(() {
+      _nativeSpeedBusy = true;
+      _nativeSpeedSummary = null;
+      _nativeSpeedKey = active.key;
+    });
+    final latencies = <int>[];
+    var lastError = '';
+    try {
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          final probe = await _probeNativeNode(active, url);
+          latencies.add(probe.latencyMs);
+        } catch (error) {
+          lastError = '$error';
+        }
+        if (attempt < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+      }
+      final summary = NativeSpeedTestSummary.fromLatencies(
+        latencies,
+        attempts: 3,
+      );
+      if (!mounted) return;
+      setState(() {
+        _nativeSpeedBusy = false;
+        _nativeSpeedSummary = summary;
+      });
+      if (summary.successes == 0) {
+        showError(
+          context,
+          lastError.isEmpty ? 'No probe succeeded.' : lastError,
+        );
+      } else {
+        showInfo(
+          context,
+          '${summary.successes}/3 succeeded · '
+          'min ${summary.minMs} ms · avg ${summary.avgMs} ms · '
+          'max ${summary.maxMs} ms.',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _nativeSpeedBusy = false);
+        showError(context, error);
+      }
+    }
+  }
+
+  Widget _nativeNodeActivityCard(WalletNetwork active) {
+    final chain = _nativeLogChain(active);
+    final summary = _nativeSpeedKey == active.key ? _nativeSpeedSummary : null;
+    final scheme = Theme.of(context).colorScheme;
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Recent node requests'),
+          Text(
+            'Last 10 requests for ${active.shortName}. Metadata only: time, '
+            'method, latency and result. No URLs, addresses, keys or request '
+            'bodies are stored.',
+            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
+          AnimatedBuilder(
+            animation: NativeNodeLog.instance,
+            builder: (context, _) {
+              final entries = NativeNodeLog.instance.forChain(chain, limit: 10);
+              if (entries.isEmpty) {
+                return Text(
+                  'No requests recorded yet.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                );
+              }
+              return Column(
+                children: [for (final entry in entries) _nativeLogRow(entry)],
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => NativeNodeLog.instance.clearChain(chain),
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('Clear log'),
+              ),
+              FilledButton.icon(
+                onPressed: _nativeSpeedBusy
+                    ? null
+                    : () => _runNativeSpeedTest(active),
+                icon: _nativeSpeedBusy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.speed, size: 18),
+                label: Text(_nativeSpeedBusy ? 'Testing…' : 'Speed test'),
+              ),
+            ],
+          ),
+          if (summary != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              summary.successes == 0
+                  ? '0/3 probes succeeded. Check the endpoint and try again.'
+                  : '3 sequential probes · ${summary.successes}/3 succeeded · '
+                        'min ${summary.minMs} ms · avg ${summary.avgMs} ms · '
+                        'max ${summary.maxMs} ms',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: summary.successes == 0 ? scheme.error : scheme.onSurface,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _nativeLogRow(NativeNodeLogEntry entry) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = entry.ok ? const Color(0xFF4CAF50) : scheme.error;
+    final time = _nativeLogTime(entry.timestamp);
+    return Semantics(
+      container: true,
+      label:
+          '${entry.ok ? 'OK' : 'Failed'}, ${entry.method}, '
+          '${entry.latencyMs} milliseconds, $time',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            children: [
+              Icon(
+                entry.ok ? Icons.check_circle_outline : Icons.error_outline,
+                size: 16,
+                color: color,
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 58,
+                child: Text(
+                  time,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  entry.method,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${entry.latencyMs} ms',
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                entry.ok ? 'OK' : 'FAIL',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _nodesSection() {
     final active = appState.activeNetwork;
-    if (!active.isEvm) return _nativeRpcSection(active);
+    if (!active.isEvm) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _nativeRpcSection(active),
+          const SizedBox(height: 14),
+          _nativeNodeActivityCard(active),
+        ],
+      );
+    }
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

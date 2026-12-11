@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../app_state.dart';
 import '../chains.dart';
 import '../models.dart';
+import '../price_service.dart';
 import '../wallet_core.dart';
 import '../platform_files.dart';
 
@@ -241,6 +242,58 @@ class QuickActionGrid extends StatelessWidget {
               ),
           ],
         );
+      },
+    );
+  }
+}
+
+/// Live native-coin USD value. It reads only fixed symbol prices from
+/// [PriceService]; no address or balance leaves the device. If a price is
+/// missing it says so instead of inventing a value.
+class NativeUsdText extends StatelessWidget {
+  const NativeUsdText({
+    super.key,
+    required this.raw,
+    required this.decimals,
+    required this.symbol,
+    this.testnet = false,
+    this.style,
+  });
+
+  final BigInt? raw;
+  final int decimals;
+  final String symbol;
+  final bool testnet;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!appState.showUsd) return const SizedBox.shrink();
+    final resolved =
+        style ??
+        TextStyle(
+          fontSize: 12.5,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
+    return AnimatedBuilder(
+      animation: PriceService.instance,
+      builder: (context, _) {
+        if (testnet) {
+          return Text('Testnet — no USD value', style: resolved);
+        }
+        final unit = PriceService.instance.price(symbol);
+        if (unit == null) {
+          return Text(
+            PriceService.instance.loading
+                ? 'Fetching price…'
+                : 'Price unavailable',
+            style: resolved,
+          );
+        }
+        final usd = raw == null
+            ? null
+            : PriceService.instance.usdValue(raw!, decimals, unit);
+        return Text(usd == null ? '—' : '≈ ${usdLabel(usd)}', style: resolved);
       },
     );
   }

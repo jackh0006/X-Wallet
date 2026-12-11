@@ -18,6 +18,9 @@ class TokenLogos {
     '0xba2ae424d960c26247dd6c32edc70b295c744c43': 'assets/tokens/doge.png',
     '0xdac17f958d2ee523a2206206994597c13d831ec7': 'assets/tokens/usdt.png',
     '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': 'assets/tokens/usdc.png',
+    // Canonical Tether Gold ERC-20 on Ethereum (already shipped in
+    // DefaultTokens.ethXaut). No unverified BSC contract is claimed here.
+    '0x68749665ff8d2d112fa859aa293f07a622782f38': 'assets/tokens/xaut.png',
   };
 
   static const Map<String, String> _bySymbol = {
@@ -33,6 +36,7 @@ class TokenLogos {
     'XRP': 'assets/tokens/xrp.png',
     'ADA': 'assets/tokens/ada.png',
     'DOGE': 'assets/tokens/doge.png',
+    'XAUT': 'assets/tokens/xaut.png',
   };
 
   static String? assetFor(TokenInfo token) {

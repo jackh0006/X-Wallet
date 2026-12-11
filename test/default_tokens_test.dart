@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bnb_wallet_gui/app_state.dart';
 import 'package:bnb_wallet_gui/default_tokens.dart';
 import 'package:bnb_wallet_gui/models.dart';
+import 'package:bnb_wallet_gui/token_logos.dart';
 
 void main() {
   test('USDT and USDC have the canonical BSC contracts', () {
@@ -18,6 +19,20 @@ void main() {
     expect(DefaultTokens.usdc.decimals, 18);
     expect(DefaultTokens.usdt.native, isFalse);
     expect(DefaultTokens.usdc.native, isFalse);
+  });
+
+  test('XAUT resolves to the local logo by symbol and known contract', () {
+    const bySymbol = TokenInfo(
+      symbol: 'XAUT',
+      name: 'Tether Gold',
+      address: '0x0000000000000000000000000000000000000001',
+      decimals: 6,
+    );
+    expect(TokenLogos.assetFor(bySymbol), 'assets/tokens/xaut.png');
+    expect(
+      TokenLogos.assetFor(DefaultTokens.ethXaut),
+      'assets/tokens/xaut.png',
+    );
   });
 
   test('missing defaults are merged exactly once', () {

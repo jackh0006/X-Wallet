@@ -5,6 +5,7 @@ import 'package:blockchain_utils/blockchain_utils.dart'
     show BigRational, BytesUtils, QuickCrypto;
 import 'package:http/http.dart' as http;
 
+import '../net/native_node_log.dart';
 import '../net/privacy_client.dart';
 import 'tron_swap.dart';
 import 'tron_token.dart';
@@ -239,25 +240,38 @@ class TronService {
 
   Future<Map<String, dynamic>> _post(
     String path,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    String? method,
+  }) async {
     _guard();
-    final response = await _client
-        .post(
-          Uri.parse('$_endpoint$path'),
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 25));
-    return _decode(response);
+    return trackNativeRequest(
+      chain: network.key,
+      method: method ?? path.split('/').last,
+      action: () async {
+        final response = await _client
+            .post(
+              Uri.parse('$_endpoint$path'),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode(body),
+            )
+            .timeout(const Duration(seconds: 25));
+        return _decode(response);
+      },
+    );
   }
 
-  Future<Map<String, dynamic>> _get(Uri uri) async {
+  Future<Map<String, dynamic>> _get(Uri uri, {required String method}) async {
     _guard();
-    final response = await _client
-        .get(uri)
-        .timeout(const Duration(seconds: 25));
-    return _decode(response);
+    return trackNativeRequest(
+      chain: network.key,
+      method: method,
+      action: () async {
+        final response = await _client
+            .get(uri)
+            .timeout(const Duration(seconds: 25));
+        return _decode(response);
+      },
+    );
   }
 
   Map<String, dynamic> _decode(http.Response response) {
@@ -419,7 +433,7 @@ class TronService {
     final uri = Uri.parse(
       '$_endpoint/v1/accounts/$hex/transactions',
     ).replace(queryParameters: {'limit': '$limit', 'only_confirmed': 'true'});
-    final map = await _get(uri);
+    final map = await _get(uri, method: 'history');
     final data = map['data'];
     if (data is! List) {
       throw const TronServiceException('Tron history response is invalid.');

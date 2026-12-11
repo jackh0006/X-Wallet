@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../net/native_node_log.dart';
 import '../net/privacy_client.dart';
 import 'utxo_network.dart';
 import 'utxo_transaction.dart';
@@ -93,6 +94,35 @@ class UtxoService {
     }
   }
 
+  Future<http.Response> _get(
+    UtxoNetworkSpec network,
+    String method,
+    Uri uri, {
+    Duration timeout = const Duration(seconds: 20),
+  }) => trackNativeRequest(
+    chain: network.key,
+    method: method,
+    action: () => _transport.get(uri).timeout(timeout),
+    success: (response) =>
+        response.statusCode >= 200 && response.statusCode < 300,
+  );
+
+  Future<http.Response> _post(
+    UtxoNetworkSpec network,
+    String method,
+    Uri uri, {
+    Map<String, String>? headers,
+    Object? body,
+    Duration timeout = const Duration(seconds: 30),
+  }) => trackNativeRequest(
+    chain: network.key,
+    method: method,
+    action: () =>
+        _transport.post(uri, headers: headers, body: body).timeout(timeout),
+    success: (response) =>
+        response.statusCode >= 200 && response.statusCode < 300,
+  );
+
   /// One real request to the configured indexer, used by Settings -> Nodes.
   /// It proves DNS/TLS/proxy reachability without touching any address.
   Future<UtxoNodeProbe> testNode(UtxoNetworkSpec network) async {
@@ -100,9 +130,12 @@ class UtxoService {
     final stopwatch = Stopwatch()..start();
     switch (network.indexerKind) {
       case UtxoIndexerKind.esplora:
-        final response = await _transport
-            .get(Uri.parse('${network.indexerBase}/blocks/tip/height'))
-            .timeout(const Duration(seconds: 15));
+        final response = await _get(
+          network,
+          'tip height',
+          Uri.parse('${network.indexerBase}/blocks/tip/height'),
+          timeout: const Duration(seconds: 15),
+        );
         if (response.statusCode != 200) {
           throw UtxoServiceException(
             'Indexer test failed (HTTP ${response.statusCode}).',
@@ -120,9 +153,12 @@ class UtxoService {
           endpoint: network.indexerBase,
         );
       case UtxoIndexerKind.blockCypher:
-        final response = await _transport
-            .get(Uri.parse(network.indexerBase))
-            .timeout(const Duration(seconds: 15));
+        final response = await _get(
+          network,
+          'height',
+          Uri.parse(network.indexerBase),
+          timeout: const Duration(seconds: 15),
+        );
         if (response.statusCode != 200) {
           throw UtxoServiceException(
             'Indexer test failed (HTTP ${response.statusCode}).',
@@ -156,9 +192,7 @@ class UtxoService {
     String address,
   ) async {
     final uri = Uri.parse('${network.indexerBase}/address/$address/utxo');
-    final response = await _transport
-        .get(uri)
-        .timeout(const Duration(seconds: 20));
+    final response = await _get(network, 'utxos', uri);
     if (response.statusCode != 200) {
       throw UtxoServiceException(
         'UTXO lookup failed (HTTP ${response.statusCode}).',
@@ -207,9 +241,7 @@ class UtxoService {
       '${network.indexerBase}/addrs/$address'
       '?unspentOnly=true&includeScript=false',
     );
-    final response = await _transport
-        .get(uri)
-        .timeout(const Duration(seconds: 20));
+    final response = await _get(network, 'utxos', uri);
     if (response.statusCode != 200) {
       throw UtxoServiceException(
         'UTXO lookup failed (HTTP ${response.statusCode}).',
@@ -263,9 +295,7 @@ class UtxoService {
       );
     }
     final uri = Uri.parse('${network.indexerBase}/fee-estimates');
-    final response = await _transport
-        .get(uri)
-        .timeout(const Duration(seconds: 20));
+    final response = await _get(network, 'fee estimate', uri);
     if (response.statusCode != 200) {
       throw UtxoServiceException(
         'Fee lookup failed (HTTP ${response.statusCode}).',
@@ -309,9 +339,11 @@ class UtxoService {
     UtxoNetworkSpec network,
     String address,
   ) async {
-    final response = await _transport
-        .get(Uri.parse('${network.indexerBase}/address/$address/txs'))
-        .timeout(const Duration(seconds: 20));
+    final response = await _get(
+      network,
+      'history',
+      Uri.parse('${network.indexerBase}/address/$address/txs'),
+    );
     if (response.statusCode != 200) {
       throw UtxoServiceException(
         'History lookup failed (HTTP ${response.statusCode}).',
@@ -372,9 +404,11 @@ class UtxoService {
     UtxoNetworkSpec network,
     String address,
   ) async {
-    final response = await _transport
-        .get(Uri.parse('${network.indexerBase}/addrs/$address?limit=30'))
-        .timeout(const Duration(seconds: 20));
+    final response = await _get(
+      network,
+      'history',
+      Uri.parse('${network.indexerBase}/addrs/$address?limit=30'),
+    );
     if (response.statusCode != 200) {
       throw UtxoServiceException(
         'History lookup failed (HTTP ${response.statusCode}).',
@@ -420,9 +454,11 @@ class UtxoService {
       throw const UtxoServiceException('Invalid transaction ID.');
     }
     if (network.indexerKind == UtxoIndexerKind.esplora) {
-      final response = await _transport
-          .get(Uri.parse('${network.indexerBase}/tx/$txid/status'))
-          .timeout(const Duration(seconds: 20));
+      final response = await _get(
+        network,
+        'tx status',
+        Uri.parse('${network.indexerBase}/tx/$txid/status'),
+      );
       if (response.statusCode == 404) {
         return const UtxoTransactionStatus(
           confirmed: false,
@@ -446,9 +482,11 @@ class UtxoService {
         confirmations: confirmed ? 1 : 0,
       );
     }
-    final response = await _transport
-        .get(Uri.parse('${network.indexerBase}/txs/$txid'))
-        .timeout(const Duration(seconds: 20));
+    final response = await _get(
+      network,
+      'tx status',
+      Uri.parse('${network.indexerBase}/txs/$txid'),
+    );
     if (response.statusCode != 200) {
       throw UtxoServiceException(
         'Status lookup failed (HTTP ${response.statusCode}).',
@@ -481,13 +519,13 @@ class UtxoService {
   }
 
   Future<String> _broadcastEsplora(UtxoNetworkSpec network, String raw) async {
-    final response = await _transport
-        .post(
-          Uri.parse('${network.indexerBase}/tx'),
-          headers: const {'Content-Type': 'text/plain'},
-          body: raw,
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await _post(
+      network,
+      'broadcast',
+      Uri.parse('${network.indexerBase}/tx'),
+      headers: const {'Content-Type': 'text/plain'},
+      body: raw,
+    );
     if (response.statusCode != 200) {
       throw UtxoServiceException(
         'Broadcast failed (HTTP ${response.statusCode}): ${response.body}',
@@ -506,13 +544,13 @@ class UtxoService {
     UtxoNetworkSpec network,
     String raw,
   ) async {
-    final response = await _transport
-        .post(
-          Uri.parse('${network.indexerBase}/txs/push'),
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({'tx': raw}),
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await _post(
+      network,
+      'broadcast',
+      Uri.parse('${network.indexerBase}/txs/push'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'tx': raw}),
+    );
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw UtxoServiceException(
         'Broadcast failed (HTTP ${response.statusCode}): ${response.body}',

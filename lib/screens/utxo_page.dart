@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../price_service.dart';
 import '../utxo/utxo_network.dart';
 import '../utxo/utxo_service.dart';
 import '../utxo/utxo_transaction.dart';
@@ -229,6 +230,17 @@ class _UtxoPageState extends State<UtxoPage> {
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
               ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          NativeUsdText(
+            raw: account == null ? null : BigInt.from(_balanceSatoshi),
+            decimals: 8,
+            symbol: _network.nativeSymbol,
+            testnet: _network.isTestnet,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.78),
+              fontSize: 13,
             ),
           ),
           const SizedBox(height: 4),
@@ -549,6 +561,7 @@ class _UtxoPageState extends State<UtxoPage> {
   Future<void> _refresh() async {
     final account = _account;
     if (account == null) return;
+    if (appState.showUsd) unawaited(PriceService.instance.refresh());
     setState(() {
       _loading = true;
       _error = null;

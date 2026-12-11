@@ -23,17 +23,45 @@ class PriceService extends ChangeNotifier {
 
   static const Map<String, String> _geckoIds = {
     'BNB': 'binancecoin',
+    'BTC': 'bitcoin',
+    'BTCB': 'bitcoin',
+    'LTC': 'litecoin',
+    'DOGE': 'dogecoin',
+    'XRP': 'ripple',
+    'SOL': 'solana',
+    'TRX': 'tron',
+    'TON': 'the-open-network',
     'USDT': 'tether',
     'USDC': 'usd-coin',
     'BUSD': 'binance-usd',
     'CAKE': 'pancakeswap-token',
-    'BTCB': 'bitcoin',
     'ETH': 'ethereum',
     'XAUT': 'tether-gold',
-    'XRP': 'ripple',
     'ADA': 'cardano',
-    'DOGE': 'dogecoin',
   };
+
+  /// Fixed symbol → CoinGecko id mapping. Visible so a test can verify every
+  /// native symbol has a real provider id.
+  @visibleForTesting
+  static Map<String, String> get geckoIds => Map.unmodifiable(_geckoIds);
+
+  static const Map<String, String> _binancePairs = {
+    'BNB': 'BNBUSDT',
+    'BTC': 'BTCUSDT',
+    'LTC': 'LTCUSDT',
+    'DOGE': 'DOGEUSDT',
+    'XRP': 'XRPUSDT',
+    'SOL': 'SOLUSDT',
+    'TRX': 'TRXUSDT',
+    'TON': 'TONUSDT',
+    'XAUT': 'XAUTUSDT',
+    'ETH': 'ETHUSDT',
+  };
+
+  /// Fixed symbol → Binance spot pair. No address or balance is ever added.
+  @visibleForTesting
+  static Map<String, String> get binancePairs =>
+      Map.unmodifiable(_binancePairs);
 
   static const List<String> providers = [
     'auto',
@@ -244,7 +272,7 @@ class PriceService extends ChangeNotifier {
 
   Future<bool> _loadBinance(http.Client client) async {
     var found = false;
-    for (final pair in const {'BNB': 'BNBUSDT', 'ETH': 'ETHUSDT'}.entries) {
+    for (final pair in _binancePairs.entries) {
       try {
         final response = await client
             .get(

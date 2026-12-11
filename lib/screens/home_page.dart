@@ -890,6 +890,17 @@ class _HomePageState extends State<HomePage>
                 fontWeight: FontWeight.w500,
               ),
             ),
+            const SizedBox(height: 2),
+            NativeUsdText(
+              raw: native,
+              decimals: 18,
+              symbol: appState.rpc.chain.nativeSymbol,
+              testnet: appState.rpc.chain.isTestnet,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.7),
+                fontSize: 12.5,
+              ),
+            ),
           ],
           const SizedBox(height: 14),
           Container(

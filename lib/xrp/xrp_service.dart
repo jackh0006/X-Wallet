@@ -6,6 +6,7 @@ import 'package:blockchain_utils/blockchain_utils.dart'
 import 'package:http/http.dart' as http;
 import 'package:xrpl_dart/xrpl_dart.dart';
 
+import '../net/native_node_log.dart';
 import '../net/privacy_client.dart';
 import 'xrp_issued_asset.dart';
 import 'xrp_wallet.dart';
@@ -14,12 +15,18 @@ import 'xrp_wallet.dart';
 /// transport. The XRP node therefore follows the same Direct/Tor/proxy route
 /// and cold-mode guard as every other wallet request.
 class XrpHttpService with XRPServiceProvider {
-  XrpHttpService(this.url, this.client, {this.killSwitch});
+  XrpHttpService(
+    this.url,
+    this.client, {
+    this.killSwitch,
+    this.chainKey = 'xrp-mainnet',
+  });
 
   @override
   final String url;
   final http.Client client;
   final bool Function()? killSwitch;
+  final String chainKey;
   final Duration defaultTimeout = const Duration(seconds: 25);
 
   @override
@@ -32,16 +39,22 @@ class XrpHttpService with XRPServiceProvider {
         'The network kill switch is on: no XRP request is allowed.',
       );
     }
-    final response = await client
-        .post(
-          params.encodeUrl(url),
-          headers: params.headers,
-          body: params.encodeBody(),
-        )
-        .timeout(timeout ?? defaultTimeout);
-    return params.toResponse(
-      response.bodyBytes,
-      statusCode: response.statusCode,
+    return trackNativeRequest(
+      chain: chainKey,
+      method: params.method,
+      action: () async {
+        final response = await client
+            .post(
+              params.encodeUrl(url),
+              headers: params.headers,
+              body: params.encodeBody(),
+            )
+            .timeout(timeout ?? defaultTimeout);
+        return params.toResponse(
+          response.bodyBytes,
+          statusCode: response.statusCode,
+        );
+      },
     );
   }
 }
@@ -178,7 +191,12 @@ class XrpService {
     _client = client ?? createRpcClient();
     _endpoint = rpcUrl ?? network.rpcUrl;
     _provider = XRPProvider(
-      XrpHttpService(_endpoint, _client, killSwitch: killSwitch),
+      XrpHttpService(
+        _endpoint,
+        _client,
+        killSwitch: killSwitch,
+        chainKey: network.key,
+      ),
     );
   }
 
@@ -193,32 +211,45 @@ class XrpService {
   /// One JSON-RPC `server_info` call. It proves the node is reachable and is
   /// used by Settings -> Nodes; it does not query any account.
   Future<XrpNodeProbe> testNode() async {
+    if (_killSwitch?.call() == true) {
+      throw StateError(
+        'The network kill switch is on: no XRP request is allowed.',
+      );
+    }
     final stopwatch = Stopwatch()..start();
-    final response = await _client
-        .post(
-          Uri.parse(_endpoint),
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'method': 'server_info',
-            'params': [<String, dynamic>{}],
-          }),
-        )
-        .timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
-      throw StateError('XRP node test failed (HTTP ${response.statusCode}).');
-    }
-    final decoded = jsonDecode(response.body);
-    if (decoded is! Map || decoded['result'] is! Map) {
-      throw StateError('XRP node answered without a result.');
-    }
-    final info = (decoded['result'] as Map)['info'];
-    final state = info is Map
-        ? '${info['server_state'] ?? 'unknown'}'
-        : 'unknown';
-    return XrpNodeProbe(
-      latencyMs: stopwatch.elapsedMilliseconds,
-      endpoint: _endpoint,
-      serverState: state,
+    return trackNativeRequest(
+      chain: network.key,
+      method: 'server_info',
+      action: () async {
+        final response = await _client
+            .post(
+              Uri.parse(_endpoint),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'method': 'server_info',
+                'params': [<String, dynamic>{}],
+              }),
+            )
+            .timeout(const Duration(seconds: 20));
+        if (response.statusCode != 200) {
+          throw StateError(
+            'XRP node test failed (HTTP ${response.statusCode}).',
+          );
+        }
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map || decoded['result'] is! Map) {
+          throw StateError('XRP node answered without a result.');
+        }
+        final info = (decoded['result'] as Map)['info'];
+        final state = info is Map
+            ? '${info['server_state'] ?? 'unknown'}'
+            : 'unknown';
+        return XrpNodeProbe(
+          latencyMs: stopwatch.elapsedMilliseconds,
+          endpoint: _endpoint,
+          serverState: state,
+        );
+      },
     );
   }
 
@@ -235,32 +266,41 @@ class XrpService {
         'The network kill switch is on: no XRP request is allowed.',
       );
     }
-    final response = await _client
-        .post(
-          Uri.parse(_endpoint),
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'method': method,
-            'params': [?params],
-          }),
-        )
-        .timeout(const Duration(seconds: 25));
-    if (response.statusCode != 200) {
-      throw StateError('XRPL $method failed (HTTP ${response.statusCode}).');
-    }
-    final decoded = jsonDecode(response.body);
-    if (decoded is! Map || decoded['result'] is! Map) {
-      throw StateError('XRPL $method answered without a result.');
-    }
-    final result = Map<String, dynamic>.from(decoded['result'] as Map);
-    if (result['status'] == 'error') {
-      throw StateError(
-        'XRPL $method refused the request: ${result['error'] ?? 'unknown'} '
-                '${result['error_message'] ?? ''}'
-            .trim(),
-      );
-    }
-    return result;
+    return trackNativeRequest(
+      chain: network.key,
+      method: method,
+      action: () async {
+        final response = await _client
+            .post(
+              Uri.parse(_endpoint),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'method': method,
+                'params': [?params],
+              }),
+            )
+            .timeout(const Duration(seconds: 25));
+        if (response.statusCode != 200) {
+          throw StateError(
+            'XRPL $method failed (HTTP ${response.statusCode}).',
+          );
+        }
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map || decoded['result'] is! Map) {
+          throw StateError('XRPL $method answered without a result.');
+        }
+        final result = Map<String, dynamic>.from(decoded['result'] as Map);
+        if (result['status'] == 'error') {
+          throw StateError(
+            'XRPL $method refused the request: '
+                    '${result['error'] ?? 'unknown'} '
+                    '${result['error_message'] ?? ''}'
+                .trim(),
+          );
+        }
+        return result;
+      },
+    );
   }
 
   Future<XrpAccountInfo> accountInfo(String address) async {

@@ -4,6 +4,7 @@ import 'package:blockchain_utils/blockchain_utils.dart' show BytesUtils;
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../price_service.dart';
 import '../wallet_core.dart';
 import '../xrp/xrp_service.dart';
 import '../xrp/xrp_wallet.dart';
@@ -163,6 +164,7 @@ class _XrpPageState extends State<XrpPage> {
     final account = _account;
     final service = _service;
     if (account == null || service == null || _loading) return;
+    if (appState.showUsd) unawaited(PriceService.instance.refresh());
     final generation = _accountGeneration;
     setState(() {
       _loading = true;
@@ -682,6 +684,17 @@ class _XrpPageState extends State<XrpPage> {
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,
               ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          NativeUsdText(
+            raw: balance,
+            decimals: 6,
+            symbol: _spec.nativeSymbol,
+            testnet: _spec.isTestnet,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.78),
+              fontSize: 13,
             ),
           ),
           const SizedBox(height: 4),

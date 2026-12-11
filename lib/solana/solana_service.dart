@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../net/native_node_log.dart';
 import '../net/privacy_client.dart';
 import 'solana_token.dart';
 import 'solana_wallet.dart';
@@ -60,34 +61,43 @@ class SolanaService {
         'The network kill switch is on: no Solana request is allowed.',
       );
     }
-    final response = await _client
-        .post(
-          Uri.parse(_endpoint),
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'jsonrpc': '2.0',
-            'id': ++_requestId,
-            'method': method,
-            'params': params,
-          }),
-        )
-        .timeout(const Duration(seconds: 25));
-    if (response.statusCode != 200) {
-      throw SolanaServiceException(
-        'Solana RPC failed (HTTP ${response.statusCode}).',
-      );
-    }
-    final decoded = jsonDecode(response.body);
-    if (decoded is! Map) {
-      throw const SolanaServiceException('Solana RPC returned invalid JSON.');
-    }
-    final error = decoded['error'];
-    if (error is Map) {
-      throw SolanaServiceException(
-        'Solana RPC error: ${error['message'] ?? error['code'] ?? 'unknown'}',
-      );
-    }
-    return decoded['result'];
+    return trackNativeRequest(
+      chain: network.key,
+      method: method,
+      action: () async {
+        final response = await _client
+            .post(
+              Uri.parse(_endpoint),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'jsonrpc': '2.0',
+                'id': ++_requestId,
+                'method': method,
+                'params': params,
+              }),
+            )
+            .timeout(const Duration(seconds: 25));
+        if (response.statusCode != 200) {
+          throw SolanaServiceException(
+            'Solana RPC failed (HTTP ${response.statusCode}).',
+          );
+        }
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map) {
+          throw const SolanaServiceException(
+            'Solana RPC returned invalid JSON.',
+          );
+        }
+        final error = decoded['error'];
+        if (error is Map) {
+          throw SolanaServiceException(
+            'Solana RPC error: '
+            '${error['message'] ?? error['code'] ?? 'unknown'}',
+          );
+        }
+        return decoded['result'];
+      },
+    );
   }
 
   static const tokenProgramId = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';

@@ -28,7 +28,7 @@
 | `xrp_test.dart` | 7 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
 | `networks_page_test.dart` | 5 | (light) | Local PASS | Network list and global workspace selection |
 | `native_key_import_test.dart` | 2 | (light) | Local PASS | 0x hex, bare hex and WIF private-key import validation |
-| `native_node_probe_test.dart` | 6 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
+| `native_node_probe_test.dart` | 10 | (light) | Local PASS | Esplora, BlockCypher, kill-switch and XRP server_info node probes |
 | `solana_test.dart` | 9 | (light) | Local PASS | Solana derivation, passphrase, raw key, amounts, signed transfer bytes, RPC and kill switch |
 | `tron_test.dart` | 11 | (light) | Local PASS | Tron BIP44, addresses, amounts, protobuf TransferContract, signature/recovery, service and kill switch |
 | `tron_token_test.dart` | 10 | (light) | Local PASS | TRC20 calldata, metadata, node-built transaction verification, send/broadcast and kill switch |
@@ -104,7 +104,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `node_manager_test.dart` | 17 | (light) | ✅ PASS | Pool selection, strict mode, import/export |
 | `ua_scrub_test.dart` | 5 | (light) | Local PASS | User-Agent scrub, cold-mode HTTP guard and in-flight cancellation |
 | `rpc_adversarial_test.dart` | 7 | (light) | Local PASS | Signing authorization, wrong chain, malformed RPC and URL policy |
-| `price_service_test.dart` | 5 | (light) | ✅ PASS | USD conversion, missing price, labels, CoinMarketCap and CoinGecko parsing |
+| `price_service_test.dart` | 8 | (light) | ✅ PASS | USD conversion, missing price, labels, CoinMarketCap and CoinGecko parsing |
 
 ### Transaction & Fees
 
@@ -139,7 +139,7 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `widget_test.dart` | 3 | (light) | ✅ PASS | App launch, home tab, app lock |
 | `navigation_flow_test.dart` | 3 | (light) | ✅ PASS | Unlock→send, unlock→wallet, no save dialogs |
-| `settings_state_test.dart` | 5 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
+| `settings_state_test.dart` | 6 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
 | `spending_policy_test.dart` | 7 | (light) | Local PASS | Frozen signing, allowlist, native limit and cancellation value |
 | `signing_boundary_test.dart` | 11 | (light) | Local PASS | Service-entry enforcement: frozen, limit, allowlist, unreadable allowlist, session, signer mismatch, chain allowlist, hot signer |
@@ -148,7 +148,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `password_strength_test.dart` | 5 | (light) | ✅ PASS | Very weak → Very strong scoring; any length is accepted |
 | `security_policy_test.dart` | 2 | (light) | ✅ PASS | 6-digit PIN policy, trivial PIN rejection, strong PIN acceptance |
 | `vault_multi_wallet_test.dart` | 6 | (test override) | ✅ PASS | Multiple wallets, one vault password, rename, remove, session cache |
-| `default_tokens_test.dart` | 3 | (light) | ✅ PASS | Canonical BSC USDT/USDC contracts and one-time default merge |
+| `default_tokens_test.dart` | 4 | (light) | ✅ PASS | Canonical BSC USDT/USDC contracts and one-time default merge |
 | `cold_private_key_test.dart` | 3 | (light) | ✅ PASS | Private-key cold signing, wrong-key refusal, replay safety |
 | `legacy_migration_test.dart` | 2 | (light) | ✅ PASS | Legacy app-directory copy, no overwrite, 0600 device secret |
 | `public_defaults_test.dart` | 4 | (light) | ✅ PASS | HTTPS public RPC defaults, independent operators, defaults present |

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../price_service.dart';
 import '../ton/ton_service.dart';
 import '../ton/ton_swap.dart';
 import '../ton/ton_token.dart';
@@ -174,6 +175,7 @@ class _TonPageState extends State<TonPage> {
     final account = _account;
     final service = _service;
     if (account == null || service == null || _loading) return;
+    if (appState.showUsd) unawaited(PriceService.instance.refresh());
     final generation = _accountGeneration;
     setState(() {
       _loading = true;
@@ -494,6 +496,17 @@ class _TonPageState extends State<TonPage> {
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,
               ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          NativeUsdText(
+            raw: _info?.balanceNano,
+            decimals: 9,
+            symbol: _spec.nativeSymbol,
+            testnet: _spec.isTestnet,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.78),
+              fontSize: 13,
             ),
           ),
           const SizedBox(height: 4),

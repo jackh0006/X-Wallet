@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../networks.dart';
+import '../price_service.dart';
 import '../solana/solana_service.dart';
 import '../solana/solana_wallet.dart';
 import '../ton/ton_service.dart';
@@ -134,6 +135,7 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
   Future<void> _refresh() async {
     final address = _address;
     if (address == null || _loading) return;
+    if (appState.showUsd) unawaited(PriceService.instance.refresh());
     if (appState.coldMode) {
       setState(() {
         _error = 'Cold-signer mode blocks network requests.';
@@ -316,6 +318,21 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.6,
               ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          NativeUsdText(
+            raw: _balance,
+            decimals: widget.network.isUtxo
+                ? 8
+                : (widget.network.isSolana || widget.network.isTon)
+                ? 9
+                : 6,
+            symbol: _symbol,
+            testnet: widget.network.isTestnet,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.78),
+              fontSize: 13,
             ),
           ),
           if (_error != null) ...[
