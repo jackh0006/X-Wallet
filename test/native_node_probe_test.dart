@@ -1,3 +1,8 @@
+import 'package:flutter/material.dart';
+import 'package:bnb_wallet_gui/networks.dart';
+import 'package:bnb_wallet_gui/screens/native_home_card.dart';
+import 'package:bnb_wallet_gui/screens/native_swap_page.dart';
+import 'package:bnb_wallet_gui/models.dart';
 import 'package:bnb_wallet_gui/net/native_node_log.dart';
 import 'package:bnb_wallet_gui/solana/solana_service.dart';
 import 'package:bnb_wallet_gui/solana/solana_wallet.dart';
@@ -14,6 +19,48 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  testWidgets('native Home log updates for the selected chain', (tester) async {
+    NativeNodeLog.instance.clear();
+    final network = WalletNetworks.all.firstWhere((item) => item.isUtxo);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NativeHomeNodeLog(network: network)),
+      ),
+    );
+    expect(find.text('No node requests yet.'), findsOneWidget);
+    NativeNodeLog.instance.add(
+      chain: network.utxo!.key,
+      method: 'tip height',
+      latencyMs: 42,
+      ok: true,
+    );
+    await tester.pump();
+    expect(find.text('tip height'), findsOneWidget);
+    expect(find.text('42 ms'), findsOneWidget);
+    NativeNodeLog.instance.clear();
+  });
+
+  testWidgets('unsupported native swap is clearly identified', (tester) async {
+    final network = WalletNetworks.all.firstWhere((item) => item.isUtxo);
+    await tester.pumpWidget(
+      MaterialApp(home: NativeSwapPage(network: network)),
+    );
+    expect(
+      find.text('Swaps are not available for this network yet.'),
+      findsOneWidget,
+    );
+  });
+
+  test('native probe URL validation only permits secure or loopback hosts', () {
+    expect(nativeProbeUrlAllowed('https://example.com'), isTrue);
+    expect(nativeProbeUrlAllowed('http://localhost:1234'), isTrue);
+    expect(nativeProbeUrlAllowed('http://127.0.0.1:1234'), isTrue);
+    expect(nativeProbeUrlAllowed('http://localhost.example.com'), isFalse);
+    expect(nativeProbeUrlAllowed('http://127.0.0.1.example.com'), isFalse);
+    expect(nativeProbeUrlAllowed('https://user:pass@example.com'), isFalse);
+    expect(nativeProbeUrlAllowed('https://169.254.169.254'), isFalse);
+  });
+
   test('Esplora node probe reads the tip height', () async {
     NativeNodeLog.instance.clear();
     final client = MockClient((request) async {

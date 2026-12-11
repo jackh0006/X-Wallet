@@ -17,7 +17,7 @@ import 'xrp_assets_dex_panel.dart';
 /// signing path rather than being forced through the EVM screens.
 /// Which part of the native XRP wallet a tab should show. The standalone page
 /// shows all sections; the Shell embeds one section per tab.
-enum XrpSection { all, overview, wallet, send, activity }
+enum XrpSection { all, overview, wallet, send, activity, swap }
 
 class XrpPage extends StatefulWidget {
   const XrpPage({
@@ -73,7 +73,9 @@ class _XrpPageState extends State<XrpPage> {
       widget.section == XrpSection.activity ||
       widget.section == XrpSection.wallet;
   bool get _showDex =>
-      widget.section == XrpSection.all || widget.section == XrpSection.wallet;
+      widget.section == XrpSection.all ||
+      widget.section == XrpSection.wallet ||
+      widget.section == XrpSection.swap;
 
   @override
   void initState() {
@@ -402,7 +404,8 @@ class _XrpPageState extends State<XrpPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
-            if (appState.mnemonic == null || appState.mnemonic!.isEmpty) ...[
+            if ((appState.mnemonic == null || appState.mnemonic!.isEmpty) &&
+                appState.privateKey == null) ...[
               _notice(
                 'Recovery phrase required',
                 'XRP is derived from the wallet recovery phrase. Open a '
@@ -430,6 +433,25 @@ class _XrpPageState extends State<XrpPage> {
               if (_showSend) _sendCard(account),
               if (_showSend && _showActivity) const SizedBox(height: 14),
               if (_showActivity) _historyCard(),
+              if (widget.section == XrpSection.swap &&
+                  (account == null || liveInfo == null || liveFees == null))
+                InfoCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _loading
+                            ? 'Loading XRP account and network fees…'
+                            : _error ?? 'XRP account and network fees are required to trade.',
+                      ),
+                      if (!_loading && account != null)
+                        TextButton(
+                          onPressed: _refresh,
+                          child: const Text('Retry'),
+                        ),
+                    ],
+                  ),
+                ),
               if (_showDex &&
                   account != null &&
                   liveInfo != null &&

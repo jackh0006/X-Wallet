@@ -219,6 +219,10 @@ class _HomePageState extends State<HomePage>
                   ),
                   network: active,
                 ),
+              if (appState.unlocked) ...[
+                const SizedBox(height: 14),
+                NativeHomeNodeLog(network: active),
+              ],
               const SizedBox(height: 14),
               _vaultCard(),
               const SizedBox(height: 14),
@@ -625,7 +629,7 @@ class _HomePageState extends State<HomePage>
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              appState.focusTab(4);
+              appState.focusTab(5);
             },
             child: const Text('Switch node'),
           ),

@@ -124,17 +124,23 @@ def main() -> int:
         (ROOT / "pubspec.yaml").read_text(encoding="utf-8"),
         re.MULTILINE,
     )
-    if not version or version.group(1) != "2.16.0+40":
-        errors.append(f"pubspec version is not 2.16.0+40: {version.group(1) if version else 'missing'}")
-    if not (ROOT / "docs" / "releases" / "2.2.0.md").is_file():
-        errors.append("missing docs/releases/2.16.0.md")
+    if not version:
+        errors.append("pubspec version is missing")
+        source_version = ""
+    else:
+        source_version = version.group(1)
+        release_version = source_version.split("+", 1)[0]
+        if not (ROOT / "docs" / "releases" / f"{release_version}.md").is_file():
+            errors.append(f"missing docs/releases/{release_version}.md")
 
     version_file = ROOT / "VERSION"
-    if not version_file.is_file() or version_file.read_text(encoding="utf-8").strip() != version.group(1):
+    if not version_file.is_file() or version_file.read_text(encoding="utf-8").strip() != source_version:
         errors.append("VERSION is missing or does not match pubspec.yaml")
+    # CITATION.cff identifies the last released version, which can differ from
+    # an in-progress source version. Do not label a test build as released.
     citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
-    if 'version: "2.16.0"' not in citation:
-        errors.append("CITATION.cff version is not 2.16.0")
+    if not re.search(r'^version:\s*["\']?\d+\.\d+\.\d+', citation, re.MULTILINE):
+        errors.append("CITATION.cff version is missing or invalid")
 
     app_version_file = ROOT / "lib" / "app_version.dart"
     if not app_version_file.is_file():

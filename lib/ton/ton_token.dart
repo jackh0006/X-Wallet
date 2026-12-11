@@ -51,6 +51,17 @@ const defaultTonTokens = <TonToken>[
   ),
 ];
 
+/// Returns a market symbol only for a built-in token with matching identity
+/// and decimals. A ticker supplied by another contract is not trusted.
+String? knownTonPriceSymbol(TonToken token) {
+  for (final known in defaultTonTokens) {
+    if (known.master == token.master && known.decimals == token.decimals) {
+      return known.symbol;
+    }
+  }
+  return null;
+}
+
 class TonTokenBalance {
   const TonTokenBalance({
     required this.token,

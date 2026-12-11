@@ -15,7 +15,7 @@ import '../wallet_core.dart';
 import '../widgets/hold_to_confirm.dart';
 import 'common.dart';
 
-enum SolanaSection { all, overview, wallet, send, activity }
+enum SolanaSection { all, overview, wallet, send, activity, swap }
 
 class SolanaPage extends StatefulWidget {
   const SolanaPage({
@@ -323,6 +323,10 @@ class _SolanaPageState extends State<SolanaPage> {
               const SizedBox(height: 14),
               _swapCard(account),
             ],
+            if (widget.section == SolanaSection.swap && account != null)
+              _swapCard(account),
+            if (widget.section == SolanaSection.swap && account == null)
+              const InfoCard(child: Text('Unlock a wallet to use swaps.')),
             if (_showOverview) ...widget.footer,
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
@@ -541,11 +545,28 @@ class _SolanaPageState extends State<SolanaPage> {
                   '${row.token.symbol}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Text(
-                  row.hasAccount
-                      ? 'SPL token account ready'
-                      : 'No token account yet',
-                  style: const TextStyle(fontSize: 11),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.hasAccount
+                          ? 'SPL token account ready'
+                          : 'No token account yet',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    if (appState.showUsd && !_spec.isTestnet)
+                      if (knownSolanaPriceSymbol(row.token) case final symbol?)
+                        NativeUsdText(
+                          raw: row.amount,
+                          decimals: row.token.decimals,
+                          symbol: symbol,
+                        )
+                      else
+                        const Text(
+                          'USD price unavailable',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                  ],
                 ),
                 trailing: TextButton(
                   onPressed: row.hasAccount && !_sending && !_swapBusy
@@ -630,11 +651,11 @@ class _SolanaPageState extends State<SolanaPage> {
             ),
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
+          SwapAssetPicker(
             key: ValueKey('sol-swap-from-${from.mint}'),
             initialValue: from.mint,
             decoration: const InputDecoration(
-              labelText: 'From',
+              labelText: 'Pay',
               border: OutlineInputBorder(),
             ),
             items: [
@@ -657,9 +678,20 @@ class _SolanaPageState extends State<SolanaPage> {
                     });
                   },
           ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _swapAmount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Amount (${from.symbol})',
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => _clearSwapQuote(),
+          ),
+          const SizedBox(height: 8),
           const SizedBox(height: 4),
           Center(
-            child: IconButton(
+            child: IconButton.filledTonal(
               tooltip: 'Flip swap direction',
               onPressed: _swapBusy
                   ? null
@@ -678,11 +710,11 @@ class _SolanaPageState extends State<SolanaPage> {
               icon: const Icon(Icons.swap_vert, size: 20),
             ),
           ),
-          DropdownButtonFormField<String>(
+          SwapAssetPicker(
             key: ValueKey('sol-swap-to-${to.mint}'),
             initialValue: to.mint,
             decoration: const InputDecoration(
-              labelText: 'To',
+              labelText: 'Receive',
               border: OutlineInputBorder(),
             ),
             items: [
@@ -704,16 +736,6 @@ class _SolanaPageState extends State<SolanaPage> {
                       _swapToDecimals = null;
                     });
                   },
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _swapAmount,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Amount (${from.symbol})',
-              border: const OutlineInputBorder(),
-            ),
-            onChanged: (_) => _clearSwapQuote(),
           ),
           const SizedBox(height: 8),
           TextField(

@@ -18,6 +18,12 @@ This self-assessment covers candidate source `1d38f85`, the 1.6.1 documentation 
 
 The candidate remains restricted to testnet only. No independent professional audit, physical cold-signing trial, independent rebuild, or host-wide DNS capture has been completed.
 
+## Current local work
+
+The unreleased price, native node and swap navigation changes are not independently audited
+or release-verified. Provider response, route privacy and wallet behavior on
+real networks still need end-to-end verification. No score is raised.
+
 ## 2.1.0 swap addendum
 
 The swap feature adds a reviewed V2 router allowlist, exact-amount approvals,

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bnb_wallet_gui/app_state.dart';
@@ -6,6 +7,25 @@ import 'package:bnb_wallet_gui/models.dart';
 import 'package:bnb_wallet_gui/token_logos.dart';
 
 void main() {
+  testWidgets('a BNB XAUt token renders its bundled logo', (tester) async {
+    const token = TokenInfo(
+      symbol: 'XAUt',
+      name: 'Tether Gold',
+      address: '0x0000000000000000000000000000000000000001',
+      decimals: 18,
+      network: 'mainnet',
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: TokenLogo(token: token)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.byIcon(Icons.account_balance_wallet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   test('USDT and USDC have the canonical BSC contracts', () {
     expect(
       DefaultTokens.usdt.address.toLowerCase(),

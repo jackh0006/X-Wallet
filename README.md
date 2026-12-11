@@ -13,7 +13,7 @@
 </div>
 
 <!-- BEGIN GENERATED:status -->
-> **X Wallet 2.16.0+40** · 105 test files · 681 test declarations
+> **X Wallet 2.18.0+43** · 105 test files · 691 test declarations
 >
 > [Download the latest release](https://github.com/jackh0006/X-Wallet/releases/latest) · [Full test evidence](docs/TEST_EVIDENCE.md) · [Release status](docs/GENERATED_STATUS.md)
 <!-- END GENERATED:status -->

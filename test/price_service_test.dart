@@ -1,8 +1,62 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bnb_wallet_gui/price_service.dart';
+import 'package:bnb_wallet_gui/solana/solana_token.dart';
+import 'package:bnb_wallet_gui/tron/tron_token.dart';
+import 'package:bnb_wallet_gui/ton/ton_token.dart';
 
 void main() {
+  test('native token prices require a known identity and decimals', () {
+    expect(knownSolanaPriceSymbol(defaultSolanaTokens.first), 'USDT');
+    expect(knownSolanaPriceSymbol(defaultSolanaTokens.last), 'USDC');
+    expect(
+      knownSolanaPriceSymbol(
+        const SolanaToken(
+          mint: 'fake',
+          symbol: 'USDT',
+          name: 'fake',
+          decimals: 6,
+        ),
+      ),
+      isNull,
+    );
+    expect(
+      knownSolanaPriceSymbol(
+        SolanaToken(
+          mint: defaultSolanaTokens.first.mint,
+          symbol: 'USDT',
+          name: 'fake',
+          decimals: 9,
+        ),
+      ),
+      isNull,
+    );
+    expect(knownTronPriceSymbol(defaultTronTokens.first), 'USDT');
+    expect(
+      knownTronPriceSymbol(
+        const TronToken(
+          contract: 'fake',
+          symbol: 'USDT',
+          name: 'fake',
+          decimals: 6,
+        ),
+      ),
+      isNull,
+    );
+    expect(knownTonPriceSymbol(defaultTonTokens.first), 'USDT');
+    expect(
+      knownTonPriceSymbol(
+        const TonToken(
+          master: 'fake',
+          symbol: 'USDT',
+          name: 'fake',
+          decimals: 6,
+        ),
+      ),
+      isNull,
+    );
+  });
+
   test('usdValue converts raw units with token decimals', () {
     final service = PriceService.instance;
     final oneAndHalf = BigInt.parse('1500000000000000000');

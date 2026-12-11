@@ -118,11 +118,11 @@
       "tests": 5
     },
     {
-      "lines": 91,
+      "lines": 111,
       "path": "test/default_tokens_test.dart",
-      "sha256": "0e26659b30e4c0c1794322cb29526f8f8729315077e2f092fa8691f07ecc44d6",
+      "sha256": "589149e8f2936a90eb7a3d7e263190ff603111daaf007d456b3740951b4e0043",
       "tags": [],
-      "tests": 4
+      "tests": 5
     },
     {
       "lines": 51,
@@ -331,11 +331,11 @@
       "tests": 2
     },
     {
-      "lines": 239,
+      "lines": 286,
       "path": "test/native_node_probe_test.dart",
-      "sha256": "241b9dd91cb408c494c6c575371c5550b27454d466be490c9d157c2604f2c6f0",
+      "sha256": "bd3166371716db8d1b976b73bd5b00d5731b630cdf45b50a152a399ba1b2c2f7",
       "tags": [],
-      "tests": 10
+      "tests": 13
     },
     {
       "lines": 309,
@@ -401,18 +401,18 @@
       "tests": 5
     },
     {
-      "lines": 117,
+      "lines": 252,
       "path": "test/price_provider_test.dart",
-      "sha256": "75e3bdda8f20c87c5d5ec0d75bfd84f9b0e1bbaa0514af38c3631406e9ffa97c",
-      "tags": [],
-      "tests": 4
-    },
-    {
-      "lines": 127,
-      "path": "test/price_service_test.dart",
-      "sha256": "1587763ae78e989a355ac404991ab327fdaa1fc32b9a1980dfd1e5d968b172cd",
+      "sha256": "99a63549781ff0d4b46e4f27597739de4b1d38340f556710d4e8abce04f9c3a0",
       "tags": [],
       "tests": 8
+    },
+    {
+      "lines": 181,
+      "path": "test/price_service_test.dart",
+      "sha256": "5fd0ceb70a0fd25e24e705eaae9994493a6363cf38feb9cd235fccd2996bf744",
+      "tags": [],
+      "tests": 9
     },
     {
       "lines": 224,
@@ -494,9 +494,9 @@
       "tests": 6
     },
     {
-      "lines": 208,
+      "lines": 212,
       "path": "test/settings_state_test.dart",
-      "sha256": "2e144296b5c823e1c484bacde05b782453f454b96d463e3269aa82310212ff7e",
+      "sha256": "e05b1033e89b6a904ec9273590e9006af707d6b3e7b1aead61040d1921398db8",
       "tags": [],
       "tests": 6
     },
@@ -731,11 +731,11 @@
       "tests": 2
     },
     {
-      "lines": 61,
+      "lines": 87,
       "path": "test/widget_test.dart",
-      "sha256": "2ec40eeb5fefb147fab664028ceb3572494e9d9023fa49d746f3cee72a1d8a2d",
+      "sha256": "ec6c681563b33b711eb9c880925f024215a0c3f98c97b966e6fa2d6afa362216",
       "tags": [],
-      "tests": 3
+      "tests": 4
     },
     {
       "lines": 79,
@@ -763,5 +763,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 681
+  "testCount": 691
 }

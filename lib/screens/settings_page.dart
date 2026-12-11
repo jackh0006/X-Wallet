@@ -107,6 +107,9 @@ class _SettingsPageState extends State<SettingsPage> {
   final _nativeRpcController = TextEditingController();
   String? _nativeRpcKey;
   bool _nativeSpeedBusy = false;
+  Timer? _nativeLiveTimer;
+  String? _nativeLiveKey;
+  String? _nativeLiveUrl;
   NativeSpeedTestSummary? _nativeSpeedSummary;
   String? _nativeSpeedKey;
   final _newTokenAddress = TextEditingController();
@@ -145,6 +148,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _onStateChanged() {
     if (!mounted) return;
+    if (_nativeLiveTimer != null &&
+        (appState.tab != 4 ||
+            appState.activeNetwork.key != _nativeLiveKey ||
+            appState.networkKillSwitch ||
+            appState.coldMode)) {
+      _stopNativeLive();
+    }
     _syncNativeRpcController();
     setState(() {});
   }
@@ -177,6 +187,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
+    _nativeLiveTimer?.cancel();
     appState.removeListener(_onStateChanged);
     _rpcController.dispose();
     _nativeRpcController.dispose();
@@ -1221,9 +1232,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (appState.coldMode) {
       throw StateError('Cold-signer mode blocks network requests.');
     }
-    if (!url.startsWith('https://') &&
-        !url.startsWith('http://127.0.0.1') &&
-        !url.startsWith('http://localhost')) {
+    if (!nativeProbeUrlAllowed(url)) {
       throw StateError('Use an HTTPS URL.');
     }
     if (active.isUtxo) {
@@ -1304,7 +1313,46 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _runNativeSpeedTest(WalletNetwork active) async {
+  void _stopNativeLive() {
+    _nativeLiveTimer?.cancel();
+    _nativeLiveTimer = null;
+    _nativeLiveKey = null;
+    _nativeLiveUrl = null;
+  }
+
+  void _startNativeLive(WalletNetwork active) {
+    if (appState.networkKillSwitch || appState.coldMode) {
+      showInfo(context, 'Network access is blocked. No request was sent.');
+      return;
+    }
+    final url = _nativeRpcController.text.trim();
+    if (!nativeProbeUrlAllowed(url)) {
+      showInfo(context, 'Use an HTTPS URL or a local HTTP URL.');
+      return;
+    }
+    setState(() {
+      _nativeLiveKey = active.key;
+      _nativeLiveUrl = url;
+      _nativeLiveTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (!mounted) return;
+        if (appState.tab != 4 ||
+            appState.activeNetwork.key != _nativeLiveKey ||
+            appState.networkKillSwitch ||
+            appState.coldMode ||
+            _nativeRpcController.text.trim() != _nativeLiveUrl) {
+          setState(_stopNativeLive);
+          return;
+        }
+        unawaited(_runNativeSpeedTest(active, silent: true));
+      });
+    });
+    unawaited(_runNativeSpeedTest(active, silent: true));
+  }
+
+  Future<void> _runNativeSpeedTest(
+    WalletNetwork active, {
+    bool silent = false,
+  }) async {
     if (_nativeSpeedBusy) return;
     if (appState.networkKillSwitch) {
       showInfo(context, 'The network kill switch is on. No request was sent.');
@@ -1327,6 +1375,17 @@ class _SettingsPageState extends State<SettingsPage> {
     var lastError = '';
     try {
       for (var attempt = 0; attempt < 3; attempt++) {
+        if (!mounted) return;
+        if (silent &&
+            (_nativeLiveTimer == null ||
+                appState.tab != 4 ||
+                appState.activeNetwork.key != active.key ||
+                _nativeRpcController.text.trim() != url ||
+                appState.networkKillSwitch ||
+                appState.coldMode)) {
+          if (mounted) setState(() => _nativeSpeedBusy = false);
+          return;
+        }
         try {
           final probe = await _probeNativeNode(active, url);
           latencies.add(probe.latencyMs);
@@ -1346,6 +1405,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _nativeSpeedBusy = false;
         _nativeSpeedSummary = summary;
       });
+      if (silent) return;
       if (summary.successes == 0) {
         showError(
           context,
@@ -1362,7 +1422,7 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (error) {
       if (mounted) {
         setState(() => _nativeSpeedBusy = false);
-        showError(context, error);
+        if (!silent) showError(context, error);
       }
     }
   }
@@ -1424,8 +1484,26 @@ class _SettingsPageState extends State<SettingsPage> {
                     : const Icon(Icons.speed, size: 18),
                 label: Text(_nativeSpeedBusy ? 'Testing…' : 'Speed test'),
               ),
+              OutlinedButton.icon(
+                onPressed: _nativeLiveTimer == null
+                    ? () => _startNativeLive(active)
+                    : () => setState(_stopNativeLive),
+                icon: Icon(
+                  _nativeLiveTimer == null ? Icons.play_arrow : Icons.stop,
+                ),
+                label: Text(
+                  _nativeLiveTimer == null
+                      ? 'Start live test'
+                      : 'Stop live test',
+                ),
+              ),
             ],
           ),
+          if (_nativeLiveTimer != null)
+            Text(
+              'Live test: up to three probes every 15 seconds.',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
           if (summary != null) ...[
             const SizedBox(height: 8),
             Text(

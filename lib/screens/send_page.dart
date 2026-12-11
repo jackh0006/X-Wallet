@@ -362,7 +362,7 @@ class _SendPageState extends State<SendPage>
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
-                onPressed: () => appState.focusTab(4),
+                onPressed: () => appState.focusTab(5),
                 icon: const Icon(Icons.settings),
                 label: const Text('Open settings to pair'),
               ),

@@ -63,6 +63,17 @@ const solanaSolToken = SolanaToken(
   logoAsset: 'assets/tokens/sol.png',
 );
 
+/// Returns a market symbol only for a built-in token with matching identity
+/// and decimals. A ticker supplied by another contract is not trusted.
+String? knownSolanaPriceSymbol(SolanaToken token) {
+  for (final known in defaultSolanaTokens) {
+    if (known.mint == token.mint && known.decimals == token.decimals) {
+      return known.symbol;
+    }
+  }
+  return null;
+}
+
 class SolanaTokenBalance {
   const SolanaTokenBalance({
     required this.token,

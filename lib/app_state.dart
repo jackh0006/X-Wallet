@@ -2247,6 +2247,11 @@ class AppState extends ChangeNotifier {
   Future<void> setShowUsd(bool value) async {
     await AppStorage.setShowUsd(value);
     notifyListeners();
+    if (value) {
+      unawaited(PriceService.instance.refresh(force: true));
+    } else {
+      await PriceService.instance.clearForKillSwitch();
+    }
   }
 
   String get priceProvider => AppStorage.priceProvider;

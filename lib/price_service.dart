@@ -13,10 +13,9 @@ import 'storage.dart';
 /// Sources are tried in order:
 ///   1. CoinMarketCap public listing data
 ///   2. CoinGecko simple/price
-///   3. Binance / Coinbase spot tickers for BNB
+///   3. Binance spot tickers for supported pairs
 ///
-/// Stablecoins fall back to $1 only when every market source fails, so the
-/// UI can still show an honest approximate value for USDT/USDC.
+/// Missing market prices remain unavailable, including for stablecoins.
 class PriceService extends ChangeNotifier {
   PriceService._();
   static final PriceService instance = PriceService._();
@@ -87,6 +86,8 @@ class PriceService extends ChangeNotifier {
   final Map<String, String?> _keys = {};
   DateTime? _fetchedAt;
   bool _loading = false;
+  bool _refreshPending = false;
+  int _generation = 0;
   String _sourceLabel = 'market';
   String? _lastError;
 
@@ -103,6 +104,8 @@ class PriceService extends ChangeNotifier {
 
   @visibleForTesting
   void resetForTest() {
+    _generation++;
+    _refreshPending = false;
     _usd.clear();
     _keys.clear();
     _fetchedAt = null;
@@ -118,11 +121,11 @@ class PriceService extends ChangeNotifier {
 
   /// Drops prices immediately when the user turns on the network kill switch.
   Future<void> clearForKillSwitch() async {
+    _generation++;
     final had = _usd.isNotEmpty;
     _usd.clear();
     _fetchedAt = null;
     _lastError = null;
-    _loading = false;
     if (had) notifyListeners();
   }
 
@@ -170,7 +173,10 @@ class PriceService extends ChangeNotifier {
       }
       return;
     }
-    if (_loading) return;
+    if (_loading) {
+      if (force) _refreshPending = true;
+      return;
+    }
     if (!force &&
         _fetchedAt != null &&
         DateTime.now().difference(_fetchedAt!) < const Duration(minutes: 5)) {
@@ -179,52 +185,75 @@ class PriceService extends ChangeNotifier {
     _loading = true;
     _lastError = null;
     notifyListeners();
-    if (_keys.isEmpty) await reloadKeys();
-    final client = debugClient ?? createRpcClient();
-    var ok = false;
+    final generation = _generation;
+    final provider = AppStorage.priceProvider;
+    http.Client? client;
+    final values = <String, double>{};
+    final sources = <String>[];
+    bool allowed() =>
+        generation == _generation &&
+        !AppStorage.networkKillSwitch &&
+        AppStorage.walletModeIndex != 1 &&
+        AppStorage.showUsd &&
+        AppStorage.priceProvider == provider;
+    Future<void> load(String name, Future<bool> Function() fetch) async {
+      if (!allowed()) return;
+      try {
+        if (await fetch()) sources.add(name);
+      } catch (_) {
+        // A failed provider must not prevent the next automatic fallback.
+      }
+    }
+
     try {
-      final provider = AppStorage.priceProvider;
-      switch (provider) {
-        case 'coinmarketcap':
-          _sourceLabel = 'CoinMarketCap';
-          ok = await _loadCoinMarketCap(client);
-          break;
-        case 'coingecko':
-          _sourceLabel = 'CoinGecko';
-          ok = await _loadCoinGecko(client);
-          break;
-        case 'binance':
-          _sourceLabel = 'Binance';
-          ok = await _loadBinance(client);
-          break;
-        default:
-          ok = await _loadCoinMarketCap(client);
-          if (!ok) ok = await _loadCoinGecko(client);
-          if (!ok) ok = await _loadBinance(client);
+      if (_keys.isEmpty) await reloadKeys();
+      if (!allowed()) return;
+      final activeClient = debugClient ?? createRpcClient();
+      client = activeClient;
+      if (provider == 'auto' || provider == 'coinmarketcap') {
+        await load(
+          'CoinMarketCap',
+          () => _loadCoinMarketCap(activeClient, values),
+        );
       }
-      if (!ok) {
+      if (provider == 'coingecko' ||
+          (provider == 'auto' && values.length < _geckoIds.length)) {
+        await load('CoinGecko', () => _loadCoinGecko(activeClient, values));
+      }
+      if (provider == 'binance' ||
+          (provider == 'auto' && values.length < _geckoIds.length)) {
+        await load(
+          'Binance',
+          () => _loadBinance(activeClient, values, allowed),
+        );
+      }
+      if (!allowed()) return;
+      if (values.isEmpty) {
         _lastError = 'The selected price provider did not answer.';
-        notifyListeners();
-        return;
-      }
-      if (ok && _usd.isNotEmpty) {
-        // Stablecoins are pegged; if a source omitted one, use a neutral
-        // fallback rather than hiding the row's USD value.
-        _usd.putIfAbsent('USDT', () => 1.0);
-        _usd.putIfAbsent('USDC', () => 1.0);
-        _usd.putIfAbsent('BUSD', () => 1.0);
+      } else {
+        _usd
+          ..clear()
+          ..addAll(values);
+        _sourceLabel = sources.join(' / ');
         _fetchedAt = DateTime.now();
       }
     } catch (_) {
-      // Offline or rate-limited: keep the last known prices and stay silent.
+      if (allowed()) _lastError = 'Unable to start the price request.';
     } finally {
-      if (debugClient == null) client.close();
+      if (debugClient == null) client?.close();
       _loading = false;
       notifyListeners();
+      if (_refreshPending) {
+        _refreshPending = false;
+        unawaited(refresh(force: true));
+      }
     }
   }
 
-  Future<bool> _loadCoinMarketCap(http.Client client) async {
+  Future<bool> _loadCoinMarketCap(
+    http.Client client,
+    Map<String, double> values,
+  ) async {
     final key = _keys['coinmarketcap'];
     final response = await client
         .get(
@@ -242,13 +271,19 @@ class PriceService extends ChangeNotifier {
     if (decoded is! Map) return false;
     final data = decoded['data'];
     if (data is! Map) return false;
-    final found = applyCoinMarketCap(decoded, _usd, _geckoIds.keys.toSet());
+    final found = applyCoinMarketCap(
+      decoded,
+      values,
+      _geckoIds.keys.toSet().difference(values.keys.toSet()),
+    );
     if (found == 0) return false;
-    _sourceLabel = 'CoinMarketCap';
     return true;
   }
 
-  Future<bool> _loadCoinGecko(http.Client client) async {
+  Future<bool> _loadCoinGecko(
+    http.Client client,
+    Map<String, double> values,
+  ) async {
     final key = _keys['coingecko'];
     final response = await client
         .get(
@@ -264,15 +299,26 @@ class PriceService extends ChangeNotifier {
     if (response.statusCode != 200) return false;
     final decoded = jsonDecode(response.body);
     if (decoded is! Map) return false;
-    final found = applyCoinGecko(decoded, _usd, _geckoIds);
+    final found = applyCoinGecko(
+      decoded,
+      values,
+      Map.fromEntries(
+        _geckoIds.entries.where((e) => !values.containsKey(e.key)),
+      ),
+    );
     if (found == 0) return false;
-    _sourceLabel = 'CoinGecko';
     return true;
   }
 
-  Future<bool> _loadBinance(http.Client client) async {
+  Future<bool> _loadBinance(
+    http.Client client,
+    Map<String, double> values,
+    bool Function() allowed,
+  ) async {
     var found = false;
     for (final pair in _binancePairs.entries) {
+      if (!allowed()) break;
+      if (values.containsKey(pair.key)) continue;
       try {
         final response = await client
             .get(
@@ -287,14 +333,13 @@ class PriceService extends ChangeNotifier {
         if (decoded is! Map) continue;
         final price = double.tryParse('${decoded['price'] ?? ''}');
         if (price != null && price > 0) {
-          _usd[pair.key] = price;
+          values[pair.key] = price;
           found = true;
         }
       } catch (_) {
         // Try the next pair/source.
       }
     }
-    if (found) _sourceLabel = 'Binance';
     return found;
   }
 

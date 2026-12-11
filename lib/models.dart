@@ -315,6 +315,18 @@ extension NodeSelectionModeLabel on NodeSelectionMode {
   }
 }
 
+/// Native node probes allow HTTPS or HTTP on an exact loopback host.
+bool nativeProbeUrlAllowed(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null || !nodeUrlAllowed(url) || uri.host.isEmpty) return false;
+  if (uri.scheme == 'https') return true;
+  return uri.scheme == 'http' &&
+      (uri.host.toLowerCase() == 'localhost' ||
+          uri.host == '127.0.0.1' ||
+          uri.host == '[::1]' ||
+          uri.host == '::1');
+}
+
 /// Node-URL policy (spec §10d): HTTPS everywhere, with HTTP allowed only for
 /// loopback / LAN addresses or `.onion` endpoints (which are only ever
 /// reached through the Tor SOCKS5 route). Pure and unit-tested.

@@ -17,7 +17,7 @@ import 'common.dart';
 
 /// Which part of the native Tron wallet a tab should show. The standalone page
 /// shows all sections; the Shell embeds one section per tab.
-enum TronSection { all, overview, wallet, send, activity }
+enum TronSection { all, overview, wallet, send, activity, swap }
 
 class TronPage extends StatefulWidget {
   const TronPage({
@@ -414,6 +414,10 @@ class _TronPageState extends State<TronPage> {
               const SizedBox(height: 14),
               _swapCard(account),
             ],
+            if (widget.section == TronSection.swap && account != null)
+              _swapCard(account),
+            if (widget.section == TronSection.swap && account == null)
+              const InfoCard(child: Text('Unlock a wallet to use swaps.')),
             if (_showOverview) ...widget.footer,
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
@@ -651,9 +655,26 @@ class _TronPageState extends State<TronPage> {
                   '${row.token.symbol}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Text(
-                  'TRC20 · ${shortAddress(row.token.contract)}',
-                  style: const TextStyle(fontSize: 11),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'TRC20 · ${shortAddress(row.token.contract)}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    if (appState.showUsd && !_spec.isTestnet)
+                      if (knownTronPriceSymbol(row.token) case final symbol?)
+                        NativeUsdText(
+                          raw: row.amount,
+                          decimals: row.token.decimals,
+                          symbol: symbol,
+                        )
+                      else
+                        const Text(
+                          'USD price unavailable',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                  ],
                 ),
                 trailing: TextButton(
                   onPressed: row.amount > BigInt.zero && !_sending && !_swapBusy
@@ -736,11 +757,11 @@ class _TronPageState extends State<TronPage> {
             ),
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
+          SwapAssetPicker(
             key: ValueKey('trx-swap-from-${_swapKey(from)}'),
             initialValue: _swapKey(from),
             decoration: const InputDecoration(
-              labelText: 'From',
+              labelText: 'Pay',
               border: OutlineInputBorder(),
             ),
             items: [
@@ -762,9 +783,21 @@ class _TronPageState extends State<TronPage> {
                     });
                   },
           ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _swapAmount,
+            enabled: !_swapBusy && !_sending,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Amount (${from.symbol})',
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => _clearSwapQuote(),
+          ),
+          const SizedBox(height: 8),
           const SizedBox(height: 4),
           Center(
-            child: IconButton(
+            child: IconButton.filledTonal(
               tooltip: 'Flip swap direction',
               onPressed: _swapBusy || _sending
                   ? null
@@ -782,11 +815,11 @@ class _TronPageState extends State<TronPage> {
               icon: const Icon(Icons.swap_vert, size: 20),
             ),
           ),
-          DropdownButtonFormField<String>(
+          SwapAssetPicker(
             key: ValueKey('trx-swap-to-${_swapKey(to)}'),
             initialValue: _swapKey(to),
             decoration: const InputDecoration(
-              labelText: 'To',
+              labelText: 'Receive',
               border: OutlineInputBorder(),
             ),
             items: [
@@ -807,17 +840,6 @@ class _TronPageState extends State<TronPage> {
                       _swapError = null;
                     });
                   },
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _swapAmount,
-            enabled: !_swapBusy && !_sending,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Amount (${from.symbol})',
-              border: const OutlineInputBorder(),
-            ),
-            onChanged: (_) => _clearSwapQuote(),
           ),
           const SizedBox(height: 8),
           TextField(

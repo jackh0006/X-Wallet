@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../networks.dart';
+import '../net/native_node_log.dart';
 import '../price_service.dart';
 import '../solana/solana_service.dart';
 import '../solana/solana_wallet.dart';
@@ -416,6 +417,11 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
                 },
               ),
               QuickAction(
+                label: 'Swap',
+                icon: Icons.swap_horiz,
+                onPressed: () => appState.focusTab(4),
+              ),
+              QuickAction(
                 label: 'Activity',
                 icon: Icons.receipt_long,
                 onPressed: () => appState.focusTab(3),
@@ -441,6 +447,84 @@ class _NativeHomeCardState extends State<NativeHomeCard> {
               color: Colors.white.withValues(alpha: 0.5),
               fontSize: 10.5,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows real, in-memory request metadata for the active native network.
+class NativeHomeNodeLog extends StatelessWidget {
+  const NativeHomeNodeLog({super.key, required this.network});
+  final WalletNetwork network;
+
+  @override
+  Widget build(BuildContext context) {
+    final chain = network.isUtxo
+        ? network.utxo!.key
+        : network.isXrp
+        ? network.xrp!.key
+        : network.isSolana
+        ? network.solana!.key
+        : network.isTron
+        ? network.tron!.key
+        : network.ton!.key;
+    final scheme = Theme.of(context).colorScheme;
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CardTitle(
+            'Live node log',
+            trailing: TextButton(
+              onPressed: () => appState.focusTab(5),
+              child: const Text('Node settings'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          AnimatedBuilder(
+            animation: NativeNodeLog.instance,
+            builder: (context, _) {
+              final entries = NativeNodeLog.instance.forChain(chain, limit: 5);
+              if (entries.isEmpty) {
+                return Text(
+                  'No node requests yet.',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                );
+              }
+              return Column(
+                children: [
+                  for (final entry in entries)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            entry.ok
+                                ? Icons.check_circle_outline
+                                : Icons.error_outline,
+                            size: 16,
+                            color: entry.ok ? Colors.green : scheme.error,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              entry.method,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            '${entry.latencyMs} ms',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),

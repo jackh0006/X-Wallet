@@ -14,7 +14,7 @@ import '../wallet_core.dart';
 import '../widgets/hold_to_confirm.dart';
 import 'common.dart';
 
-enum TonSection { all, overview, wallet, send, activity }
+enum TonSection { all, overview, wallet, send, activity, swap }
 
 class TonPage extends StatefulWidget {
   const TonPage({
@@ -396,6 +396,10 @@ class _TonPageState extends State<TonPage> {
               const SizedBox(height: 14),
               _swapCard(account),
             ],
+            if (widget.section == TonSection.swap && account != null)
+              _swapCard(account),
+            if (widget.section == TonSection.swap && account == null)
+              const InfoCard(child: Text('Unlock a wallet to use swaps.')),
             if (_showOverview) ...widget.footer,
             if (_showOverview) const SizedBox(height: 14),
             if (_error != null) ...[
@@ -635,10 +639,26 @@ class _TonPageState extends State<TonPage> {
                   '${row.token.symbol}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Text(
-                  'Jetton wallet ${shortAddress(row.jettonWallet)}'
-                  '${row.active ? '' : ' · not deployed'}',
-                  style: const TextStyle(fontSize: 11),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Jetton wallet ${shortAddress(row.jettonWallet)}${row.active ? '' : ' · not deployed'}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    if (appState.showUsd && !_spec.isTestnet)
+                      if (knownTonPriceSymbol(row.token) case final symbol?)
+                        NativeUsdText(
+                          raw: row.amount,
+                          decimals: row.token.decimals,
+                          symbol: symbol,
+                        )
+                      else
+                        const Text(
+                          'USD price unavailable',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                  ],
                 ),
                 trailing: TextButton(
                   onPressed: row.active && row.amount > BigInt.zero
@@ -721,11 +741,11 @@ class _TonPageState extends State<TonPage> {
             ),
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
+          SwapAssetPicker(
             key: ValueKey('ton-swap-from-${_swapKey(from)}'),
             initialValue: _swapKey(from),
             decoration: const InputDecoration(
-              labelText: 'From',
+              labelText: 'Pay',
               border: OutlineInputBorder(),
             ),
             items: [
@@ -746,9 +766,21 @@ class _TonPageState extends State<TonPage> {
                     });
                   },
           ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _swapAmount,
+            enabled: !_swapBusy && !_sending,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Amount (${from.symbol})',
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => _clearSwapQuote(),
+          ),
+          const SizedBox(height: 8),
           const SizedBox(height: 4),
           Center(
-            child: IconButton(
+            child: IconButton.filledTonal(
               tooltip: 'Flip swap direction',
               onPressed: _swapBusy || _sending
                   ? null
@@ -765,11 +797,11 @@ class _TonPageState extends State<TonPage> {
               icon: const Icon(Icons.swap_vert, size: 20),
             ),
           ),
-          DropdownButtonFormField<String>(
+          SwapAssetPicker(
             key: ValueKey('ton-swap-to-${_swapKey(to)}'),
             initialValue: _swapKey(to),
             decoration: const InputDecoration(
-              labelText: 'To',
+              labelText: 'Receive',
               border: OutlineInputBorder(),
             ),
             items: [
@@ -789,17 +821,6 @@ class _TonPageState extends State<TonPage> {
                       _swapError = null;
                     });
                   },
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _swapAmount,
-            enabled: !_swapBusy && !_sending,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Amount (${from.symbol})',
-              border: const OutlineInputBorder(),
-            ),
-            onChanged: (_) => _clearSwapQuote(),
           ),
           const SizedBox(height: 8),
           TextField(

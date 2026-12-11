@@ -1,7 +1,22 @@
 # Changelog
 
+## 2.17.1 — local test candidate
+
+Native Home request logs and swap entry points, periodic USD refresh, and
+market values for identified built-in native tokens. This candidate has not
+passed the release gate.
+
 All notable user-facing changes to X Wallet are recorded here. The detailed
 engineering history is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+## Unreleased
+
+- Add an opt-in repeating native node latency test that stops on privacy or navigation changes.
+- Reject external HTTP hosts that impersonate localhost in native node tests.
+- Use a violet theme and align Solana, Tron and TON swap forms around Pay and Receive as an initial UI consistency step.
+- Automatic USD prices fill missing assets from later providers and continue
+  after provider failures. Missing stablecoin prices are no longer assumed to
+  equal one dollar. In-flight results are discarded after the kill switch.
 
 ## 2.9.0 — 2026-12-09
 

@@ -6,6 +6,48 @@
 > [candidate release notes](releases/1.6.1.md).
 
 
+## 2026-12-11 — 2.17.1 local test package
+
+Built the Linux bundle with one build job, created an unsigned local test
+package, verified its SHA-256, installed version 2.17.1 locally and started
+the application process. It is not a release-verified package. Real-network
+pricing, swaps and Tor routes, feature parity and clean-install evidence
+remain outstanding. The 102-file full suite passed before the subsequent
+native token price changes; focused tests and analysis passed afterward.
+
+## 2026-12-11 — follow-up (working tree, base 51f5fc3)
+
+Added native Home request logs and shortcuts to existing native-chain swap
+screens, exposed XRP loading/retry status, and corrected the imported-key
+wallet guard. USD enabling requests prices immediately, and a forced refresh
+requested during a prior fetch is retried. Prices refresh every five minutes
+while the unlocked wallet is foregrounded and USD display is enabled. Restored
+the original gold theme.
+The focused price, native probe and Settings tests passed locally after the
+sandbox prevented Flutter from opening its test socket. These are internal
+working-tree checks, not release evidence. Chain parity, real-network flows,
+privacy verification and the release gate remain incomplete. The installed
+2.17.0 package predates this follow-up. The sequential full suite completed
+with exit 0: 102 files passed, none failed or skipped, on the working tree
+based on 51f5fc3. `flutter analyze --no-pub` exited 0 after that run. These
+internal results are not clean-commit release evidence. After that run, the
+working tree added USD values for known Solana, Tron and TON tokens, guarded
+by their canonical identity and decimals. The price identity test and Solana, Tron and TON focused tests passed, followed by
+`flutter analyze --no-pub` (exit 0). The full suite does not cover this later
+state. The dependency advisory audit reported no pub.dev advisory flags.
+
+## 2026-12-11 — price fallback and UI work in progress
+
+Based on `51f5fc3`, the working tree adds per-asset automatic price fallback,
+handles provider exceptions, removes assumed stablecoin prices, and rejects
+in-flight prices after a kill-switch change. Native node probe validation now
+checks exact loopback hosts and offers an opt-in repeating latency test. It starts a violet theme update and aligns the
+Pay/Receive form ordering on Solana, Tron and TON.
+A complete chain-by-chain interface and privacy review, release checks, and a
+independent end-to-end testing remain outstanding. A local unsigned 2.17.0 test package was built and installed; it is not release verified. Automated results are local and not a release
+attestation; no independent security audit is implied.
+
+
 ## 2026-11-28 — unreleased cold-chain correction (in progress)
 
 Base commit: `338797b`. Cold signing review and broadcast records used BSC

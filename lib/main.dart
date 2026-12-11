@@ -8,10 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
+import 'price_service.dart';
 import 'storage.dart';
 import 'screens/vault_password_dialog.dart';
 import 'net/network_gate.dart';
 import 'screens/screens.dart';
+import 'screens/unified_swap_page.dart';
 import 'security.dart';
 import 'memory_protection.dart';
 import 'session_lock.dart';
@@ -334,6 +336,7 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
   final SessionLockPolicy _sessionLock = SessionLockPolicy();
 
   Timer? _idleTimer;
+  Timer? _priceTimer;
   AppLifecycleListener? _lifecycle;
   AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
   bool _wasUnlocked = false;
@@ -357,6 +360,16 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
       const Duration(seconds: 1),
       (_) => _checkIdle(),
     );
+    _priceTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      if (_lifecycleState == AppLifecycleState.resumed &&
+          appState.unlocked &&
+          !appState.appLocked &&
+          appState.showUsd &&
+          !appState.networkKillSwitch &&
+          !appState.coldMode) {
+        unawaited(PriceService.instance.refresh(force: true));
+      }
+    });
   }
 
   @override
@@ -365,6 +378,7 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     _lifecycle?.dispose();
     _idleTimer?.cancel();
+    _priceTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -933,7 +947,7 @@ class _ShellState extends State<Shell> {
   /// Home, Wallet, Send, Activity and Settings at once, so every hidden page
   /// fetched balances or history before the user asked for it. Keeping the
   /// old states alive preserves scroll position and form input.
-  final List<Widget?> _pages = List<Widget?>.filled(5, null);
+  final List<Widget?> _pages = List<Widget?>.filled(6, null);
 
   @override
   void initState() {
@@ -961,6 +975,7 @@ class _ShellState extends State<Shell> {
       1 => const WalletPage(),
       2 => const SendPage(),
       3 => const ActivityPage(),
+      4 => const UnifiedSwapPage(),
       _ => const SettingsPage(),
     };
     _pages[index] = page;
@@ -974,7 +989,7 @@ class _ShellState extends State<Shell> {
       body: IndexedStack(
         index: appState.tab,
         children: [
-          for (var i = 0; i < 5; i++)
+          for (var i = 0; i < 6; i++)
             if (i == appState.tab)
               _pageAt(i)
             else
@@ -1004,6 +1019,11 @@ class _ShellState extends State<Shell> {
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
             label: 'Activity',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.swap_horiz_outlined),
+            selectedIcon: Icon(Icons.swap_horiz),
+            label: 'Swap',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

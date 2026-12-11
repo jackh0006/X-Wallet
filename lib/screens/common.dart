@@ -268,7 +268,15 @@ class NativeUsdText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!appState.showUsd) return const SizedBox.shrink();
+    if (!appState.showUsd) {
+      if (testnet) return const SizedBox.shrink();
+      return TextButton.icon(
+        onPressed: () => appState.setShowUsd(true),
+        icon: const Icon(Icons.currency_exchange, size: 16),
+        label: const Text('Show USD prices'),
+        style: TextButton.styleFrom(foregroundColor: style?.color),
+      );
+    }
     final resolved =
         style ??
         TextStyle(
@@ -690,5 +698,68 @@ Future<void> _restrictExport(File file) async {
   } catch (_) {
     // The platform may not expose chmod. The app data directory remains the
     // primary boundary; this is defense in depth.
+  }
+}
+
+/// Shared asset chooser for native-chain swaps.
+class SwapAssetPicker extends StatelessWidget {
+  const SwapAssetPicker({
+    super.key,
+    required this.initialValue,
+    required this.decoration,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final String initialValue;
+  final InputDecoration decoration;
+  final List<DropdownMenuItem<String>> items;
+  final ValueChanged<String?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = items.where((item) => item.value == initialValue);
+    final label = decoration.labelText ?? 'Asset';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelMedium),
+        const SizedBox(height: 6),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: onChanged == null
+                ? null
+                : () async {
+                    final picked = await showDialog<String>(
+                      context: context,
+                      builder: (dialogContext) => SimpleDialog(
+                        title: Text(label == 'Pay' ? 'You pay' : 'You receive'),
+                        children: [
+                          for (final item in items)
+                            SimpleDialogOption(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, item.value),
+                              child: item.child,
+                            ),
+                        ],
+                      ),
+                    );
+                    if (picked != null) onChanged?.call(picked);
+                  },
+            child: Row(
+              children: [
+                Expanded(
+                  child: selected.isEmpty
+                      ? const Text('Choose asset')
+                      : selected.first.child,
+                ),
+                const Icon(Icons.keyboard_arrow_down),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

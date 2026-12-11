@@ -65,6 +65,17 @@ const defaultTronTokens = <TronToken>[
   ),
 ];
 
+/// Returns a market symbol only for a built-in token with matching identity
+/// and decimals. A ticker supplied by another contract is not trusted.
+String? knownTronPriceSymbol(TronToken token) {
+  for (final known in defaultTronTokens) {
+    if (known.contract == token.contract && known.decimals == token.decimals) {
+      return known.symbol;
+    }
+  }
+  return null;
+}
+
 class TronTokenBalance {
   const TronTokenBalance({required this.token, required this.amount});
 

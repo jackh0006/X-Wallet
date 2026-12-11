@@ -1,5 +1,16 @@
 # Implementation Status
 
+## Current local work in progress
+
+The current working tree adds automatic price fallback and foreground refresh, an opt-in repeating
+native-node latency test, native Home request logs, and shortcuts to the
+existing native-chain swap flows. Built-in native tokens display market values
+only when their identities and decimals match. XRP trading reports when account data is
+missing. The dark-and-gold theme has been restored. Bitcoin-family swaps remain
+unsupported. Cross-chain interface parity and end-to-end privacy, pricing and
+transaction verification remain outstanding. The unsigned 2.17.1 package was installed locally for testing; it is not a
+verified release.
+
 ## Unreleased work in progress — 1.6.2+20
 
 The signing services now enforce the live session, signer address, compiled

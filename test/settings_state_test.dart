@@ -171,6 +171,10 @@ void main() {
       await tester.tap(speedButton);
       await tester.pump();
       expect(find.textContaining('network kill switch is on'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Start live test'));
+      await tester.pump();
+      expect(find.text('Stop live test'), findsNothing);
+      expect(NativeNodeLog.instance.forChain('btc-mainnet'), isEmpty);
     },
   );
 
