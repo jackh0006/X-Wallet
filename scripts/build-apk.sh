@@ -75,6 +75,13 @@ case "$BNB_KEYSTORE" in
     ;;
 esac
 
+TESTNET_ONLY="${BNB_TESTNET_ONLY:-1}"
+if [ "$TESTNET_ONLY" = "1" ]; then
+  DART_DEFINES=(--dart-define=XWALLET_TESTNET_ONLY=true)
+else
+  DART_DEFINES=()
+fi
+
 VERSION="${BNB_VERSION:-$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml | head -1)}"
 VERSION="${VERSION:-0.0.0}"
 OUTDIR="${BNB_OUTDIR:-$ROOT/dist}"
@@ -86,7 +93,7 @@ echo "[1/5] Building arm64 release APK ..."
 SPLIT_DEBUG_DIR="${BNB_SPLIT_DEBUG_DIR:-$OUTDIR/debug-info}"
 mkdir -p "$SPLIT_DEBUG_DIR"
 ORG_GRADLE_PROJECT_xwalletAbi=arm64-v8a \
-  flutter build apk --release --dart-define=XWALLET_TESTNET_ONLY=true \
+  flutter build apk --release "${DART_DEFINES[@]}" \
     --target-platform android-arm64 --no-pub \
     --obfuscate --split-debug-info="$SPLIT_DEBUG_DIR/arm64"
 ARM_UNSIGNED="$OUTDIR/x-wallet-${VERSION}-android-arm64-unsigned.apk"
@@ -102,7 +109,7 @@ esac
 
 echo "[2/5] Building universal (ARM 32/64) release APK ..."
 ORG_GRADLE_PROJECT_xwalletAbi= \
-  flutter build apk --release --dart-define=XWALLET_TESTNET_ONLY=true --no-pub \
+  flutter build apk --release "${DART_DEFINES[@]}" --no-pub \
     --target-platform android-arm,android-arm64 \
     --obfuscate --split-debug-info="$SPLIT_DEBUG_DIR/universal"
 UNIVERSAL_UNSIGNED="$OUTDIR/x-wallet-${VERSION}-android-universal-unsigned.apk"
