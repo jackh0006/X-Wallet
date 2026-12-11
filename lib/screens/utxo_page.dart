@@ -991,11 +991,11 @@ class _UtxoPageState extends State<UtxoPage> {
                 ],
               ),
             ),
-          if (_showActivity) ...[const SizedBox(height: 14), _historyCard()],
           if (_showOverview && account != null) ...[
             const SizedBox(height: 14),
             _privateKeyCard(),
           ],
+          if (_showActivity) ...[const SizedBox(height: 14), _historyCard()],
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../networks.dart';
+import '../widgets/swap_network_menu.dart';
 import 'common.dart';
 import 'solana_page.dart';
 import 'ton_page.dart';
@@ -49,7 +50,10 @@ class NativeSwapPage extends StatelessWidget {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text('Swap · ${active.shortName}')),
+      appBar: AppBar(
+        title: Text('Swap · ${active.shortName}'),
+        actions: const [SwapNetworkMenu()],
+      ),
       body: content,
     );
   }

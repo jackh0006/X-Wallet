@@ -6,6 +6,7 @@ import 'package:wallet/wallet.dart';
 import 'package:web3dart/web3dart.dart';
 
 import '../app_state.dart';
+import '../widgets/swap_network_menu.dart';
 import '../dex_venues.dart';
 import '../fee_engine.dart';
 import '../models.dart';
@@ -1298,6 +1299,7 @@ class _SwapPageState extends State<SwapPage> {
       appBar: AppBar(
         title: const Text('Swap'),
         actions: [
+          const SwapNetworkMenu(),
           PopupMenuButton<int>(
             tooltip: 'Slippage tolerance',
             onSelected: (value) {
