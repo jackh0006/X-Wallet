@@ -39,3 +39,8 @@
 
 | LIM-034 | Solana, Tron and TON/Gram are listed under Settings → Networks as planned only. They have no key derivation, send, history or swap implementation yet. | Not implemented |
 | LIM-035 | XRP and UTXO networks are opened from Settings → Networks. Their pages no longer have local network switches; the selected network is fixed on entry. | UI decision; documented |
+| LIM-036 | A 3×3 pattern has less entropy than a long password. It is an app-lock convenience, not hardware-backed key isolation. The device-bound wrapper uses Argon2id + XChaCha20 and the same shared backoff, but a compromised OS can observe the pattern. | Documented residual risk |
+| LIM-037 | The Android ZXing QR scanner is compiled and unit-tested at the parser/channel boundary, but no physical camera scan was performed in this environment. Decoding is local; no camera frame is uploaded. | NOT TESTED on a physical device |
+| LIM-038 | Public cleartext HTTP RPC is an explicit opt-in and exposes requests to a network-path attacker. Literal link-local and documented cloud-metadata targets are blocked, but DNS rebinding or a hostile resolver is not proven blocked. | Documented residual risk |
+| LIM-039 | JSON-RPC over HTTP(S) is implemented. WebSocket JSON-RPC transport is not enabled in 2.19.0; a `wss://` URL may pass the pure URL policy but the client cannot use it as a WebSocket. | Not implemented |
+| LIM-040 | An EIP-681 token-transfer QR selects only a token already added to the wallet. An unknown token contract is reported and the recipient is filled without preparing a transfer; the token is never auto-imported from a QR. | Safety decision; documented |

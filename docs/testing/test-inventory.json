@@ -366,11 +366,11 @@
       "tests": 2
     },
     {
-      "lines": 287,
+      "lines": 311,
       "path": "test/node_manager_test.dart",
-      "sha256": "3c78e5e6cdc9ca48acd7420eb0001a7d50251bd6e25421adebc5bde59ad2d6fe",
+      "sha256": "d3844b6be7938b01ae4abbe69eedccb6b9f6a6d3dde45880ac94eb281374f05e",
       "tags": [],
-      "tests": 17
+      "tests": 19
     },
     {
       "lines": 70,
@@ -450,11 +450,11 @@
       "tests": 4
     },
     {
-      "lines": 43,
+      "lines": 75,
       "path": "test/qr_payload_test.dart",
-      "sha256": "579da5fe21048afdfe508cad9fc185c253cb4ad5835453302625728517609d2c",
+      "sha256": "2ddc86c2ce265fc0a2b133d4d43cda930062ca4503d2740ed8da5055653481fd",
       "tags": [],
-      "tests": 4
+      "tests": 8
     },
     {
       "lines": 56,
@@ -784,5 +784,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 707
+  "testCount": 713
 }

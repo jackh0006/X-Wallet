@@ -22,6 +22,10 @@
   “no live route” states.
 - Add an opt-in public HTTP RPC setting with a cleartext warning; HTTPS stays
   the default. Add Blockchair alongside BscScan/Etherscan on receipts.
+- Block IPv6 link-local, IPv4/IPv6 cloud-metadata endpoints and IPv4-mapped
+  metadata addresses in the RPC URL policy, even when public HTTP is enabled.
+- Parse EIP-681 token-transfer QRs by the `address` recipient and the token
+  contract; reject non-payment contract calls instead of prefilling a send.
 - Show approximate USD network fees for swap and transfer, plus fiat values
   for canonical send/swap amounts.
 - Reduce the permanent bottom bar to Home, Swap, Activity and Settings while

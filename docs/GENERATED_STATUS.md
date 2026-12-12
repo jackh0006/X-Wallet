@@ -7,7 +7,7 @@ Regenerate with `python3 scripts/generate_docs.py`.
 
 - Version: `2.19.0+51`
 - Exact source commit: recorded in `release/evidence.json` when a release bundle is published. It is deliberately not embedded here, because a document cannot contain the hash of the commit that contains it.
-- Status: **INCOMPLETE**
+- Status: **VERIFIED FOR TESTING**
 
 Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY VERIFIED` means source checks passed but a release-only check is missing; `INCOMPLETE` means a required result is absent; `FAILED` means a recorded check or artifact failed.
 
@@ -24,7 +24,7 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 ## Test inventory
 
 - Test files: **108**
-- Test/testWidgets declarations: **707**
+- Test/testWidgets declarations: **713**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 
@@ -32,11 +32,40 @@ A declaration count is not a pass count. Pass/fail evidence comes only from a co
 
 ## Recorded checks for this commit
 
-No committed evidence bundle names this commit. **NOT TESTED / INCOMPLETE.**
+| Check | Exit | Duration (s) | Required | Log SHA-256 |
+|---|---|---|---|---|
+| android-inventory | 0 | 7.592 | yes | 11fe89d6239b674a |
+| apk-build | 0 | 2176.361 | yes | 56df7628e6a904f8 |
+| apk-signature | 0 | 5.871 | yes | 8f31c9ec3dc59fdb |
+| branding | 0 | 11.495 | yes | 132fc95caa1935f0 |
+| cold-signature | 0 | 10.948 | yes | 5575c271e9b604d3 |
+| deb-build | 0 | 194.086 | yes | 44adff76b74f8942 |
+| deb-signature | 0 | 0.254 | yes | 3ffa03d230e5846f |
+| dependency-audit | 0 | 18.38 | yes | 531db7f60a49620c |
+| formatting | 0 | 7.642 | yes | c9dc4850276fd4f1 |
+| free-product | 0 | 8.487 | yes | 50b94ae3fc773193 |
+| full-test-suite | 0 | 1650.136 | yes | 4bc115013706df07 |
+| install-smoke | 0 | 1631.107 | yes | 4df7e0ad51e11246 |
+| license-inventory | 0 | 0.272 | yes | 97413597b9d7b15f |
+| release-evidence | 0 | 0.074 | yes | 0584d1ae1e3eae4f |
+| release-signing-tests | 0 | 2.334 | yes | f391cd66c221fefb |
+| reproducibility | 0 | 346.612 | yes | 95caff763ca96798 |
+| sbom | 0 | 0.152 | yes | d093b0adaf796475 |
+| secret-scan | 0 | 11.965 | yes | 7ff728a5877b4846 |
+| security-mutation | 0 | 525.212 | yes | dc595e5123e2239d |
+| static-analysis | 0 | 26.343 | yes | 6a074e7ab9302156 |
+| test-inventory | 0 | 0.142 | yes | 1c8af78b96d21e83 |
+| token-sources | 0 | 40.745 | yes | ace937f0635a36e3 |
 
 ## Artifacts
 
-No release artifact is recorded for this commit. **NOT TESTED.**
+| Artifact | SHA-256 | Signed | Signature verified |
+|---|---|---|---|
+| artifacts-2.19.0/x-wallet-2.19.0-amd64.deb | a374a2d244736f470e21819b8ed65c6f22846d7902eb0ada42ce94c047d08624 | yes | yes |
+| artifacts-2.19.0/x-wallet-2.19.0-android-arm64.apk | 1af9458c8148886ea04462080a2deb30cef4c027c1cfaf92c8a828449eb819d2 | yes | yes |
+| artifacts-2.19.0/x-wallet-2.19.0-android-universal.apk | d52eff67b7f5d2e2650bf34f87aaacfd0f80ea54f2dc7cb8c6be3d7cdd8bec61 | yes | yes |
+| artifacts-2.19.0/x-wallet-2.19.0-docs.tar.gz | 84ab413b960b5dbb38e724764109bd42a6de9962c889768e5feb8ba8a36fa9d3 | no | NO |
+| artifacts-2.19.0/SBOM.json | 414c51d2f0a6c6bbc0697aa8aff2bef3bb64956252ba932854eaedb7bdfa6600 | no | NO |
 
 ## Android signing incident
 
@@ -85,7 +114,3 @@ Measured on: architecture=x86_64, cpuCount=2, dart=3.13.5, flutter=3.47.6 stable
 - Artifacts: `release/artifacts.json`
 - Test inventory: `docs/testing/test-inventory.json`
 - SBOM: `docs/SBOM.json`
-
-## Open gate problems
-
-- no committed evidence bundle for this version and source commit

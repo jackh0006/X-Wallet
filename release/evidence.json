@@ -1,35 +1,66 @@
 {
-  "artifactPathRecord": "x-wallet-1.6.2-amd64.deb (unsigned candidate), SBOM; no Android artifacts",
-  "artifactProvenance": "The .deb was built by scripts/build-deb.sh from 6414b90 with --dart-define=XWALLET_TESTNET_ONLY=true. It is UNSIGNED: the owner performs the signing ceremony in their own terminal and the AI never receives the key or its password.",
-  "artifactSha256": "650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710",
+  "artifactPathRecord": "artifacts-2.19.0/x-wallet-2.19.0-amd64.deb",
+  "artifactProvenance": "Built from the exact source commit in a clean detached worktree. The owner-supplied OpenPGP key and approved Android release certificate signed the artifacts. No wallet seed or wallet private key is part of the build.",
+  "artifactSha256": "a374a2d244736f470e21819b8ed65c6f22846d7902eb0ada42ce94c047d08624",
   "artifactSigned": true,
-  "artifactSourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
+  "artifactSourceCommit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
   "artifacts": [
     {
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
       "kind": "linux",
-      "name": "x-wallet-1.6.2-amd64.deb",
-      "sha256": "650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710",
+      "name": "x-wallet-2.19.0-amd64.deb",
+      "path": "artifacts-2.19.0/x-wallet-2.19.0-amd64.deb",
+      "sha256": "a374a2d244736f470e21819b8ed65c6f22846d7902eb0ada42ce94c047d08624",
       "signatureVerified": true,
       "signed": true
     },
     {
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "kind": "android",
+      "name": "x-wallet-2.19.0-android-arm64.apk",
+      "path": "artifacts-2.19.0/x-wallet-2.19.0-android-arm64.apk",
+      "sha256": "1af9458c8148886ea04462080a2deb30cef4c027c1cfaf92c8a828449eb819d2",
+      "signatureVerified": true,
+      "signed": true
+    },
+    {
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "kind": "android",
+      "name": "x-wallet-2.19.0-android-universal.apk",
+      "path": "artifacts-2.19.0/x-wallet-2.19.0-android-universal.apk",
+      "sha256": "d52eff67b7f5d2e2650bf34f87aaacfd0f80ea54f2dc7cb8c6be3d7cdd8bec61",
+      "signatureVerified": true,
+      "signed": true
+    },
+    {
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "kind": "docs",
+      "name": "x-wallet-2.19.0-docs.tar.gz",
+      "path": "artifacts-2.19.0/x-wallet-2.19.0-docs.tar.gz",
+      "sha256": "84ab413b960b5dbb38e724764109bd42a6de9962c889768e5feb8ba8a36fa9d3",
+      "signatureVerified": false,
+      "signed": false
+    },
+    {
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
       "kind": "sbom",
       "name": "SBOM.json",
-      "sha256": "f5aa484123fc5dfb4b050bbbe12be378cbe56495a2733d3cd9ff64201f4da2a9",
+      "path": "artifacts-2.19.0/SBOM.json",
+      "sha256": "414c51d2f0a6c6bbc0697aa8aff2bef3bb64956252ba932854eaedb7bdfa6600",
       "signatureVerified": false,
       "signed": false
     }
   ],
   "checks": [
     {
-      "command": "flutter analyze --no-pub",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 4.834,
+      "command": "bash scripts/test_android_inventory.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 7.592,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:16:25.880854Z",
-      "id": "static-analysis",
-      "log": "/tmp/opencode/evidence-1.6.2/static-analysis.log",
-      "logSha256": "b0bda16800606de4f0a9a8b5f7d4478ea4738c7491dbbd28763e053ddb007c80",
+      "finishedAt": "2026-12-12T13:59:47.383352Z",
+      "id": "android-inventory",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/android-inventory.log",
+      "logSha256": "11fe89d6239b674a40033e53c027bfd1fd3981e6d1d46cc6a5a066c4e018a286",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -38,21 +69,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:16:21.047297Z",
+      "startedAt": "2026-12-12T13:59:39.791171Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "bash scripts/test-suite.sh",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 912.888,
+      "command": "bash /tmp/opencode/xw-2.19.0/android-build.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 2176.361,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:31:40.080327Z",
-      "id": "full-test-suite",
-      "log": "/tmp/opencode/evidence-1.6.2/full-test-suite.log",
-      "logSha256": "e091fddb01c179612cff9e2db1d9981210d396747ce1d9cd526817236cd05c0b",
+      "finishedAt": "2026-12-12T16:03:59.570376Z",
+      "id": "apk-build",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/apk-build.record.log",
+      "logSha256": "56df7628e6a904f8d5b0fc6c458d61dec8a554f7b3ab05d0c340de80e5c7d4db",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -61,21 +92,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:16:27.192239Z",
+      "startedAt": "2026-12-12T15:27:43.226846Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "bash scripts/secret-scan.sh",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 4.304,
+      "command": "bash /tmp/opencode/xw-2.19.0/verify-apk.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 5.871,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:31:46.281448Z",
-      "id": "secret-scan",
-      "log": "/tmp/opencode/evidence-1.6.2/secret-scan.log",
-      "logSha256": "7ff728a5877b4846116a6f998866554a174b4630c36e76db4d52070b3f0e08ae",
+      "finishedAt": "2026-12-12T16:07:37.739838Z",
+      "id": "apk-signature",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/apk-signature.log",
+      "logSha256": "8f31c9ec3dc59fdb39961c85453a3eb09b72b86e1813585f40b7d3b9dced62ed",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -84,20 +115,43 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:31:41.977119Z",
+      "startedAt": "2026-12-12T16:07:31.868354Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "bash -lc cd verification && npm ci --silent && npm run verify --silent",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 6.771,
+      "command": "python3 scripts/check_branding.py",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 11.495,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:31:54.280588Z",
+      "finishedAt": "2026-12-12T13:59:22.809291Z",
+      "id": "branding",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/branding.log",
+      "logSha256": "132fc95caa1935f0474338f41a6f5d5ee3dcc8052f99efeed824163c95fdd12d",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-12T13:59:11.314492Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
+    },
+    {
+      "command": "bash -lc cd verification && npm ci --silent && node verify.cjs",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 10.948,
+      "exitCode": 0,
+      "finishedAt": "2026-12-12T13:57:56.293976Z",
       "id": "cold-signature",
-      "log": "/tmp/opencode/evidence-1.6.2/cold-signature.log",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/cold-signature.log",
       "logSha256": "5575c271e9b604d3995d6dfecfcfeb7b00bd0f6e05fef7a49893ba1cd90e342d",
       "machine": {
         "architecture": "x86_64",
@@ -107,7 +161,53 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:31:47.509553Z",
+      "startedAt": "2026-12-12T13:57:45.345693Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
+    },
+    {
+      "command": "bash /tmp/opencode/xw-2.19.0/build-deb-release.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 194.086,
+      "exitCode": 0,
+      "finishedAt": "2026-12-12T14:13:16.384253Z",
+      "id": "deb-build",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/deb-build.log",
+      "logSha256": "44adff76b74f894217d11067f525f02c23b9e528dcb178dbd5d1c66496dc9db6",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-12T14:10:02.297991Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
+    },
+    {
+      "command": "bash /tmp/opencode/xw-2.19.0/verify-deb-signature.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 0.254,
+      "exitCode": 0,
+      "finishedAt": "2026-12-12T14:15:17.459259Z",
+      "id": "deb-signature",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/deb-signature.log",
+      "logSha256": "3ffa03d230e5846fd1206ee5c961aafb521e0b9b023e24833b9e84a5c6ac54ff",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-12T14:15:17.205034Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
@@ -115,12 +215,12 @@
     },
     {
       "command": "python3 scripts/dependency-audit.py",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 6.026,
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 18.38,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:32:01.587166Z",
+      "finishedAt": "2026-12-12T13:58:16.476025Z",
       "id": "dependency-audit",
-      "log": "/tmp/opencode/evidence-1.6.2/dependency-audit.log",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/dependency-audit.log",
       "logSha256": "531db7f60a49620ca2633b95bcde030e9ea4984fb6ea2ed418fed511600906dc",
       "machine": {
         "architecture": "x86_64",
@@ -130,21 +230,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:31:55.561414Z",
+      "startedAt": "2026-12-12T13:57:58.096693Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "python3 scripts/sbom.py --out docs/SBOM.json",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 0.138,
+      "command": "bash -lc dart format --output=none --set-exit-if-changed lib test tool",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 7.642,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:32:02.970916Z",
-      "id": "sbom",
-      "log": "/tmp/opencode/evidence-1.6.2/sbom.log",
-      "logSha256": "2eae3b70d7706078af7362530e44bb910ed74cfb90b1f7cc7dcc70d460ce2997",
+      "finishedAt": "2026-12-12T13:59:56.741634Z",
+      "id": "formatting",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/formatting.log",
+      "logSha256": "c9dc4850276fd4f16e36633154871ae9deec6bffb64d91638ef596f1cd78e28d",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -153,21 +253,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:32:02.832778Z",
+      "startedAt": "2026-12-12T13:59:49.100014Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "python3 scripts/test_inventory.py --check",
-      "commit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
-      "durationSeconds": 0.233,
+      "command": "python3 scripts/check_free_product.py",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 8.487,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:40:56.541230Z",
-      "id": "test-inventory",
-      "log": "/tmp/opencode/evidence-1.6.2/test-inventory.log",
-      "logSha256": "7e1285c45d9a0a33b6034c712e81528fcc3bed3badd555eeddcdcbb94fc76c2a",
+      "finishedAt": "2026-12-12T13:59:33.389770Z",
+      "id": "free-product",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/free-product.log",
+      "logSha256": "50b94ae3fc77319391a6d9ed261d06374cf2cf110d5443701f714deb161f5415",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -176,21 +276,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:40:56.307901Z",
+      "startedAt": "2026-12-12T13:59:24.903267Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "python3 scripts/check_release_evidence.py",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 0.058,
+      "command": "bash /tmp/opencode/xw-2.19.0/full-suite-fresh.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 1650.136,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:32:05.740054Z",
-      "id": "release-evidence",
-      "log": "/tmp/opencode/evidence-1.6.2/release-evidence.log",
-      "logSha256": "3994d518c6a20854bd47f72cafd08c17c6c50c81a7c3a99cab1cf6b527705e22",
+      "finishedAt": "2026-12-12T14:08:53.053044Z",
+      "id": "full-test-suite",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/full-test-suite.log",
+      "logSha256": "4bc115013706df07fd47c10ae4ddf0c5a208bb18fa3839d1d8da33680182fb48",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -199,7 +299,30 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:32:05.681870Z",
+      "startedAt": "2026-12-12T13:41:22.929164Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
+    },
+    {
+      "command": "bash /tmp/opencode/xw-2.19.0/install-smoke-docker.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 1631.107,
+      "exitCode": 0,
+      "finishedAt": "2026-12-12T14:48:54.942240Z",
+      "id": "install-smoke",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/install-smoke.log",
+      "logSha256": "4df7e0ad51e11246cd403394c845be6df81c038621089edda71c869a641b6cf2",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-12T14:21:43.835652Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
@@ -207,13 +330,13 @@
     },
     {
       "command": "python3 scripts/license-check.py",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 0.604,
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 0.272,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:32:07.593896Z",
+      "finishedAt": "2026-12-12T13:58:26.726541Z",
       "id": "license-inventory",
-      "log": "/tmp/opencode/evidence-1.6.2/license-inventory.log",
-      "logSha256": "ab9b22cbedaa80d39baa88de903ce82c34004be60b57a50f36260d2db2832e07",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/license-inventory.log",
+      "logSha256": "97413597b9d7b15f8fc894b8cc6552cb1430dfb93ca45ca232e4d8cbbb3da1a3",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -222,21 +345,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:32:06.990028Z",
+      "startedAt": "2026-12-12T13:58:26.454207Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "bash scripts/build-deb.sh",
-      "commit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
-      "durationSeconds": 35.275,
+      "command": "python3 scripts/check_release_evidence.py",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 0.074,
       "exitCode": 0,
-      "finishedAt": "2026-12-01T03:17:34.781342Z",
-      "id": "deb-build",
-      "log": "/tmp/opencode/evidence-1.6.2/deb-build.log",
-      "logSha256": "4f36eace08ced79da13f643afc51a822b7cbcb54f58047068732d1a62019643f",
+      "finishedAt": "2026-12-12T14:09:37.197012Z",
+      "id": "release-evidence",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/release-evidence.log",
+      "logSha256": "0584d1ae1e3eae4fe5db2fbca77eec9867f6d50d3d8a6bb87c1873e363f4c957",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -245,21 +368,44 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-12-01T03:16:59.506269Z",
+      "startedAt": "2026-12-12T14:09:37.122913Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "bash scripts/reproducibility-check.sh 6414b909ccd051de3884c1eee1a53dec10a0f17b",
-      "commit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
-      "durationSeconds": 257.63,
+      "command": "bash scripts/test_release_signing.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 2.334,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:50:26.382326Z",
+      "finishedAt": "2026-12-12T13:59:37.625391Z",
+      "id": "release-signing-tests",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/release-signing-tests.log",
+      "logSha256": "f391cd66c221fefbdc188116b604ebfea3d50f58a86084bedecc08e6ac831999",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-12T13:59:35.291037Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
+    },
+    {
+      "command": "bash /tmp/opencode/xw-2.19.0/repro-mainnet.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 346.612,
+      "exitCode": 0,
+      "finishedAt": "2026-12-12T14:56:01.910467Z",
       "id": "reproducibility",
-      "log": "/tmp/opencode/evidence-1.6.2/reproducibility.log",
-      "logSha256": "bd6acee4a659d17b442d1f929f224020f47de00f6538d4dc8be9a5981cacafa3",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/reproducibility.log",
+      "logSha256": "95caff763ca96798eab3e3f8f6146fd1dd1ed76674e5f14ef989cebf38129e26",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -268,21 +414,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:46:08.762109Z",
+      "startedAt": "2026-12-12T14:50:15.298312Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "python3 scripts/security_mutation_check.py metadata-schema socks-hostname-rejection",
-      "commit": "ea5672e6cbb3b23d6fc995f9989c8ca8fff50f54",
-      "durationSeconds": 93.522,
+      "command": "python3 scripts/sbom.py --out docs/SBOM.json",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 0.152,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:33:42.407046Z",
-      "id": "mutation-targeted",
-      "log": "/tmp/opencode/evidence-1.6.2/mutation-targeted.log",
-      "logSha256": "568e2fbae231f519724eaf835697e52170b1620752abb4b07de75a8836151eba",
+      "finishedAt": "2026-12-12T14:09:34.311157Z",
+      "id": "sbom",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/sbom.log",
+      "logSha256": "d093b0adaf7964756f57e08551d404c0f2d1f8bea5ee91e152d65b4da5d2660c",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -291,21 +437,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:32:08.884898Z",
+      "startedAt": "2026-12-12T14:09:34.159367Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "bash scripts/run-anvil-tests.sh",
-      "commit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
-      "durationSeconds": 38.904,
+      "command": "bash scripts/secret-scan.sh",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 11.965,
       "exitCode": 0,
-      "finishedAt": "2026-11-30T21:52:09.586368Z",
-      "id": "anvil-integration",
-      "log": "/tmp/opencode/evidence-1.6.2/anvil-integration.log",
-      "logSha256": "1d7130e5c760ea3d36472f79f0c13240a48010c8a79aedf17e98be1c93ca134a",
+      "finishedAt": "2026-12-12T13:57:43.662793Z",
+      "id": "secret-scan",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/secret-scan.log",
+      "logSha256": "7ff728a5877b4846116a6f998866554a174b4630c36e76db4d52070b3f0e08ae",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -314,21 +460,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-11-30T21:51:30.682655Z",
+      "startedAt": "2026-12-12T13:57:31.697896Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "bash scripts/package-smoke-proot.sh --deb /tmp/opencode/dist/x-wallet-1.6.2-amd64.deb --seconds 20",
-      "commit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
-      "durationSeconds": 330.422,
+      "command": "python3 scripts/security_mutation_check.py",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 525.212,
       "exitCode": 0,
-      "finishedAt": "2026-12-01T03:23:20.279985Z",
-      "id": "install-smoke",
-      "log": "/tmp/opencode/evidence-1.6.2/install-smoke.log",
-      "logSha256": "a8f39b60e9019af53169c92fe02acb668e58ae396bcc933a0c203f753749c92d",
+      "finishedAt": "2026-12-12T14:08:44.155378Z",
+      "id": "security-mutation",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/security-mutation.log",
+      "logSha256": "dc595e5123e2239db27ac8594c4e1f288af46ad90bd99596f95a2308f52352a0",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -337,21 +483,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-12-01T03:17:49.857827Z",
+      "startedAt": "2026-12-12T13:59:58.944339Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "bash scripts/package-smoke-proot.sh --deb /tmp/opencode/dist/x-wallet-1.6.2-amd64.deb --previous /tmp/opencode/prev/x-wallet-1.6.0-amd64.deb --seconds 20",
-      "commit": "f97de35d4ccf7298c90cb6d4ce862908806f82aa",
-      "durationSeconds": 327.255,
+      "command": "flutter analyze --no-pub",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 26.343,
       "exitCode": 0,
-      "finishedAt": "2026-12-01T03:33:28.652808Z",
-      "id": "install-upgrade",
-      "log": "/tmp/opencode/evidence-1.6.2/install-upgrade.log",
-      "logSha256": "9fafa74a7f4f0a0d480cb09c3b6b7bd43eacf3cb2b9d4736cf803303be61da97",
+      "finishedAt": "2026-12-12T14:09:32.831466Z",
+      "id": "static-analysis",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/static-analysis.log",
+      "logSha256": "6a074e7ab930215660a59085184c8074094e36536ca77012aefa4f7c7e30dc66",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -360,21 +506,21 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-12-01T03:28:01.397308Z",
+      "startedAt": "2026-12-12T14:09:06.488018Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     },
     {
-      "command": "scripts/verify-release-signature.sh --deb /home/mhh06/Downloads/X Wallet/x-wallet-1.6.2-amd64.deb --sums /home/mhh06/Downloads/X Wallet/SHA256SUMS --sig /home/mhh06/Downloads/X Wallet/SHA256SUMS.asc --fingerprint CC819EF5E109A1518E840379D8C0CEC84BCCE06B",
-      "commit": "951d24bfa2d683b8855fbaf8aed913840fd824fc",
-      "durationSeconds": 0.133,
+      "command": "python3 scripts/test_inventory.py --check",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 0.142,
       "exitCode": 0,
-      "finishedAt": "2026-12-01T03:45:31.483885Z",
-      "id": "deb-signature",
-      "log": "/tmp/opencode/evidence-1.6.2/deb-signature.log",
-      "logSha256": "b3f0fc34c4053b487fa13daebf16082b5179c2b889f252aa03440eeb1b150d52",
+      "finishedAt": "2026-12-12T14:09:54.361082Z",
+      "id": "test-inventory",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/test-inventory.log",
+      "logSha256": "1c8af78b96d21e83a9b246c380a5d9b385365790716876b5a8a08881f7125ec0",
       "machine": {
         "architecture": "x86_64",
         "cpuCount": 2,
@@ -383,44 +529,49 @@
         "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
       },
       "required": true,
-      "startedAt": "2026-12-01T03:45:31.350904Z",
+      "startedAt": "2026-12-12T14:09:54.219442Z",
+      "toolchain": {
+        "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
+        "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
+      }
+    },
+    {
+      "command": "python3 scripts/check_token_sources.py",
+      "commit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+      "durationSeconds": 40.745,
+      "exitCode": 0,
+      "finishedAt": "2026-12-12T13:59:09.423991Z",
+      "id": "token-sources",
+      "log": "/tmp/opencode/xw-2.19.0/ev-final2/token-sources.log",
+      "logSha256": "ace937f0635a36e380bc87a768c65b6aa115ef8faa4d227cb5780f13090034e4",
+      "machine": {
+        "architecture": "x86_64",
+        "cpuCount": 2,
+        "kernel": "7.0.0-43-generic",
+        "memoryBytes": 4042977280,
+        "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+      },
+      "required": true,
+      "startedAt": "2026-12-12T13:58:28.678684Z",
       "toolchain": {
         "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
         "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
       }
     }
   ],
-  "checksCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
-  "notes": [
-    "1.6.2 makes the testnet-only policy enforceable and moves the spending policy, session and signer-identity checks into the signing services.",
-    "The full suite executed 78 files with 0 failures, 0 skips and 0 timeouts.",
-    "The package was installed, launched, removed and reinstalled in a disposable Ubuntu 24.04 rootfs; that run found and closed a missing libegl1/libgles2 dependency.",
-    "Reproducibility was compared at one fixed path on one host; an independent machine rebuild is still required.",
-    "The upgrade path was exercised from the published v1.6.0 package after its recorded sha256 (b55d1f03...) matched: install 1.6.0, install 1.6.2 over it, confirm the user-data marker survives, launch, uninstall and reinstall."
-  ],
-  "pendingReleaseChecks": [
-    {
-      "id": "android-artifact",
-      "reason": "Android release artifacts require the owner-managed keystore, BNB_RELEASE_OWNER_APPROVED=1 and the incident record. Not built here."
-    }
-  ],
-  "problems": [
-    "No independent professional audit.",
-    "No physical Android device, screen-reader session or two-device signing trial.",
-    "Token-unit and cumulative spending limits are not enforced.",
-    "Findings F1 (vault key hierarchy) and F4 (network isolation) remain open.",
-    "Android artifacts are not part of this release."
-  ],
+  "checksCommit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+  "notes": "Internal self-audit only; no independent third-party audit. Android camera/runtime was not tested on a physical device. Not a guarantee or approval for large amounts.",
+  "pendingReleaseChecks": [],
+  "problems": [],
   "schemaVersion": 1,
   "signature": {
-    "algorithm": "EdDSA",
+    "algorithm": "OpenPGP",
     "file": "SHA256SUMS.asc",
     "fingerprint": "CC819EF5E109A1518E840379D8C0CEC84BCCE06B",
     "keyId": "D8C0CEC84BCCE06B",
-    "sha256Signature": "4f74ffeb82fdb7d5aa2b16189a173afee9df40e7ff6d8206224c435d772a243f",
-    "verifiedBy": "scripts/verify-release-signature.sh on the Linux development host"
+    "sha256Signature": "4424645341eddcbe441fbc07100a644bf4a91c3dfaea159e79d56802cc611da5"
   },
-  "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
+  "sourceCommit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
   "status": "VERIFIED FOR TESTING",
-  "version": "1.6.2+20"
+  "version": "2.19.0+51"
 }

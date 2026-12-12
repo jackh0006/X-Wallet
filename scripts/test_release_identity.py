@@ -140,7 +140,17 @@ class SourceEvidenceTests(unittest.TestCase):
 class IdentityNegativeTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = Path(tempfile.mkdtemp(prefix="bnb-identity-test-"))
-        for name in FILES:
+        names = list(FILES)
+        # The fixture must contain the release note for the version currently
+        # in the manifest; otherwise a valid baseline can never pass.
+        try:
+            manifest = json.loads((ROOT / "release/manifest.json").read_text())
+            note = f"docs/releases/{str(manifest['version']).split('+', 1)[0]}.md"
+            if (ROOT / note).is_file():
+                names.append(note)
+        except (OSError, KeyError, json.JSONDecodeError):
+            pass
+        for name in names:
             source = ROOT / name
             target = self.temp / name
             target.parent.mkdir(parents=True, exist_ok=True)

@@ -1,19 +1,19 @@
 {
-  "archiveSha256": "d0e5dd2d3ade7c5ab7e96161e107b49dae6e778a777d730ab83af15ab1175d98",
-  "buildPath": "/tmp/opencode/repro-1.6.2-build (fixed path, same host)",
+  "archiveSha256": "e9c1c74ace152c925c12b5637ee65c8df789fcd9e073670604d796b2a9cce4d1",
+  "buildPath": "/tmp/bnb-repro-2.19.0 (fixed path, same host)",
   "constraint": "Two clean builds in the SAME fixed absolute path with SOURCE_DATE_EPOCH=0 and gzip -n produced identical archive hashes and file manifests. Different absolute paths are NOT guaranteed to match.",
   "environment": {
     "architecture": "x86_64",
     "dart": "3.13.5",
-    "dartDefine": "XWALLET_TESTNET_ONLY=true",
+    "dartDefine": "mainnet default (no XWALLET_TESTNET_ONLY define)",
     "flutter": "3.47.6 stable",
     "gzip": "gzip -n",
     "os": "Ubuntu 24.04",
     "sourceDateEpoch": 0
   },
-  "evidence": "/tmp/opencode/evidence-1.6.2/reproducibility.log",
+  "evidence": "/tmp/opencode/xw-2.19.0/ev-final2/reproducibility.log",
   "fileManifestsIdentical": true,
   "schemaVersion": 1,
-  "sourceCommit": "6414b909ccd051de3884c1eee1a53dec10a0f17b",
+  "sourceCommit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
   "status": "PASS_FIXED_PATH"
 }

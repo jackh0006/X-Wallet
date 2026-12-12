@@ -25,7 +25,7 @@
 | `session_lock_test.dart` | 6 | (light) | Local PASS | Monotonic idle lock, unlock reset and grace, keyboard activity, background-only |
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
 | `swap_test.dart` | 18 | (light) | Local PASS | V2 ABI, exact-input/output quotes, venue comparison, multi-DEX routers, bounded approvals, DEX signing guard and unlock gate |
-| `qr_payload_test.dart` | 4 | (light) | Local PASS | Plain address, EIP-681 chain/value, pay- URI, link query rejection |
+| `qr_payload_test.dart` | 8 | (light) | Local PASS | Plain address, EIP-681 chain/value, pay- URI, link query rejection |
 | `pattern_lock_test.dart` | 3 | (light) | Local PASS | Pattern validation, canonical drag encoding, short-drag rejection |
 | `usd_migration_test.dart` | 4 | (light) | Local PASS | One-time USD/testnet migration, fixed Binance pair parsing |
 | `xrp_test.dart` | 7 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
@@ -104,7 +104,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `tls_pinning_test.dart` | 7 | (light) | ✅ PASS | Standard validation + pin, pin cannot bypass CA/hostname, CONNECT refused |
 | `privacy_dialogs_test.dart` | 4 | (light) | Local PASS | Proxy/Tor options and external link warnings and cold-mode guard |
 | `nodes_test.dart` | 6 | (light) | ✅ PASS | Node book CRUD, enable/disable, reset, test checklist |
-| `node_manager_test.dart` | 17 | (light) | ✅ PASS | Pool selection, strict mode, import/export |
+| `node_manager_test.dart` | 19 | (light) | ✅ PASS | Pool selection, strict mode, import/export |
 | `ua_scrub_test.dart` | 5 | (light) | Local PASS | User-Agent scrub, cold-mode HTTP guard and in-flight cancellation |
 | `rpc_adversarial_test.dart` | 7 | (light) | Local PASS | Signing authorization, wrong chain, malformed RPC and URL policy |
 | `price_service_test.dart` | 9 | (light) | ✅ PASS | USD conversion, missing price, labels, CoinMarketCap and CoinGecko parsing |

@@ -1,49 +1,37 @@
 {
-  "candidate": "x-wallet-1.6.2-amd64.deb (sha256 650483f08b037c9a5e4a9fcd16ad4e16fb29d8ede732e6676ced66b1a022a710)",
-  "durationSeconds": 330,
-  "history": [
-    {
-      "note": "Historical evidence for the 1.6.0 package only.",
-      "runId": 43139440335,
-      "runner": "GitHub Actions ubuntu-24.04",
-      "sourceCommit": "8d7ec1239cebbc5de8c6945f7c0c337a5315544d",
-      "status": "PASS",
-      "version": "1.6.0+18"
-    }
-  ],
+  "candidate": "x-wallet-2.19.0-amd64.deb (sha256 a374a2d244736f470e21819b8ed65c6f22846d7902eb0ada42ce94c047d08624)",
+  "durationSeconds": 1631,
   "limitations": [
-    "Xvfb smoke only; no full interactive UI walkthrough",
-    "No Debian/Fedora install test",
-    "No upgrade-from-previous-version fixture in this run"
+    "Xvfb smoke only; no interactive UI walkthrough",
+    "One clean Ubuntu 24.04 container, not Debian/Fedora",
+    "The launch check proves the binary stays alive; it does not prove every screen"
   ],
-  "log": "/tmp/opencode/evidence-1.6.2/install-smoke.log",
-  "notes": "This run found and fixed a real packaging defect: the .deb did not depend on libegl1 or libgles2, so the app aborted at launch on a clean system. The dependencies are now declared and this fresh-rootfs run installs only declared dependencies.",
-  "runId": 20261201,
-  "runner": "proot Ubuntu 24.04.5 base rootfs on the Linux development host (disposable, no root, no Docker)",
+  "log": "/tmp/opencode/xw-2.19.0/ev-final2/install-smoke.log",
+  "notes": "The container started from the local x-wallet-smoke:24.04 base image. apt resolved the package's declared dependencies. The previous package was verified against the published v2.18.5 SHA256SUMS and OpenPGP signature before use.",
+  "runId": 1797085365,
+  "runner": "Docker x-wallet-smoke:24.04 clean Ubuntu 24.04 rootfs, host network, IPv4 apt",
   "schemaVersion": 1,
-  "script": "scripts/package-smoke-proot.sh -> scripts/package-smoke.sh",
-  "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d",
+  "script": "scripts/package-smoke.sh",
+  "sourceCommit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
   "status": "PASS",
   "steps": {
-    "desktopEntry": "PASS - /usr/share/applications entry installed",
-    "install": "PASS - apt resolved every declared dependency",
+    "candidateInstall": "PASS - x-wallet 2.19.0 installed by apt",
+    "dependencyClosure": "PASS - all declared dependencies installed from a clean base",
+    "desktopEntry": "PASS - package installed its desktop entry and icons",
     "launchXvfb20s": "PASS - still running after 20 s",
-    "prerequisites": "PASS - xvfb, xauth, ca-certificates, curl installed inside the rootfs",
     "reinstall": "PASS",
-    "uninstall": "PASS - binary absent afterwards"
+    "uninstall": "PASS - binary absent afterwards",
+    "upgradeFromSignedPrevious": "PASS - 2.18.5 replaced by 2.19.0"
   },
   "upgradeRun": {
-    "durationSeconds": 327,
-    "log": "/tmp/opencode/evidence-1.6.2/install-upgrade.log",
-    "previous": "x-wallet-1.6.0-amd64.deb (sha256 b55d1f037c3bf71557878329252a57142c782d54aa870d674be0d8e78f6688ef, verified against the published release)",
+    "previous": "x-wallet-2.18.5-amd64.deb (SHA256SUMS and OpenPGP signature verified)",
     "status": "PASS",
     "steps": {
-      "dataMarkerPreserved": "PASS",
-      "installPrevious": "PASS - 1.6.0 installed in the fresh rootfs",
-      "launchXvfb20s": "PASS",
-      "reinstall": "PASS",
-      "uninstall": "PASS",
-      "upgrade": "PASS - 1.6.2 replaced 1.6.0"
+      "installPrevious": "PASS - x-wallet 2.18.5",
+      "upgrade": "PASS - x-wallet 2.19.0",
+      "userDataMarkerPreserved": "PASS",
+      "launchXvfb20s": "PASS"
     }
-  }
+  },
+  "version": "2.19.0+51"
 }

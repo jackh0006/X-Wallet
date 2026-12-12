@@ -7,8 +7,8 @@
   },
   "evidenceBundle": {
     "path": "release/evidence.json",
-    "sha256": "75be9838eea60193515d9aa66f18100696b206858fdeb84c0263c5a2615223a7",
-    "sourceCommit": "e1b23e1e203eeefe6e602f66bfc18e333b85e75d"
+    "sha256": "3cf5412bdf4b64eba3124f36e6e5a638f8633f4eb7f1ba77166d6bf83e578f13",
+    "sourceCommit": "9009e93adc49d09e9078ff9af93f32306e8efcfd"
   },
   "generatedFrom": "working-tree source facts; the exact commit is bound by release/evidence.json",
   "knownLimitations": "docs/KNOWN_LIMITATIONS.md",
@@ -33,7 +33,7 @@
     "matches": true,
     "path": "docs/testing/test-inventory.json",
     "recordedFiles": 108,
-    "sha256": "567ff8ba11a95873c35285f2d4a35f5acf4e26b4e31a067ea83985db6a4828cf"
+    "sha256": "f4538b4aac5876dec104a5b3f05cec84541a0fe721d06d67c5820244b2c95867"
   },
   "toolchain": {
     "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
