@@ -12,6 +12,7 @@ import '../token_registry.dart';
 import '../widgets/network_badge.dart';
 import 'common.dart';
 import 'native_home_card.dart';
+import 'pattern_dialogs.dart';
 import 'vault_actions.dart';
 import 'swap_page.dart';
 import 'wallet_page.dart';
@@ -40,14 +41,20 @@ class _HomePageState extends State<HomePage>
   void initState() {
     super.initState();
     appState.addListener(_onStateChanged);
+    PriceService.instance.addListener(_onPricesChanged);
     _dataKey = _currentDataKey();
     _refresh();
+  }
+
+  void _onPricesChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _stateDebounce?.cancel();
     appState.removeListener(_onStateChanged);
+    PriceService.instance.removeListener(_onPricesChanged);
     super.dispose();
   }
 
@@ -57,6 +64,7 @@ class _HomePageState extends State<HomePage>
   String _currentDataKey() =>
       '${appState.unlocked}|${appState.address}|${appState.activeNetwork.key}|'
       '${appState.rpc.network}|${appState.nativeEndpointRevision}|'
+      '${appState.walletModeIndex}|'
       '${appState.rpc.configuredRpc}|${appState.dataRevision}';
 
   void _onStateChanged() {
@@ -82,6 +90,20 @@ class _HomePageState extends State<HomePage>
         _nonce = null;
         _block = null;
         _error = null;
+        _loading = false;
+      });
+      return;
+    }
+    // Cold signer mode is intentionally offline. Do not attempt balances or
+    // prices, and do not surface a raw "cold mode blocks request" exception on
+    // Home; the cold-mode card explains the state and offers a safe switch.
+    if (appState.coldMode) {
+      setState(() {
+        _balances = null;
+        _nonce = null;
+        _block = null;
+        _error = null;
+        _loading = false;
       });
       return;
     }
@@ -96,7 +118,7 @@ class _HomePageState extends State<HomePage>
       _error = null;
     });
     try {
-      if (appState.showUsd) {
+      if (appState.showUsd && !appState.coldMode) {
         unawaited(PriceService.instance.refresh());
       }
       final balances = await loadBalances(appState.address!);
@@ -232,6 +254,10 @@ class _HomePageState extends State<HomePage>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
+            if (appState.coldMode) ...[
+              _coldModeCard(),
+              const SizedBox(height: 14),
+            ],
             if (active.isEvm) ...[
               if (!appState.unlocked)
                 _welcomeCard()
@@ -250,6 +276,10 @@ class _HomePageState extends State<HomePage>
                   animation: PriceService.instance,
                   builder: (context, _) => _assetsCard(),
                 ),
+                if (appState.hasVault && !appState.usePin) ...[
+                  const SizedBox(height: 14),
+                  _patternCard(),
+                ],
               ],
               const SizedBox(height: 14),
               _storyCard(rpc),
@@ -717,6 +747,27 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  Future<void> _forgotVaultPassword(BuildContext context) async {
+    final confirmed = await promptText(
+      context,
+      title: 'Vault password cannot be recovered',
+      label: 'Type ERASE to reset this device',
+      validator: (value) =>
+          value.trim() == 'ERASE' ? null : 'Type ERASE exactly.',
+    );
+    if (confirmed == null || !context.mounted) return;
+    final leftovers = await appState.eraseAll();
+    if (!context.mounted) return;
+    if (leftovers.isEmpty) {
+      showInfo(
+        context,
+        'The old vault was erased. Create a new vault to continue.',
+      );
+    } else {
+      showError(context, 'Could not erase: ${leftovers.join(', ')}');
+    }
+  }
+
   Widget _welcomeCard() {
     return InfoCard(
       child: Column(
@@ -757,6 +808,11 @@ class _HomePageState extends State<HomePage>
               ),
             ),
           ),
+          if (appState.hasVault)
+            TextButton(
+              onPressed: () => _forgotVaultPassword(context),
+              child: const Text('Forgot vault password?'),
+            ),
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
@@ -870,7 +926,11 @@ class _HomePageState extends State<HomePage>
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              _loading ? 'Loading…' : (total == null ? '—' : usdLabel(total)),
+              _loading
+                  ? 'Loading…'
+                  : appState.coldMode
+                  ? 'Offline'
+                  : (total == null ? '—' : usdLabel(total)),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 40,
@@ -991,6 +1051,22 @@ class _HomePageState extends State<HomePage>
 
   Widget _assetsCard() {
     final scheme = Theme.of(context).colorScheme;
+    if (appState.coldMode) {
+      return InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const CardTitle('Assets'),
+            const SizedBox(height: 8),
+            Text(
+              'Balances and USD values are offline in cold mode. Switch to the '
+              'hot wallet when you need online data.',
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
     final tokens = [
       TokenInfo(
         symbol: appState.rpc.chain.nativeSymbol,
@@ -1016,6 +1092,26 @@ class _HomePageState extends State<HomePage>
             ),
           ),
           const SizedBox(height: 6),
+          if (PriceService.instance.lastError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, size: 15, color: scheme.error),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Prices unavailable: ${PriceService.instance.lastError}',
+                      style: TextStyle(fontSize: 11, color: scheme.error),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => PriceService.instance.refresh(force: true),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
           if (_loading)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 22),
@@ -1048,17 +1144,131 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  Widget _coldModeCard() {
+    final scheme = Theme.of(context).colorScheme;
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.ac_unit_rounded, color: scheme.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Cold signer mode is on',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Balances, USD prices and swaps are intentionally offline in cold '
+            'mode. To use them, switch to the hot wallet. The current signing '
+            'keys are cleared first, so you will unlock again.',
+            style: TextStyle(fontSize: 12.5, color: Color(0xFF6E6E6E)),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _goOnline,
+            icon: const Icon(Icons.wifi),
+            label: const Text('Switch to hot wallet'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _goOnline() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Switch to hot wallet?'),
+        content: const Text(
+          'Cold mode deliberately blocks the internet. Switching clears the '
+          'current signing keys from memory; unlock a wallet again to use '
+          'balances, USD prices, sends and swaps.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Stay offline'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Switch to hot wallet'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await appState.setWalletMode(0);
+    if (mounted) {
+      showInfo(context, 'Hot wallet mode is on. Unlock a wallet to go online.');
+    }
+  }
+
+  Widget _patternCard() {
+    return InfoCard(
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              Icons.gesture_rounded,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Lock with a pattern',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Draw a pattern to reopen the app. The vault stays open while '
+                  'you use the wallet.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF6E6E6E)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(onPressed: _setPattern, child: const Text('Set')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _setPattern() async {
+    final pattern = await showPatternSetupDialog(context);
+    if (pattern == null || !mounted) return;
+    try {
+      await appState.setPatternLock(pattern);
+      if (mounted) showInfo(context, 'Pattern lock set.');
+    } catch (error) {
+      if (mounted) showError(context, error);
+    }
+  }
+
   Widget _assetTile(TokenInfo token) {
     final scheme = Theme.of(context).colorScheme;
     final raw = _balances![token.symbol];
     final unavailable = raw == null || raw < BigInt.zero;
+    final price = PriceService.instance.price(TokenRegistry.of(token).symbol);
     final usd = unavailable
         ? null
-        : PriceService.instance.usdValue(
-            raw,
-            token.decimals,
-            PriceService.instance.price(TokenRegistry.of(token).symbol),
-          );
+        : PriceService.instance.usdValue(raw, token.decimals, price);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
@@ -1098,14 +1308,14 @@ class _HomePageState extends State<HomePage>
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (usd != null)
-                Text(
-                  usdLabel(usd),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
+              Text(
+                usd != null
+                    ? usdLabel(usd)
+                    : (unavailable
+                          ? '—'
+                          : (price == null ? 'No market price' : '—')),
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              ),
             ],
           ),
         ],

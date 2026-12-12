@@ -3,6 +3,7 @@ import 'package:bnb_wallet_gui/main.dart';
 import 'package:bnb_wallet_gui/screens/common.dart';
 import 'package:bnb_wallet_gui/rpc_story.dart';
 import 'package:bnb_wallet_gui/storage.dart';
+import 'package:bnb_wallet_gui/widgets/pattern_pad.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -83,5 +84,40 @@ void main() {
     await tester.pump();
 
     expect(find.text('Enter your PIN to continue'), findsOneWidget);
+  });
+
+  testWidgets(
+    'app lock screen shows the pattern pad when pattern is selected',
+    (tester) async {
+      await bootstrap();
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await appState.setUsePattern(true);
+      await tester.pumpWidget(const XWalletApp());
+      await tester.pump();
+
+      expect(find.byType(PatternPad), findsOneWidget);
+      expect(find.text('Draw your pattern to continue'), findsOneWidget);
+    },
+  );
+
+  testWidgets('cold mode Home is explicitly offline, not a price error', (
+    tester,
+  ) async {
+    await bootstrap();
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await appState.setWalletMode(1);
+    appState.lockForTest();
+    appState.unlockApp();
+    appState.focusTab(0);
+    await tester.pumpWidget(const XWalletApp());
+    await tester.pump();
+
+    expect(find.text('Cold signer mode is on'), findsOneWidget);
+    expect(find.textContaining('Prices unavailable:'), findsNothing);
+    await appState.setWalletMode(0);
   });
 }

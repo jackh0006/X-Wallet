@@ -3,6 +3,17 @@
 All notable changes to this wallet. Dates in 2026; releases identify their
 supported artifacts explicitly.
 
+## 2.19.0+51 — pattern lock, USD reliability, exact-output swap
+
+- 3×3 pattern app lock with Argon2id, backoff and optional wipe.
+- Vault session survives wallet switches and app-lock background transitions;
+  the settings/vault password remains the cold-start root.
+- One-time USD/testnet migration, encrypted last-price cache, faster provider
+  fallback, and Home repaint when prices arrive.
+- Exact-output V2 swaps with maximum-input approvals, plus USD network fees in
+  swap and transfer reviews.
+- Four permanent bottom-bar destinations; EVM-only release scope.
+
 ## 2.9.0+33 — native TON + USDT jetton
 
 - TON v4R2 wallet, send, history, private key, node test.

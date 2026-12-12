@@ -2476,6 +2476,7 @@ class AppStorage {
       'tor_bridge_type',
       'tor_bridge_lines',
       'strict_node',
+      'allow_insecure_http',
       'node_warned',
       'token_user_sources',
       'hidden_tokens',
@@ -2493,7 +2494,10 @@ class AppStorage {
     for (final task in [
       clearAllExplorerKeys,
       clearAllPriceApiKeys,
+      clearPriceCache,
       clearPinHash,
+      clearPatternHash,
+      clearPatternUnlock,
       clearDeviceSecret,
       clearBackoffState,
       clearNodeSecrets,
@@ -2507,13 +2511,30 @@ class AppStorage {
     return leftovers;
   }
 
-  // ---- optional app lock PIN (Argon2id hash, never the PIN itself) ----
+  // ---- optional app lock PIN/pattern (Argon2id hash, never the secret) ----
 
   static Future<String?> getPinHash() => _secure.read(key: 'app_lock_pin_hash');
   static Future<void> setPinHash(String value) =>
       _secure.write(key: 'app_lock_pin_hash', value: value);
   static Future<void> clearPinHash() =>
       _secure.delete(key: 'app_lock_pin_hash');
+
+  static Future<String?> getPatternHash() =>
+      _secure.read(key: 'app_lock_pattern_hash');
+  static Future<void> setPatternHash(String value) =>
+      _secure.write(key: 'app_lock_pattern_hash', value: value);
+  static Future<void> clearPatternHash() =>
+      _secure.delete(key: 'app_lock_pattern_hash');
+
+  /// Encrypted settings password for pattern cold-start unlock. It is an
+  /// Argon2id + XChaCha20 envelope bound to the device secret; the clear
+  /// password never leaves this secure-storage value.
+  static Future<String?> getPatternUnlock() =>
+      _secure.read(key: 'app_lock_pattern_unlock');
+  static Future<void> setPatternUnlock(String value) =>
+      _secure.write(key: 'app_lock_pattern_unlock', value: value);
+  static Future<void> clearPatternUnlock() =>
+      _secure.delete(key: 'app_lock_pattern_unlock');
 
   // ---- device-bound secret (second vault key factor) ----
 
@@ -2851,6 +2872,39 @@ class AppStorage {
     }
   }
 
+  /// Last successful public price snapshot, encrypted by the platform keyring
+  /// / secure store. It contains fixed symbols and USD values only — never an
+  /// address, balance, vault or device identifier.
+  static const String _priceCacheKey = 'price_cache_v1';
+  static Future<String?> getPriceCacheJson() =>
+      _secure.read(key: _priceCacheKey);
+  static Future<void> setPriceCacheJson(String value) =>
+      _secure.write(key: _priceCacheKey, value: value);
+  static Future<void> clearPriceCache() => _secure.delete(key: _priceCacheKey);
+
+  /// One-time 2.19.0 migration. Earlier releases shipped USD off by default;
+  /// an old `false` should not keep the new default off forever.
+  static bool get usdDefaultV2Done => prefs.getBool('usd_default_v2') ?? false;
+  static Future<void> migrateUsdDefaultV2() async {
+    if (usdDefaultV2Done) return;
+    await setShowUsd(true);
+    await prefs.setBool('usd_default_v2', true);
+  }
+
+  /// One-time mainnet migration for mainnet-capable builds. Older 1.x/2.x
+  /// installs can retain a testnet selection even though the current release
+  /// hides testnets; that made every balance show “Testnet — no USD value”.
+  static bool get mainnetDefaultV2Done =>
+      prefs.getBool('network_mainnet_v2') ?? false;
+  static Future<void> migrateMainnetDefaultV2() async {
+    if (ChainPolicy.testnetOnly || mainnetDefaultV2Done) return;
+    final saved = prefs.getString('network');
+    if (saved == 'testnet' || saved == 'sepolia') {
+      await setNetwork(saved == 'sepolia' ? 'ethereum' : 'mainnet');
+    }
+    await prefs.setBool('network_mainnet_v2', true);
+  }
+
   static bool get torEnabled => prefs.getBool('tor_enabled') ?? false;
   static Future<void> setTorEnabled(bool value) =>
       prefs.setBool('tor_enabled', value);
@@ -3062,6 +3116,13 @@ class AppStorage {
   static bool get strictNode => prefs.getBool('strict_node') ?? false;
   static Future<void> setStrictNode(bool value) =>
       prefs.setBool('strict_node', value);
+
+  /// Explicit opt-in for cleartext public HTTP RPC endpoints. Off by default;
+  /// localhost/LAN/.onion HTTP remains allowed without this flag.
+  static bool get allowInsecureHttp =>
+      prefs.getBool('allow_insecure_http') ?? false;
+  static Future<void> setAllowInsecureHttp(bool value) =>
+      prefs.setBool('allow_insecure_http', value);
 
   /// §10f Wallet mode: 0=hot (normal), 1=cold (offline signer), 2=online (watch-only companion).
   static int get walletModeIndex => prefs.getInt('wallet_mode') ?? 0;

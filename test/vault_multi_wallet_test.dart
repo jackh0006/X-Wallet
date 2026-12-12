@@ -136,6 +136,44 @@ void main() {
     );
   });
 
+  test('an app-lock transition keeps the vault session open', () async {
+    await appState.saveVaultAccount(
+      'x',
+      label: 'Spending',
+      key: WalletCore.privateKeyFromHex(_keyA),
+    );
+    await appState.unlockVaultAccounts('x');
+    await appState.unlock(WalletCore.privateKeyFromHex(_keyA));
+    expect(appState.vaultUnlocked, isTrue);
+    expect(appState.unlocked, isTrue);
+
+    appState.lockSigningKeys(keepVaultSession: true);
+    expect(appState.unlocked, isFalse);
+    expect(appState.vaultUnlocked, isTrue);
+    expect(appState.vaultAccountAt(0).label, 'Spending');
+
+    appState.lock();
+    expect(appState.vaultUnlocked, isFalse);
+  });
+
+  test('a wallet-mode change drops the vault key cache', () async {
+    await appState.saveVaultAccount(
+      'x',
+      label: 'Spending',
+      key: WalletCore.privateKeyFromHex(_keyA),
+    );
+    await appState.unlockVaultAccounts('x');
+    expect(appState.vaultUnlocked, isTrue);
+
+    await appState.setWalletMode(2);
+    expect(appState.vaultUnlocked, isFalse);
+    expect(appState.privateKey, isNull);
+    expect(appState.mnemonic, isNull);
+
+    await appState.setWalletMode(0);
+    expect(appState.vaultUnlocked, isFalse);
+  });
+
   test('a vault key with an insignificant leading 00 byte unlocks', () async {
     final key = WalletCore.privateKeyFromHex(_keyA);
     final body = WalletCore.privateKeyHex(key).substring(2);

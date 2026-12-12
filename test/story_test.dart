@@ -40,7 +40,7 @@ void main() {
       rpc.clearStory();
       final result = await rpc.probeNode('http://bad.example');
       expect(result.ok, isFalse);
-      expect(result.reason, 'HTTPS only.');
+      expect(result.reason, 'Unsupported URL.');
       expect(rpc.story.where((l) => l.text.contains('HTTPS')), isNotEmpty);
     });
 

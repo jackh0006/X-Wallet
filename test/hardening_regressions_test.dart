@@ -218,6 +218,8 @@ void main() {
     });
 
     test('cold mode never refreshes prices', () async {
+      AppStorage.resetPreferencesForTest();
+      PriceService.instance.resetForTest();
       SharedPreferences.setMockInitialValues({
         'wallet_mode': 1,
         'show_usd': true,
@@ -226,6 +228,8 @@ void main() {
       await PriceService.instance.refresh(force: true);
       expect(PriceService.instance.fetchedAt, isNull);
       expect(PriceService.instance.usd, isEmpty);
+      expect(PriceService.instance.lastError, isNull);
+      expect(PriceService.instance.sourceLabel, 'offline');
     });
   });
 }

@@ -1,5 +1,5 @@
 {
-  "fileCount": 105,
+  "fileCount": 108,
   "files": [
     {
       "lines": 101,
@@ -104,9 +104,9 @@
       "tests": 8
     },
     {
-      "lines": 116,
+      "lines": 117,
       "path": "test/create_wallet_dialog_test.dart",
-      "sha256": "e759c79c3b0f570f86557cdec9864e6287c627d5a58cf38b8886b7c7be162c8d",
+      "sha256": "644b7153c9c187c0f7eb3ffd77aa089104e1f9d1eaccb73da60ef55521b39c48",
       "tags": [],
       "tests": 3
     },
@@ -202,9 +202,9 @@
       "tests": 10
     },
     {
-      "lines": 231,
+      "lines": 235,
       "path": "test/hardening_regressions_test.dart",
-      "sha256": "739f9d8a582b3fc1a28cf22a319369ec251ba0175c07ef8e33131df3d8072890",
+      "sha256": "06a84c6002a94aaee082f187415e2168ccacdb0915569cd299e3bb7cf5508b52",
       "tags": [],
       "tests": 11
     },
@@ -338,9 +338,9 @@
       "tests": 13
     },
     {
-      "lines": 309,
+      "lines": 313,
       "path": "test/navigation_flow_test.dart",
-      "sha256": "cd3abbe1122b995aced62a9b2d499dd8de6daeda4ec983ed1f1c631eae1d2968",
+      "sha256": "3f26e7cecbd8a5300de331142b6f3889b157bbfed5a2896003bab836a502f0db",
       "tags": [],
       "tests": 3
     },
@@ -366,9 +366,9 @@
       "tests": 2
     },
     {
-      "lines": 277,
+      "lines": 287,
       "path": "test/node_manager_test.dart",
-      "sha256": "215783028213285ba3b3be72e0aee596005930db7922690b3909ceaefc0af12c",
+      "sha256": "3c78e5e6cdc9ca48acd7420eb0001a7d50251bd6e25421adebc5bde59ad2d6fe",
       "tags": [],
       "tests": 17
     },
@@ -392,6 +392,13 @@
       "sha256": "bb30ceeea93a58254528d44b37e526b7d747760b245b5b2759db2e14af2a98fd",
       "tags": [],
       "tests": 5
+    },
+    {
+      "lines": 86,
+      "path": "test/pattern_lock_test.dart",
+      "sha256": "f15092a3ba5648a7d53413b568e0af5ca45c431c88e37ef5e2092c77e53a82cd",
+      "tags": [],
+      "tests": 3
     },
     {
       "lines": 126,
@@ -431,7 +438,7 @@
     {
       "lines": 81,
       "path": "test/privacy_startup_test.dart",
-      "sha256": "247fdb116737bf81155f6296a117e700176798ba8db716f24df145023a2bd7d3",
+      "sha256": "04dc3fc4da02b3aaf18c58148841913dce833f4877b7aed176ec5254ac953bbf",
       "tags": [],
       "tests": 2
     },
@@ -439,6 +446,13 @@
       "lines": 47,
       "path": "test/public_defaults_test.dart",
       "sha256": "d4fa8f61e03518a15b7b33676de669286f73fb6e3e811601d6e88b037e2af71d",
+      "tags": [],
+      "tests": 4
+    },
+    {
+      "lines": 43,
+      "path": "test/qr_payload_test.dart",
+      "sha256": "579da5fe21048afdfe508cad9fc185c253cb4ad5835453302625728517609d2c",
       "tags": [],
       "tests": 4
     },
@@ -550,11 +564,11 @@
       "tests": 10
     },
     {
-      "lines": 348,
+      "lines": 488,
       "path": "test/swap_test.dart",
-      "sha256": "13a6edab7e25ef3530615ee4aff21ac316fa07b98bc245c2981c33aa226e3502",
+      "sha256": "50e8fcf91d4b0833cc19a4da2527e0c21ff67d1013f7ec823b972d8f0e8eb3e2",
       "tags": [],
-      "tests": 13
+      "tests": 18
     },
     {
       "lines": 258,
@@ -634,6 +648,13 @@
       "tests": 5
     },
     {
+      "lines": 74,
+      "path": "test/usd_migration_test.dart",
+      "sha256": "930c405a2ff11642d290dd94cfd75d254bc67be15e62924504d3408dbd1a6282",
+      "tags": [],
+      "tests": 4
+    },
+    {
       "lines": 98,
       "path": "test/utxo_chain_config_test.dart",
       "sha256": "6e02c5e913afe23fc39745f4bf69e22372307a1b2c920edfe1e09a0a3749cdcd",
@@ -692,11 +713,11 @@
       "tests": 9
     },
     {
-      "lines": 175,
+      "lines": 213,
       "path": "test/vault_multi_wallet_test.dart",
-      "sha256": "b7e93a75abc55527356e06e90eb6b010ca59ee886b64fbc5418e910cf38077ab",
+      "sha256": "2ab5b6cd7d511ecbe78ca17407b568a23b1231c25e343940c5e9da4679848ed5",
       "tags": [],
-      "tests": 6
+      "tests": 8
     },
     {
       "lines": 63,
@@ -731,11 +752,11 @@
       "tests": 2
     },
     {
-      "lines": 87,
+      "lines": 123,
       "path": "test/widget_test.dart",
-      "sha256": "ec6c681563b33b711eb9c880925f024215a0c3f98c97b966e6fa2d6afa362216",
+      "sha256": "ae07f66f9e118ed7f55889c0719f26273fa1fe1a8da1ec5e574b38163f311acc",
       "tags": [],
-      "tests": 4
+      "tests": 6
     },
     {
       "lines": 79,
@@ -763,5 +784,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 687
+  "testCount": 707
 }

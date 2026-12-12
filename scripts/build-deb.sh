@@ -32,7 +32,7 @@ if [ "${XWALLET_TESTNET_ONLY:-0}" = "1" ]; then
   echo "Testnet-only chain allowlist enabled."
 fi
 if [ "${SKIP_FLUTTER_BUILD:-0}" != "1" ]; then
-  flutter build linux --release "${DART_DEFINES[@]}"
+  flutter build linux --release --no-pub "${DART_DEFINES[@]}"
 else
   echo "Using existing release bundle (SKIP_FLUTTER_BUILD=1)."
 fi

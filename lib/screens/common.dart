@@ -268,6 +268,17 @@ class NativeUsdText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (appState.coldMode) {
+      return Text(
+        'Offline in cold mode',
+        style:
+            style ??
+            TextStyle(
+              fontSize: 12.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+      );
+    }
     if (!appState.showUsd) {
       if (testnet) return const SizedBox.shrink();
       return TextButton.icon(

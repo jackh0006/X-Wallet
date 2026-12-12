@@ -32,7 +32,7 @@ run_one() {
   printf '\n==> %s (wall limit: %ss)\n' "$file" "$timeout_seconds"
   executed=$((executed + 1))
   timeout --signal=TERM --kill-after=15s "${timeout_seconds}s" \
-    flutter test --concurrency=1 --timeout="${timeout_seconds}s" "$file"
+    flutter test --no-pub --concurrency=1 --timeout="${timeout_seconds}s" "$file"
   local status=$?
   if [ "$status" -eq 0 ]; then
     passed=$((passed + 1))

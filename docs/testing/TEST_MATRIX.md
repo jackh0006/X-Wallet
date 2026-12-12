@@ -24,7 +24,10 @@
 | `socks_reply_test.dart` | 1 | (light) | PASS | SOCKS proxy reply address types |
 | `session_lock_test.dart` | 6 | (light) | Local PASS | Monotonic idle lock, unlock reset and grace, keyboard activity, background-only |
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
-| `swap_test.dart` | 13 | (light) | Local PASS | V2 ABI, multi-DEX routers, exact approvals, DEX signing guard and unlock gate |
+| `swap_test.dart` | 18 | (light) | Local PASS | V2 ABI, exact-input/output quotes, venue comparison, multi-DEX routers, bounded approvals, DEX signing guard and unlock gate |
+| `qr_payload_test.dart` | 4 | (light) | Local PASS | Plain address, EIP-681 chain/value, pay- URI, link query rejection |
+| `pattern_lock_test.dart` | 3 | (light) | Local PASS | Pattern validation, canonical drag encoding, short-drag rejection |
+| `usd_migration_test.dart` | 4 | (light) | Local PASS | One-time USD/testnet migration, fixed Binance pair parsing |
 | `xrp_test.dart` | 7 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
 | `networks_page_test.dart` | 2 | (light) | Local PASS | Network list and global workspace selection |
 | `native_key_import_test.dart` | 2 | (light) | Local PASS | 0x hex, bare hex and WIF private-key import validation |
@@ -66,10 +69,10 @@ paying for repeated 64 MiB derivations.
 
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
-| `hardening_regressions_test.dart` | 11 | (light) | ✅ PASS | Pending recovery state, cancel verification, approve spender, unlimited threshold, token spoofing, clipboard guard |
+| `hardening_regressions_test.dart` | 11 | (light) | ✅ PASS | Pending recovery state, cancel verification, approve spender, unlimited threshold, token spoofing, clipboard guard, cold-mode price gate |
 | `multi_vault_test.dart` | 8 | (light) | ✅ PASS | Three vaults, create/switch/rename/delete, password change, pending isolation |
 | `portable_backup_test.dart` | 5 | (light) | ✅ PASS | Round-trip, wrong password, tamper, truncation, fresh-device restore |
-| `privacy_startup_test.dart` | 2 | (light) | ✅ PASS | Tor transport rebuilt after init, USD prices off by default |
+| `privacy_startup_test.dart` | 2 | (light) | ✅ PASS | Tor transport rebuilt after init, USD prices on by default |
 | `node_secret_storage_test.dart` | 3 | (light) | ✅ PASS | Node credentials absent from plain prefs, export strips them, PIN fails closed |
 | `audit_regressions_test.dart` | 17 | (light) | Local PASS | BIP-39, EIP-55, PIN backoff, sender binding and cold token validation |
 | `erase_all_appstate_test.dart` | 1 | (light) | ✅ PASS | AppState.eraseAll completes without the process-lock deadlock and removes vault/log/drawer |
@@ -137,7 +140,7 @@ These tests are excluded from the default 47-file suite and run in the
 
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
-| `widget_test.dart` | 4 | (light) | ✅ PASS | App launch, home tab, app lock |
+| `widget_test.dart` | 6 | (light) | ✅ PASS | App launch, home tab, app lock |
 | `navigation_flow_test.dart` | 3 | (light) | ✅ PASS | Unlock→send, unlock→wallet, no save dialogs |
 | `settings_state_test.dart` | 5 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
@@ -147,7 +150,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `data_boundary_test.dart` | 5 | (light) | ✅ PASS | No telemetry/ads/AI SDK, no network in key modules, single HTTP choke point |
 | `password_strength_test.dart` | 5 | (light) | ✅ PASS | Very weak → Very strong scoring; any length is accepted |
 | `security_policy_test.dart` | 2 | (light) | ✅ PASS | 6-digit PIN policy, trivial PIN rejection, strong PIN acceptance |
-| `vault_multi_wallet_test.dart` | 6 | (test override) | ✅ PASS | Multiple wallets, one vault password, rename, remove, session cache |
+| `vault_multi_wallet_test.dart` | 8 | (test override) | ✅ PASS | Multiple wallets, one vault password, rename, remove, session cache, app-lock preservation and mode-change key drop |
 | `default_tokens_test.dart` | 5 | (light) | ✅ PASS | Canonical BSC USDT/USDC contracts and one-time default merge |
 | `cold_private_key_test.dart` | 3 | (light) | ✅ PASS | Private-key cold signing, wrong-key refusal, replay safety |
 | `legacy_migration_test.dart` | 2 | (light) | ✅ PASS | Legacy app-directory copy, no overwrite, 0600 device secret |

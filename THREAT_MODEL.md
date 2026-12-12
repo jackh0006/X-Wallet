@@ -28,6 +28,9 @@ policy, balances, recipients, activity history, release signing keys.
 
 - Argon2id + XChaCha20-Poly1305, device-bound vault layer.
 - Local-only keys, atomic storage, locks, auto-lock, screenshot blocking.
+- Pattern/PIN app lock for resume; the settings/vault password remains the
+  cold-start root, and an app-lock transition preserves the vault session only
+  while the process is alive.
 - Exact review, chain-ID binding, hold-to-confirm, spending freeze/allowlist/limit.
 - TLS validation, pinning, Tor/SOCKS/HTTP proxy, fail-closed routing.
 - Canonical token registry and unverified-lookalike warning.

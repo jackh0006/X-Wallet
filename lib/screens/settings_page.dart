@@ -42,6 +42,7 @@ import 'inspect_page.dart';
 import 'donations_dialog.dart';
 import 'logs_page.dart';
 import 'networks_page.dart';
+import 'pattern_dialogs.dart';
 import 'privacy_dialogs.dart';
 
 /// Describes when the global-route test does not represent the selected node.
@@ -1633,6 +1634,27 @@ class _SettingsPageState extends State<SettingsPage> {
                   : Color(0xFF808080),
             ),
           ),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Allow public HTTP RPC (insecure)'),
+            subtitle: const Text(
+              'Off by default. HTTPS, localhost/LAN and .onion HTTP do not '
+              'need this. A public http:// node sends requests in the clear; '
+              'use it only on a trusted network.',
+              style: TextStyle(fontSize: 12),
+            ),
+            value: appState.allowInsecureHttp,
+            onChanged: (value) async {
+              await appState.setAllowInsecureHttp(value);
+              if (mounted) setState(() {});
+            },
+            secondary: Icon(
+              Icons.http,
+              color: appState.allowInsecureHttp
+                  ? const Color(0xFFF0B90B)
+                  : const Color(0xFF808080),
+            ),
+          ),
           const SizedBox(height: 6),
           if (appState.currentNetworkNodes.isEmpty)
             const Text(
@@ -1696,11 +1718,15 @@ class _SettingsPageState extends State<SettingsPage> {
     final url = await promptText(
       context,
       title: 'Add node',
-      label: 'Address — https:// (or http:// for localhost/LAN/.onion)',
-      validator: (v) => nodeUrlAllowed(v.trim())
+      label: 'Address — https:// (http:// needs opt-in for public hosts)',
+      validator: (v) =>
+          nodeUrlAllowed(
+            v.trim(),
+            allowPublicHttp: AppStorage.allowInsecureHttp,
+          )
           ? null
-          : 'HTTPS is required. HTTP is allowed only for localhost, LAN, or a '
-                '.onion address reached over Tor.',
+          : 'Use HTTPS, localhost/LAN HTTP, or enable public HTTP in Settings '
+                'first.',
     );
     if (url == null || !mounted) return;
     if (!appState.isNodeWarned(url.trim())) {
@@ -2050,12 +2076,16 @@ class _SettingsPageState extends State<SettingsPage> {
                   final url = await promptText(
                     context,
                     title: 'Edit node',
-                    label: 'Address (https, or http for local/LAN/.onion)',
+                    label: 'Address (https://; HTTP needs opt-in for public hosts)',
                     initialValue: node.url,
-                    validator: (v) => nodeUrlAllowed(v.trim())
+                    validator: (v) =>
+                        nodeUrlAllowed(
+                          v.trim(),
+                          allowPublicHttp: AppStorage.allowInsecureHttp,
+                        )
                         ? null
-                        : 'HTTPS everywhere — HTTP only for localhost/LAN or '
-                              'a .onion address over Tor.',
+                        : 'Use HTTPS, localhost/LAN HTTP, or enable public '
+                              'HTTP in Settings first.',
                   );
                   if (url == null || !mounted) return;
                   try {
@@ -4011,7 +4041,11 @@ class _SettingsPageState extends State<SettingsPage> {
           SectionTitle('App lock'),
           const SizedBox(height: 8),
           const Text(
-            'Optional PIN or biometrics to reopen the app after it goes to the background.',
+            'Optional pattern, PIN or biometrics to reopen the app after it '
+            'goes to the background. Once a pattern is set, it can also unlock '
+            'the app after a full restart; the settings password remains the '
+            'fallback. The vault stays open while the app is running, so you '
+            'do not retype its password for every wallet.',
             style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 13),
           ),
           const SizedBox(height: 10),
@@ -4020,9 +4054,7 @@ class _SettingsPageState extends State<SettingsPage> {
             value: appState.usePin,
             onChanged: (value) async {
               if (value) {
-                final set = await _askSetPin(context);
-                if (!set || !context.mounted) return;
-                await appState.setUsePin(true);
+                await _chooseLockMethod();
               } else {
                 await appState.setUsePin(false);
               }
@@ -4036,16 +4068,33 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           if (appState.usePin) ...[
             const SizedBox(height: 4),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                appState.usePattern
+                    ? Icons.gesture_rounded
+                    : Icons.pin_outlined,
+              ),
+              title: Text(appState.usePattern ? 'Pattern lock' : 'PIN lock'),
+              subtitle: Text(
+                appState.usePattern
+                    ? 'Draw, then confirm. Six or more dots is stronger.'
+                    : 'Six or more digits, with rate limiting.',
+              ),
+              trailing: const Text('Change'),
+              onTap: _chooseLockMethod,
+            ),
             Text(
-              'Background lock is active.',
+              'Background lock is active. If you forget the pattern, close '
+              'and reopen the app and use the settings password.',
               style: TextStyle(color: Color(0xFF6E6E6E), fontSize: 12),
             ),
           ],
           const Divider(height: 26),
           SwitchListTile.adaptive(
-            title: const Text('Erase after 10 wrong PINs'),
+            title: const Text('Erase after 10 wrong pattern/PINs'),
             subtitle: const Text(
-              'The vault, PIN and device key are deleted. Only your paper '
+              'The vault, lock and device key are deleted. Only your paper '
               'recovery words can restore the wallet.',
             ),
             value: appState.wipeAfterFailures > 0,
@@ -4109,6 +4158,60 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _chooseLockMethod() async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('App lock method'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Pattern can unlock the app after a full restart while the '
+              'device key is available. The settings password remains the '
+              'fallback.',
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'pattern'),
+            child: const ListTile(
+              leading: Icon(Icons.gesture_rounded),
+              title: Text('Pattern'),
+              subtitle: Text('Draw a 3×3 pattern with at least 4 dots.'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'pin'),
+            child: const ListTile(
+              leading: Icon(Icons.pin_outlined),
+              title: Text('PIN'),
+              subtitle: Text('Six or more digits.'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'pattern') {
+      final pattern = await showPatternSetupDialog(context);
+      if (pattern == null || !mounted) return;
+      try {
+        await appState.setPatternLock(pattern);
+        if (mounted) showInfo(context, 'Pattern lock set.');
+      } catch (error) {
+        if (mounted) showError(context, error);
+      }
+      return;
+    }
+    final set = await _askSetPin(context);
+    if (!set || !mounted) return;
+    await appState.setUsePin(true);
   }
 
   Future<bool> _askSetPin(BuildContext context) async {

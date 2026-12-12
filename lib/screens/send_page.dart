@@ -21,6 +21,8 @@ import '../models.dart';
 import '../networks.dart';
 import '../send_intent.dart';
 import '../spending_policy.dart';
+import '../qr_payload.dart';
+import '../qr_scanner.dart';
 import '../token_logos.dart';
 import '../token_registry.dart';
 import '../tx_lifecycle.dart';
@@ -129,8 +131,13 @@ class _SendPageState extends State<SendPage>
     // lands in memory — the Shell's const children never rebuild themselves.
     _asset = _nativeAsset;
     appState.addListener(_onAppStateChanged);
+    PriceService.instance.addListener(_onPricesChanged);
     _refreshColdDesk();
     _loadAvailable();
+  }
+
+  void _onPricesChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onAppStateChanged() {
@@ -186,6 +193,7 @@ class _SendPageState extends State<SendPage>
   @override
   void dispose() {
     appState.removeListener(_onAppStateChanged);
+    PriceService.instance.removeListener(_onPricesChanged);
     _to.dispose();
     _amount.dispose();
     _suffix.dispose();
@@ -198,6 +206,50 @@ class _SendPageState extends State<SendPage>
   ];
 
   String get _assetDisplaySymbol => TokenRegistry.of(_asset).symbol;
+
+  Future<void> _scanRecipient() async {
+    if (!Platform.isAndroid) {
+      showInfo(
+        context,
+        'Camera scanning is available in the Android app. Paste the address '
+        'on this desktop build.',
+      );
+      return;
+    }
+    try {
+      final raw = await QrScanner.scan();
+      if (raw == null || !mounted) return;
+      final parsed = parseQrRecipient(raw);
+      if (parsed == null) {
+        showError(context, 'That QR does not contain a valid wallet address.');
+        return;
+      }
+      if (parsed.chainId != null && parsed.chainId != appState.rpc.chainId) {
+        showError(
+          context,
+          'That QR is for chain ${parsed.chainId}, but the wallet is on chain '
+          '${appState.rpc.chainId}. Switch networks before sending.',
+        );
+        return;
+      }
+      setState(() {
+        _to.text = parsed.address;
+        if (_asset.native && parsed.amountRaw != null) {
+          _amount.text = WalletCore.formatUnits(parsed.amountRaw!, 18);
+        }
+      });
+      if (!_asset.native && parsed.amountRaw != null) {
+        showInfo(
+          context,
+          'Address filled. The QR amount is in the native coin, so it was not '
+          'copied into a token amount.',
+        );
+      }
+    } catch (error) {
+      if (mounted) showError(context, error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -642,7 +694,12 @@ class _SendPageState extends State<SendPage>
             decoration: InputDecoration(
               labelText: tr(context, 'Recipient address'),
               hintText: tr(context, '0x…'),
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                tooltip: 'Scan QR (on-device camera)',
+                onPressed: _scanRecipient,
+                icon: const Icon(Icons.qr_code_scanner),
+              ),
             ),
             autocorrect: false,
             enableSuggestions: false,
@@ -959,101 +1016,107 @@ class _SendPageState extends State<SendPage>
     BigInt gasEstimate,
     BigInt gasLimit,
   ) {
+    unawaited(
+      PriceService.instance.ensurePrices([appState.rpc.chain.nativeSymbol]),
+    );
     return showDialog<_FeeChoice>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Network fee speed', style: TextStyle(fontSize: 18)),
-            const SizedBox(height: 6),
-            Text(
-              quote.reason,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12,
+      builder: (dialogContext) => AnimatedBuilder(
+        animation: PriceService.instance,
+        builder: (context, _) => SimpleDialog(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Network fee speed', style: TextStyle(fontSize: 18)),
+              const SizedBox(height: 6),
+              Text(
+                quote.reason,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Source: ${quote.sourceLabel} · confidence ${quote.confidence}'
-              '${quote.blockSeconds != null ? ' · newest blocks ≈ ${quote.blockSeconds!.toStringAsFixed(1)} s each' : ''}',
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              const SizedBox(height: 4),
+              Text(
+                'Source: ${quote.sourceLabel} · confidence ${quote.confidence}'
+                '${quote.blockSeconds != null ? ' · newest blocks ≈ ${quote.blockSeconds!.toStringAsFixed(1)} s each' : ''}',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          children: [
+            for (final preset in quote.presets)
+              SimpleDialogOption(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, _FeeChoice(preset, gasLimit)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            preset.recommended
+                                ? Icons.star
+                                : Icons.circle_outlined,
+                            size: 16,
+                            color: preset.recommended
+                                ? const Color(0xFFF0B90B)
+                                : Color(0xFF808080),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              preset.label,
+                              style: TextStyle(
+                                fontWeight: preset.recommended
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _feeLine(preset, gasEstimate),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                      if (preset.warning != null)
+                        Text(
+                          '⚠ ${preset.warning}',
+                          style: const TextStyle(
+                            color: Colors.orangeAccent,
+                            fontSize: 11,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            const Divider(),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () async {
+                  final custom = await _customFee(quote, gasEstimate, gasLimit);
+                  if (custom != null && dialogContext.mounted) {
+                    Navigator.pop(dialogContext, custom);
+                  }
+                },
+                icon: const Icon(Icons.tune, size: 16),
+                label: const Text('Advanced: enter my own fee'),
               ),
             ),
           ],
         ),
-        children: [
-          for (final preset in quote.presets)
-            SimpleDialogOption(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, _FeeChoice(preset, gasLimit)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          preset.recommended
-                              ? Icons.star
-                              : Icons.circle_outlined,
-                          size: 16,
-                          color: preset.recommended
-                              ? const Color(0xFFF0B90B)
-                              : Color(0xFF808080),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            preset.label,
-                            style: TextStyle(
-                              fontWeight: preset.recommended
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _feeLine(preset, gasEstimate),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                    if (preset.warning != null)
-                      Text(
-                        '⚠ ${preset.warning}',
-                        style: const TextStyle(
-                          color: Colors.orangeAccent,
-                          fontSize: 11,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          const Divider(),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () async {
-                final custom = await _customFee(quote, gasEstimate, gasLimit);
-                if (custom != null && dialogContext.mounted) {
-                  Navigator.pop(dialogContext, custom);
-                }
-              },
-              icon: const Icon(Icons.tune, size: 16),
-              label: const Text('Advanced: enter my own fee'),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1199,9 +1262,14 @@ class _SendPageState extends State<SendPage>
   String _feeLine(FeePreset preset, BigInt gasEstimate) {
     final rate = preset.maxFeePerGas;
     final expectedFee = gasEstimate * preset.expectedFeePerGas;
-    final response =
-        '${WalletCore.formatUnits(rate, 9)} gwei · ~${WalletCore.formatEther(expectedFee)} ${appState.rpc.chain.nativeSymbol} · ${preset.target}';
-    return response;
+    final nativePrice = PriceService.instance.price(
+      appState.rpc.chain.nativeSymbol,
+    );
+    final usd = PriceService.instance.usdValue(expectedFee, 18, nativePrice);
+    final usdText = usd == null ? '' : ' · ≈ ${usdLabel(usd)}';
+    return '${WalletCore.formatUnits(rate, 9)} gwei · '
+        '~${WalletCore.formatEther(expectedFee)} '
+        '${appState.rpc.chain.nativeSymbol} · ${preset.target}$usdText';
   }
 
   // ------------------------------------------------------------- send flow ---
@@ -1361,6 +1429,12 @@ class _SendPageState extends State<SendPage>
       rpc.note(picked.text, kind: picked.kind);
       final expectedFee = gasEstimate * selected.expectedFeePerGas;
       final maxFee = gasLimit * selected.maxFeePerGas;
+      final nativePrice = PriceService.instance.price(rpc.chain.nativeSymbol);
+      final feeUsd = PriceService.instance.usdValue(
+        expectedFee,
+        18,
+        nativePrice,
+      );
       // Required-native gate: amount (when native) plus the maximum reserved
       // gas cap — refuse before anything gets signed.
       final requiredNative = (_asset.native ? amount : BigInt.zero) + maxFee;
@@ -1530,7 +1604,8 @@ class _SendPageState extends State<SendPage>
                   'Gas simulation: ${gasEstimate.toString()} units · limit: ${gasLimit.toString()} (20% buffer)',
                 ),
                 Text(
-                  'Expected fee: ~${WalletCore.formatEther(expectedFee)} ${rpc.chain.nativeSymbol}',
+                  'Expected fee: ~${WalletCore.formatEther(expectedFee)} ${rpc.chain.nativeSymbol}'
+                  '${feeUsd == null ? '' : ' ≈ ${usdLabel(feeUsd)}'}',
                 ),
                 Text(
                   'Maximum reserved fee: ${WalletCore.formatEther(maxFee)} ${rpc.chain.nativeSymbol}',
@@ -2196,6 +2271,7 @@ class _SendPageState extends State<SendPage>
             : TxStage.included,
       );
       final explorerUrl = rpc.chain.explorerTx(hash);
+      final blockchairUrl = rpc.chain.blockchairTx(hash);
       final summary = StringBuffer()
         ..writeln(
           '${WalletCore.formatUnits(amount, assetDecimals)} ${TokenRegistry.of(_asset).symbol} → ${shortAddress(checksummed)}',
@@ -2208,7 +2284,13 @@ class _SendPageState extends State<SendPage>
           '${feeFromNode ? '' : ' (the node did not report the effective price; this is the fee you approved)'}',
         )
         ..writeln('Tx hash: $hash')
-        ..writeln('Explorer: $explorerUrl');
+        ..writeln('Explorer: $explorerUrl')
+        ..writeln(
+          'Status: ${success ? 'confirmed' : 'reverted'} · block $blockNumber',
+        )
+        ..writeln(
+          'Blockchair: ${blockchairUrl ?? 'not available for this chain'}',
+        );
       if (note != null) summary.writeln(note);
       if (!receiptSaved) {
         summary.writeln(
@@ -2278,6 +2360,20 @@ class _SendPageState extends State<SendPage>
                 icon: const Icon(Icons.open_in_new, size: 16),
                 label: const Text('Open in explorer'),
               ),
+              if (blockchairUrl != null)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(dialogContext);
+                    if (!context.mounted) return;
+                    if (!allowExternalNetwork(context)) return;
+                    final proceed = await confirmExternalExplorer(context);
+                    if (!proceed || !mounted) return;
+                    if (!allowExternalNetwork(context)) return;
+                    await launchUrl(Uri.parse(blockchairUrl));
+                  },
+                  icon: const Icon(Icons.travel_explore, size: 16),
+                  label: const Text('Blockchair'),
+                ),
             ],
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, 'receipt'),

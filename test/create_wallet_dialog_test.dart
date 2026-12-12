@@ -16,9 +16,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const XWalletApp());
     await tester.pumpAndSettle();
-    // The Shell may remember the Wallet tab from a previous test; tapping the
-    // label works whether it is selected (filled icon) or not.
-    await tester.tap(find.text('Wallet').last);
+    // The Wallet tab is no longer a permanent bottom-bar destination; it is
+    // still reachable from Home. Select it directly so this test exercises the
+    // wallet flow, not the navigation placement.
+    appState.focusTab(1);
     await tester.pumpAndSettle();
   }
 

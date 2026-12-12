@@ -4,6 +4,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,6 +17,15 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingSave: MethodChannel.Result? = null
     private var pendingSaveBytes: ByteArray? = null
     private var pendingOpen: MethodChannel.Result? = null
+    private var pendingScan: MethodChannel.Result? = null
+
+    private val scanLauncher =
+        registerForActivityResult(ScanContract()) { result ->
+            val pending = pendingScan
+            pendingScan = null
+            if (pending == null) return@registerForActivityResult
+            pending.success(result.contents)
+        }
 
     private val createDocument =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
@@ -110,5 +121,28 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.jackh0006.xwallet/qr",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "scan" -> {
+                    if (pendingScan != null) {
+                        result.error("busy", "A camera scan is already open.", null)
+                        return@setMethodCallHandler
+                    }
+                    pendingScan = result
+                    val options = ScanOptions()
+                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                        .setPrompt("Scan a wallet QR — decoded on this device")
+                        .setBeepEnabled(false)
+                        .setOrientationLocked(true)
+                        .setBarcodeImageEnabled(false)
+                    scanLauncher.launch(options)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 }

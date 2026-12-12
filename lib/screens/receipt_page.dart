@@ -44,6 +44,7 @@ class ReceiptPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final explorer = explorerUrl(receipt.network, '/tx/${receipt.hash}');
+    final blockchair = Chains.byKey(receipt.network).blockchairTx(receipt.hash);
     final success = receipt.status == 'success';
     return Scaffold(
       appBar: AppBar(title: const Text('Receipt')),
@@ -216,6 +217,12 @@ class ReceiptPage extends StatelessWidget {
                         icon: const Icon(Icons.open_in_new, size: 16),
                         label: const Text('Open explorer'),
                       ),
+                      if (blockchair != null)
+                        OutlinedButton.icon(
+                          onPressed: () => _openExplorer(context, blockchair),
+                          icon: const Icon(Icons.travel_explore, size: 16),
+                          label: const Text('Blockchair'),
+                        ),
                     ],
                   ),
                 ],

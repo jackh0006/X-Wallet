@@ -20,13 +20,17 @@
 # Flutter secure storage
 -keep class vn.hunghd.fluttersecurestorage.** { *; }
 
+# On-device QR scanner (ZXing embedded)
+-keep class com.journeyapps.barcodescanner.** { *; }
+-keep class com.google.zxing.** { *; }
+
 # Keep names used reflectively by Flutter.
 -keepclassmembers class * extends io.flutter.embedding.engine.plugins.FlutterPlugin {
     public <init>();
 }
 
 # Do not obfuscate our app package heavily where reflection is used.
--keep class com.jackh0006.bnbwallet.MainActivity { *; }
+-keep class com.jackh0006.xwallet.MainActivity { *; }
 
 # Flutter embedding references Play Store split-install classes that are not
 # present in this environment and not used by the app. Allow R8 to proceed.

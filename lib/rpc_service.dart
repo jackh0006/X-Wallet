@@ -205,7 +205,7 @@ class RpcService extends ChangeNotifier {
   void setNodePool(List<RpcNode> nodes) {
     _userNodePool = [
       for (final node in nodes)
-        if (nodeUrlAllowed(node.url)) node,
+        if (nodeUrlAllowed(node.url, allowPublicHttp: _allowPublicHttp)) node,
     ];
     notifyListeners();
   }
@@ -402,9 +402,10 @@ class RpcService extends ChangeNotifier {
   /// Pure state switch; AppState calls `connect()` right after.
   void setConfiguredRpc(String rpc) {
     final trimmed = rpc.trim();
-    if (!nodeUrlAllowed(trimmed)) {
+    if (!nodeUrlAllowed(trimmed, allowPublicHttp: _allowPublicHttp)) {
       throw StateError(
-        'HTTPS everywhere — HTTP only for localhost/LAN or .onion over Tor.',
+        'Unsupported RPC endpoint. Use HTTPS, localhost/LAN HTTP, or enable '
+        'public HTTP in Settings if you accept cleartext risk.',
       );
     }
     final scheme = Uri.tryParse(trimmed)?.scheme.toLowerCase();
@@ -485,6 +486,16 @@ class RpcService extends ChangeNotifier {
 
   /// Cold-signer mode is absolute: every network path checks it, not only
   /// `connect()`.
+  static bool get _allowPublicHttp {
+    // RpcService is constructed by pure tests before preferences are opened.
+    // An unavailable settings store must mean "not opted in", never a crash.
+    try {
+      return AppStorage.allowInsecureHttp;
+    } on StateError {
+      return false;
+    }
+  }
+
   void _ensureOnline() {
     if (_killSwitch) {
       throw StateError(
@@ -522,7 +533,9 @@ class RpcService extends ChangeNotifier {
     Object? lastError;
     for (final url in urls) {
       if (!seen.add(url)) continue;
-      if (!nodeUrlAllowed(url)) continue;
+      if (!nodeUrlAllowed(url, allowPublicHttp: _allowPublicHttp)) {
+        continue;
+      }
       final host = Uri.tryParse(url)?.host ?? url;
       _tell('Connecting to $host…', kind: RpcStoryKind.wait);
       final transport = _transportFor(url);
@@ -593,14 +606,14 @@ class RpcService extends ChangeNotifier {
   Future<RpcProbeResult> probeNode(String url) async {
     _ensureOnline();
     final host = Uri.tryParse(url)?.host ?? url;
-    if (!nodeUrlAllowed(url)) {
+    if (!nodeUrlAllowed(url, allowPublicHttp: _allowPublicHttp)) {
       _tell(
-        '$host is not an HTTPS, localhost, LAN or .onion endpoint. Unsafe '
-        'addresses are refused.',
+        '$host is not an allowed RPC endpoint. HTTPS is preferred; enable '
+        'public HTTP in Settings for a deliberate cleartext node.',
         kind: RpcStoryKind.fail,
         detail: 'HTTP addresses would send everything in the clear.',
       );
-      return const RpcProbeResult(ok: false, reason: 'HTTPS only.');
+      return const RpcProbeResult(ok: false, reason: 'Unsupported URL.');
     }
     _tell('Testing $host…', kind: RpcStoryKind.wait);
     final watch = Stopwatch()..start();
@@ -687,10 +700,10 @@ class RpcService extends ChangeNotifier {
     final side = expectedNetwork ?? _network;
     final expected = Chains.byKey(side).chainId;
     const zero = '0x0000000000000000000000000000000000000000';
-    if (!nodeUrlAllowed(url)) {
+    if (!nodeUrlAllowed(url, allowPublicHttp: _allowPublicHttp)) {
       _tell(
-        '$host is not an HTTPS, localhost, LAN or .onion endpoint. Unsafe '
-        'addresses are refused.',
+        '$host is not an allowed RPC endpoint. HTTPS is preferred; enable '
+        'public HTTP in Settings for a deliberate cleartext node.',
         kind: RpcStoryKind.fail,
         detail: 'HTTP addresses would send everything in the clear.',
       );
@@ -698,8 +711,8 @@ class RpcService extends ChangeNotifier {
         NodeCheckRow(
           'Address policy',
           false,
-          'HTTPS is required. HTTP is only allowed for localhost, LAN or a '
-              '.onion address over Tor. This address is neither.',
+          'Unsupported URL. Use HTTPS, localhost/LAN HTTP, or enable public '
+              'HTTP in Settings.',
         ),
       ];
     }
@@ -751,7 +764,8 @@ class RpcService extends ChangeNotifier {
       ).toInt();
     } catch (_) {}
     final active = _activeRpc;
-    if (active != null && nodeUrlAllowed(active)) {
+    if (active != null &&
+        nodeUrlAllowed(active, allowPublicHttp: _allowPublicHttp)) {
       try {
         reference = (await _blockStamp(active, 'latest'))?.number;
       } catch (_) {}
@@ -1181,7 +1195,9 @@ class RpcService extends ChangeNotifier {
   static bool _queryable(String url) {
     final scheme = Uri.tryParse(url.trim())?.scheme.toLowerCase();
     if (scheme == 'https') return true;
-    if (scheme == 'http') return nodeUrlAllowed(url);
+    if (scheme == 'http') {
+      return nodeUrlAllowed(url, allowPublicHttp: _allowPublicHttp);
+    }
     return false;
   }
 

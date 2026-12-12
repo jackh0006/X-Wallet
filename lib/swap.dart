@@ -24,7 +24,9 @@ class SwapQuote {
     required this.priceImpactBps,
     required this.slippageBps,
     required this.fetchedAt,
-  });
+    this.exactOutput = false,
+    BigInt? amountInMax,
+  }) : amountInMax = amountInMax ?? amountIn;
 
   final DexVenue venue;
   final TokenInfo tokenIn;
@@ -32,6 +34,13 @@ class SwapQuote {
   final BigInt amountIn;
   final BigInt amountOut;
   final BigInt amountOutMin;
+
+  /// For an exact-output quote this is the maximum input the router may take.
+  /// For exact-input it equals [amountIn].
+  final BigInt amountInMax;
+
+  /// True when the user entered the receive amount and the input is quoted.
+  final bool exactOutput;
   final List<String> path;
   final String routeLabel;
   final int priceImpactBps;
@@ -52,6 +61,17 @@ class SwapQuote {
   bool get extremeImpact => priceImpactBps >= 1500; // 15.00%
 }
 
+/// One venue's live result in the exchange comparison sheet.
+class SwapVenueQuote {
+  const SwapVenueQuote({required this.venue, this.quote, this.error});
+
+  final DexVenue venue;
+  final SwapQuote? quote;
+  final String? error;
+
+  bool get available => quote != null;
+}
+
 /// Pure V2 ABI encoding/decoding and the on-chain quote path.
 ///
 /// The wallet only builds calls for the reviewed routers in [DexVenues]. It
@@ -62,11 +82,15 @@ class SwapQuoter {
   SwapQuoter._();
 
   static const String _getAmountsOut = 'd06ca61f';
+  static const String _getAmountsIn = '1f00ca74';
   static const String _allowance = 'dd62ed3e';
   static const String _approve = '095ea7b3';
   static const String _swapTokensForTokens = '38ed1739';
   static const String _swapEthForTokens = '7ff36ab5';
   static const String _swapTokensForEth = '18cbafe5';
+  static const String _swapTokensForExactTokens = '8803dbee';
+  static const String _swapEthForExactTokens = 'fb3bdb41';
+  static const String _swapTokensForExactEth = '4a25d94a';
 
   static TokenInfo nativeToken(ChainSpec chain) => TokenInfo(
     symbol: chain.nativeSymbol,
@@ -103,6 +127,24 @@ class SwapQuoter {
     final out = StringBuffer('0x$_getAmountsOut');
     out
       ..write(_word(amountIn))
+      ..write(_word(BigInt.from(0x40)))
+      ..write(_word(BigInt.from(path.length)));
+    for (final address in path) {
+      out.write(_addressWord(address));
+    }
+    return out.toString();
+  }
+
+  static String getAmountsInData(BigInt amountOut, List<String> path) {
+    if (amountOut <= BigInt.zero) {
+      throw ArgumentError('Quote amount must be above zero.');
+    }
+    if (path.length < 2) {
+      throw ArgumentError('A swap path needs at least two tokens.');
+    }
+    final out = StringBuffer('0x$_getAmountsIn');
+    out
+      ..write(_word(amountOut))
       ..write(_word(BigInt.from(0x40)))
       ..write(_word(BigInt.from(path.length)));
     for (final address in path) {
@@ -181,6 +223,70 @@ class SwapQuoter {
     return _data(out.toString());
   }
 
+  static Uint8List swapTokensForExactTokensData({
+    required BigInt amountOut,
+    required BigInt amountInMax,
+    required List<String> path,
+    required String recipient,
+    required int deadline,
+  }) {
+    _requirePath(path);
+    final out = StringBuffer('0x$_swapTokensForExactTokens');
+    out
+      ..write(_word(amountOut))
+      ..write(_word(amountInMax))
+      ..write(_word(BigInt.from(0xa0)))
+      ..write(_addressWord(recipient))
+      ..write(_word(BigInt.from(deadline)))
+      ..write(_word(BigInt.from(path.length)));
+    for (final address in path) {
+      out.write(_addressWord(address));
+    }
+    return _data(out.toString());
+  }
+
+  static Uint8List swapEthForExactTokensData({
+    required BigInt amountOut,
+    required List<String> path,
+    required String recipient,
+    required int deadline,
+  }) {
+    _requirePath(path);
+    final out = StringBuffer('0x$_swapEthForExactTokens');
+    out
+      ..write(_word(amountOut))
+      ..write(_word(BigInt.from(0x80)))
+      ..write(_addressWord(recipient))
+      ..write(_word(BigInt.from(deadline)))
+      ..write(_word(BigInt.from(path.length)));
+    for (final address in path) {
+      out.write(_addressWord(address));
+    }
+    return _data(out.toString());
+  }
+
+  static Uint8List swapTokensForExactEthData({
+    required BigInt amountOut,
+    required BigInt amountInMax,
+    required List<String> path,
+    required String recipient,
+    required int deadline,
+  }) {
+    _requirePath(path);
+    final out = StringBuffer('0x$_swapTokensForExactEth');
+    out
+      ..write(_word(amountOut))
+      ..write(_word(amountInMax))
+      ..write(_word(BigInt.from(0xa0)))
+      ..write(_addressWord(recipient))
+      ..write(_word(BigInt.from(deadline)))
+      ..write(_word(BigInt.from(path.length)));
+    for (final address in path) {
+      out.write(_addressWord(address));
+    }
+    return _data(out.toString());
+  }
+
   /// Builds the exact router call for a reviewed quote.
   static Uint8List swapData({
     required SwapQuote quote,
@@ -189,6 +295,43 @@ class SwapQuoter {
   }) {
     if (quote.amountIn <= BigInt.zero || quote.amountOutMin <= BigInt.zero) {
       throw StateError('Refusing a swap with a zero amount or minimum.');
+    }
+    if (quote.exactOutput && quote.amountInMax <= BigInt.zero) {
+      throw StateError('Refusing an exact-output swap with a zero maximum.');
+    }
+    if (quote.exactOutput) {
+      if (quote.isNativeIn) {
+        if (quote.path.first.toLowerCase() !=
+            quote.venue.wrappedNative.toLowerCase()) {
+          throw StateError('Native swap path must start at the wrapped token.');
+        }
+        return swapEthForExactTokensData(
+          amountOut: quote.amountOut,
+          path: quote.path,
+          recipient: recipient,
+          deadline: deadline,
+        );
+      }
+      if (quote.isNativeOut) {
+        if (quote.path.last.toLowerCase() !=
+            quote.venue.wrappedNative.toLowerCase()) {
+          throw StateError('Native swap path must end at the wrapped token.');
+        }
+        return swapTokensForExactEthData(
+          amountOut: quote.amountOut,
+          amountInMax: quote.amountInMax,
+          path: quote.path,
+          recipient: recipient,
+          deadline: deadline,
+        );
+      }
+      return swapTokensForExactTokensData(
+        amountOut: quote.amountOut,
+        amountInMax: quote.amountInMax,
+        path: quote.path,
+        recipient: recipient,
+        deadline: deadline,
+      );
     }
     if (quote.isNativeIn) {
       if (quote.path.first.toLowerCase() !=
@@ -296,6 +439,23 @@ class SwapQuoter {
     return amounts.last;
   }
 
+  static Future<BigInt> getAmountsIn({
+    required RpcService rpc,
+    required DexVenue venue,
+    required BigInt amountOut,
+    required List<String> path,
+  }) async {
+    final result = await rpc.callRaw(
+      to: venue.router,
+      data: getAmountsInData(amountOut, path),
+    );
+    final amounts = decodeUint256Array(result);
+    if (amounts.length != path.length) {
+      throw StateError('The router returned an unexpected path length.');
+    }
+    return amounts.first;
+  }
+
   static Future<BigInt> allowance({
     required RpcService rpc,
     required String token,
@@ -318,6 +478,17 @@ class SwapQuoter {
     return amountOut * BigInt.from(10000 - slippageBps) ~/ BigInt.from(10000);
   }
 
+  /// The maximum input for an exact-output swap. Rounded up, never down, so a
+  /// small pool movement cannot make the signed cap too low.
+  static BigInt maximumIn(BigInt quotedIn, int slippageBps) {
+    if (quotedIn <= BigInt.zero) return BigInt.zero;
+    if (slippageBps < 0 || slippageBps > 10000) {
+      throw ArgumentError('Slippage must be between 0% and 100%.');
+    }
+    final numerator = quotedIn * BigInt.from(10000 + slippageBps);
+    return (numerator + BigInt.from(9999)) ~/ BigInt.from(10000);
+  }
+
   static Future<SwapQuote> quote({
     required RpcService rpc,
     required TokenInfo tokenIn,
@@ -325,9 +496,88 @@ class SwapQuoter {
     required BigInt amountIn,
     required int slippageBps,
     DexVenue? onlyVenue,
+  }) {
+    return _quote(
+      rpc: rpc,
+      tokenIn: tokenIn,
+      tokenOut: tokenOut,
+      amountIn: amountIn,
+      amountOut: null,
+      slippageBps: slippageBps,
+      onlyVenue: onlyVenue,
+      exactOutput: false,
+    );
+  }
+
+  static Future<SwapQuote> quoteExactOut({
+    required RpcService rpc,
+    required TokenInfo tokenIn,
+    required TokenInfo tokenOut,
+    required BigInt amountOut,
+    required int slippageBps,
+    DexVenue? onlyVenue,
+  }) {
+    return _quote(
+      rpc: rpc,
+      tokenIn: tokenIn,
+      tokenOut: tokenOut,
+      amountIn: null,
+      amountOut: amountOut,
+      slippageBps: slippageBps,
+      onlyVenue: onlyVenue,
+      exactOutput: true,
+    );
+  }
+
+  static Future<SwapVenueQuote> quoteVenue({
+    required RpcService rpc,
+    required TokenInfo tokenIn,
+    required TokenInfo tokenOut,
+    required BigInt? amountIn,
+    required BigInt? amountOut,
+    required int slippageBps,
+    required bool exactOutput,
+    required DexVenue venue,
   }) async {
-    if (amountIn <= BigInt.zero) {
-      throw ArgumentError('Amount must be above zero.');
+    try {
+      final quote = await _quote(
+        rpc: rpc,
+        tokenIn: tokenIn,
+        tokenOut: tokenOut,
+        amountIn: amountIn,
+        amountOut: amountOut,
+        slippageBps: slippageBps,
+        onlyVenue: venue,
+        exactOutput: exactOutput,
+      );
+      return SwapVenueQuote(venue: venue, quote: quote);
+    } catch (error) {
+      return SwapVenueQuote(
+        venue: venue,
+        error: error
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('StateError: ', ''),
+      );
+    }
+  }
+
+  static Future<SwapQuote> _quote({
+    required RpcService rpc,
+    required TokenInfo tokenIn,
+    required TokenInfo tokenOut,
+    required BigInt? amountIn,
+    required BigInt? amountOut,
+    required int slippageBps,
+    required bool exactOutput,
+    DexVenue? onlyVenue,
+  }) async {
+    if (exactOutput) {
+      if (amountOut == null || amountOut <= BigInt.zero) {
+        throw ArgumentError('Receive amount must be above zero.');
+      }
+    } else if (amountIn == null || amountIn <= BigInt.zero) {
+      throw ArgumentError('Pay amount must be above zero.');
     }
     if (slippageBps < 0 || slippageBps > 5000) {
       throw ArgumentError('Slippage must be between 0% and 50%.');
@@ -355,14 +605,8 @@ class SwapQuoter {
         'Ethereum mainnet.',
       );
     }
-    final inAddress = tokenIn.native
-        ? venues.first.wrappedNative
-        : tokenIn.address;
-    final outAddress = tokenOut.native
-        ? venues.first.wrappedNative
-        : tokenOut.address;
 
-    BigInt? bestOut;
+    BigInt? bestValue;
     List<String>? bestPath;
     DexVenue? bestVenue;
     for (final venue in venues) {
@@ -394,14 +638,25 @@ class SwapQuoter {
 
       for (final path in candidates) {
         try {
-          final out = await getAmountsOut(
-            rpc: rpc,
-            venue: venue,
-            amountIn: amountIn,
-            path: path,
-          );
-          if (out > BigInt.zero && (bestOut == null || out > bestOut)) {
-            bestOut = out;
+          final value = exactOutput
+              ? await getAmountsIn(
+                  rpc: rpc,
+                  venue: venue,
+                  amountOut: amountOut!,
+                  path: path,
+                )
+              : await getAmountsOut(
+                  rpc: rpc,
+                  venue: venue,
+                  amountIn: amountIn!,
+                  path: path,
+                );
+          if (value <= BigInt.zero) continue;
+          final better = exactOutput
+              ? (bestValue == null || value < bestValue)
+              : (bestValue == null || value > bestValue);
+          if (better) {
+            bestValue = value;
             bestPath = path;
             bestVenue = venue;
           }
@@ -411,42 +666,71 @@ class SwapQuoter {
         }
       }
     }
-    if (bestOut == null || bestPath == null || bestVenue == null) {
+    if (bestValue == null || bestPath == null || bestVenue == null) {
       throw StateError(
         'No liquid route was found for this pair on this chain. '
         'Try a different amount or asset.',
       );
     }
     final venue = bestVenue;
-    if (inAddress.toLowerCase() == outAddress.toLowerCase()) {
-      throw StateError('Choose two different assets.');
+    final quotedIn = exactOutput ? bestValue : amountIn!;
+    final quotedOut = exactOutput ? amountOut! : bestValue;
+    final amountInMax = exactOutput
+        ? maximumIn(quotedIn, slippageBps)
+        : quotedIn;
+    final amountOutMin = exactOutput
+        ? quotedOut
+        : minimumOut(quotedOut, slippageBps);
+    if (amountInMax <= BigInt.zero) {
+      throw StateError('The quoted input is too small to protect safely.');
     }
-
-    final amountOutMin = minimumOut(bestOut, slippageBps);
     if (amountOutMin <= BigInt.zero) {
       throw StateError('The quoted output is too small to protect safely.');
     }
 
     var impactBps = 0;
-    final probe = amountIn ~/ BigInt.from(1000);
-    if (probe > BigInt.zero) {
-      try {
-        final probeOut = await getAmountsOut(
-          rpc: rpc,
-          venue: venue,
-          amountIn: probe,
-          path: bestPath,
-        );
-        final spotOut = probeOut * amountIn ~/ probe;
-        if (spotOut > bestOut && spotOut > BigInt.zero) {
-          impactBps = ((spotOut - bestOut) * BigInt.from(10000) ~/ spotOut)
-              .toInt();
-          // A V2 pool fee is not price impact. Remove the 0.25% per hop so the
-          // displayed number is the actual pool movement.
-          impactBps = math.max(0, impactBps - 25 * (bestPath.length - 1));
+    if (exactOutput) {
+      final probeOut = quotedOut ~/ BigInt.from(1000);
+      if (probeOut > BigInt.zero) {
+        try {
+          final probeIn = await getAmountsIn(
+            rpc: rpc,
+            venue: venue,
+            amountOut: probeOut,
+            path: bestPath,
+          );
+          final spotIn = probeIn * quotedOut ~/ probeOut;
+          if (spotIn > BigInt.zero && quotedIn > spotIn) {
+            impactBps =
+                ((quotedIn - spotIn) * BigInt.from(10000) ~/ quotedIn).toInt() -
+                25 * (bestPath.length - 1);
+            impactBps = math.max(0, impactBps);
+          }
+        } catch (_) {
+          impactBps = 0;
         }
-      } catch (_) {
-        impactBps = 0;
+      }
+    } else {
+      final probe = quotedIn ~/ BigInt.from(1000);
+      if (probe > BigInt.zero) {
+        try {
+          final probeOut = await getAmountsOut(
+            rpc: rpc,
+            venue: venue,
+            amountIn: probe,
+            path: bestPath,
+          );
+          final spotOut = probeOut * quotedIn ~/ probe;
+          if (spotOut > quotedOut && spotOut > BigInt.zero) {
+            impactBps =
+                ((spotOut - quotedOut) * BigInt.from(10000) ~/ spotOut)
+                    .toInt() -
+                25 * (bestPath.length - 1);
+            impactBps = math.max(0, impactBps);
+          }
+        } catch (_) {
+          impactBps = 0;
+        }
       }
     }
 
@@ -467,9 +751,11 @@ class SwapQuoter {
       venue: venue,
       tokenIn: tokenIn,
       tokenOut: tokenOut,
-      amountIn: amountIn,
-      amountOut: bestOut,
+      amountIn: quotedIn,
+      amountOut: quotedOut,
       amountOutMin: amountOutMin,
+      amountInMax: amountInMax,
+      exactOutput: exactOutput,
       path: List.unmodifiable(bestPath),
       routeLabel: symbols.join(' → '),
       priceImpactBps: impactBps,

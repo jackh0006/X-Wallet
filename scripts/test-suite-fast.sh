@@ -45,11 +45,11 @@ for file in "${all[@]}"; do
 done
 
 echo "fast suite: ${#grouped[@]} grouped files, ${#stateful[@]} isolated files"
-flutter test --concurrency=1 --timeout=900s "${grouped[@]}"
+flutter test --no-pub --concurrency=1 --timeout=900s "${grouped[@]}"
 
 for file in "${stateful[@]}"; do
   echo "==> isolated $file"
-  flutter test --concurrency=1 --timeout=900s "$file"
+  flutter test --no-pub --concurrency=1 --timeout=900s "$file"
 done
 
 echo "fast suite: PASS (${#all[@]} files)"

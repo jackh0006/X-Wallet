@@ -340,9 +340,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> setNativeEndpoint(WalletNetwork network, String url) async {
     final trimmed = url.trim();
-    if (!nodeUrlAllowed(trimmed)) {
+    if (!nodeUrlAllowed(
+      trimmed,
+      allowPublicHttp: AppStorage.allowInsecureHttp,
+    )) {
       throw StateError(
-        'HTTPS everywhere — HTTP only for localhost/LAN or .onion over Tor.',
+        'Unsupported endpoint. Use HTTPS, or enable public HTTP RPC in '
+        'Settings if this is a deliberate cleartext node.',
       );
     }
     await AppStorage.setNativeEndpoint(network.key, trimmed);
@@ -407,6 +411,7 @@ class AppState extends ChangeNotifier {
   int get signingSessionGeneration => _signingSessionGeneration;
   bool _initialised = false;
   bool _usePin = false;
+  bool _usePattern = false;
   bool _appLocked = false;
 
   // Theme and locale (R6)
@@ -439,6 +444,7 @@ class AppState extends ChangeNotifier {
   bool get unlocked => _unlocked;
   bool get initialised => _initialised;
   bool get usePin => _usePin;
+  bool get usePattern => _usePattern;
   bool get appLocked => _appLocked;
   bool get liteMode => _liteMode;
 
@@ -542,6 +548,13 @@ class AppState extends ChangeNotifier {
     if (request != _walletModeRequest) return;
     final previous = _walletModeIndex;
 
+    // A mode change is a security boundary. The vault cache contains account
+    // private-key material, so it must never cross hot/cold/online modes.
+    _vaultSessionPassword = null;
+    _vaultAccountsCache = null;
+    _vaultKnownAddresses = {};
+    _forgetOwnedPending();
+
     if (next == 1) {
       NetworkGate.enterCold();
       rpc.setOffline(true);
@@ -598,7 +611,11 @@ class AppState extends ChangeNotifier {
       kind: RpcStoryKind.info,
     );
     notifyListeners();
-    if (next != 1) {
+    if (next == 1) {
+      // Clear any stale provider error/cache from hot mode immediately.
+      unawaited(PriceService.instance.refresh());
+    } else {
+      unawaited(PriceService.instance.loadCache());
       unawaited(rpc.connect().catchError((_) => null));
     }
   }
@@ -685,6 +702,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     await AppStorage.init();
+    // 2.19.0 migrations: old installs could retain USD off and a testnet
+    // selection even though this release hides testnets. Both produced the
+    // "USD is not working" experience. Run these once, before the RPC object
+    // reads the network.
+    await AppStorage.migrateUsdDefaultV2();
+    await AppStorage.migrateMainnetDefaultV2();
+    await PriceService.instance.loadCache();
     _walletModeIndex = AppStorage.walletModeIndex;
     if (_walletModeIndex == 1) {
       NetworkGate.enterCold();
@@ -758,8 +782,12 @@ class AppState extends ChangeNotifier {
     _activeVaultId = AppStorage.activeVaultEntry?.id;
     // Legacy rows without an owner remain in the device metadata vault.
     _vaultExists = await AppStorage.vaultExists();
-    _usePin = await AppSecurity.hasPin();
-    _appLocked = _usePin;
+    _usePattern = await AppSecurity.hasPattern();
+    _usePin = _usePattern || await AppSecurity.hasPin();
+    // The metadata password was just entered on this cold start. Do not demand
+    // a second lock immediately; the pattern/PIN protects the next resume or
+    // idle transition instead.
+    _appLocked = false;
     final savedWatch = AppStorage.watchAddress;
     if (savedWatch != null && WalletCore.isValidAddress(savedWatch)) {
       _watchAddress = WalletCore.checksumAddress(savedWatch);
@@ -850,7 +878,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void lock() {
+  /// Clears signing material. When [keepVaultSession] is true the encrypted
+  /// vault's session password and account cache stay in memory, so an app-lock
+  /// pattern/PIN can restore the same open vault without asking for the vault
+  /// password again. A full [lock] always drops it.
+  void lockSigningKeys({bool keepVaultSession = false}) {
     _signingSessionGeneration++;
     _bumpDataRevision();
     if (_key != null) {
@@ -869,12 +901,16 @@ class AppState extends ChangeNotifier {
     _mnemonic = null;
     _watchAddress = null;
     _unlocked = false;
-    _vaultSessionPassword = null;
-    _forgetOwnedPending();
-    _vaultAccountsCache = null;
-    _vaultKnownAddresses = {};
+    if (!keepVaultSession) {
+      _vaultSessionPassword = null;
+      _forgetOwnedPending();
+      _vaultAccountsCache = null;
+      _vaultKnownAddresses = {};
+    }
     notifyListeners();
   }
+
+  void lock() => lockSigningKeys();
 
   /// Test-fixture reset only.  It clears in-memory secrets without launching
   /// an asynchronous audit write into a temporary directory being removed.
@@ -972,6 +1008,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get allowInsecureHttp => AppStorage.allowInsecureHttp;
+
+  /// Explicit owner opt-in for cleartext public HTTP RPC. HTTPS remains the
+  /// default; localhost/LAN/.onion HTTP is always allowed.
+  Future<void> setAllowInsecureHttp(bool value) async {
+    await AppStorage.setAllowInsecureHttp(value);
+    if (!value) {
+      final current = rpc.configuredRpc.toLowerCase();
+      if (current.startsWith('http://')) {
+        await rpc.disconnect();
+      }
+    }
+    _syncNodePool();
+    notifyListeners();
+  }
+
   /// The fee and receipt-crosscheck pools must ALWAYS come from the phone
   /// book (§10d "everything uses the node manager"). Enabled doors of the
   /// current side, in book order, ahead of the built-in doors.
@@ -980,7 +1032,10 @@ class AppState extends ChangeNotifier {
       for (final node in _nodes)
         if (node.enabled &&
             node.network == rpc.network &&
-            nodeUrlAllowed(node.url))
+            nodeUrlAllowed(
+              node.url,
+              allowPublicHttp: AppStorage.allowInsecureHttp,
+            ))
           node,
     ]);
   }
@@ -1238,10 +1293,13 @@ class AppState extends ChangeNotifier {
           'One imported door has no name — fix the file and try again.',
         );
       }
-      if (!nodeUrlAllowed(node.url)) {
+      if (!nodeUrlAllowed(
+        node.url,
+        allowPublicHttp: AppStorage.allowInsecureHttp,
+      )) {
         throw StateError(
-          'Door "${node.label}" has an unusable address: HTTPS everywhere — '
-          'HTTP only for localhost/LAN or a .onion door over Tor.',
+          'Door "${node.label}" has an unusable address. Use HTTPS, '
+          'localhost/LAN HTTP, or enable public HTTP in Settings.',
         );
       }
     }
@@ -1322,10 +1380,13 @@ class AppState extends ChangeNotifier {
   /// Points the whole wallet at this saved node (terminal-style "select").
   /// The switch is narrated and verified by chain id like any other target.
   Future<void> activateNode(RpcNode node) async {
-    if (!nodeUrlAllowed(node.url)) {
+    if (!nodeUrlAllowed(
+      node.url,
+      allowPublicHttp: AppStorage.allowInsecureHttp,
+    )) {
       throw StateError(
-        'HTTPS everywhere — HTTP is only ever allowed for localhost/LAN '
-        'doors or a .onion address over Tor, and this address is neither.',
+        'Unsupported node address. Use HTTPS, localhost/LAN HTTP, or enable '
+        'public HTTP in Settings first.',
       );
     }
     rpc.note(
@@ -1474,11 +1535,21 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setUsePin(bool value) async {
-    _usePin = value;
     if (!value) {
       await AppSecurity.clearPin();
+      await AppSecurity.clearPattern();
+      _usePattern = false;
+      _usePin = false;
       _appLocked = false;
     } else {
+      // Choosing PIN replaces a pattern method; the PIN itself is set by the
+      // caller before this method. Only touch secure storage when a pattern
+      // actually exists so a test or keyring-less environment cannot hang.
+      if (_usePattern) {
+        await AppSecurity.clearPattern();
+      }
+      _usePattern = false;
+      _usePin = true;
       _appLocked = true;
     }
     unawaited(
@@ -1487,6 +1558,39 @@ class AppState extends ChangeNotifier {
         level: LogLevel.info,
         message: value ? 'App lock enabled.' : 'App lock disabled.',
         extra: {'simple': value ? 'Lock turned on' : 'Lock turned off'},
+      ).catchError((_) {}),
+    );
+    notifyListeners();
+  }
+
+  /// Sets the pattern and, when the vault session is open, wraps both the
+  /// settings and vault passwords for cold-start pattern unlock.
+  Future<void> setPatternLock(String pattern) async {
+    await AppSecurity.setPattern(pattern, vaultPassword: _vaultSessionPassword);
+    await setUsePattern(true);
+  }
+
+  /// Selects pattern as the app-lock method. The pattern hash is written by
+  /// the caller through AppSecurity.setPattern before this method.
+  Future<void> setUsePattern(bool value) async {
+    if (!value) {
+      await AppSecurity.clearPattern();
+      _usePattern = false;
+      _usePin = await AppSecurity.hasPin();
+      if (!_usePin) _appLocked = false;
+    } else {
+      _usePattern = true;
+      _usePin = true;
+      _appLocked = true;
+    }
+    unawaited(
+      logEvent(
+        category: LogCategory.security,
+        level: LogLevel.info,
+        message: value
+            ? 'Pattern app lock enabled.'
+            : 'Pattern app lock disabled.',
+        extra: {'simple': value ? 'Pattern lock on' : 'Pattern lock off'},
       ).catchError((_) {}),
     );
     notifyListeners();
@@ -2240,6 +2344,7 @@ class AppState extends ChangeNotifier {
     await AppStorage.setShowUsd(value);
     notifyListeners();
     if (value) {
+      unawaited(PriceService.instance.loadCache());
       unawaited(PriceService.instance.refresh(force: true));
     } else {
       await PriceService.instance.clearForKillSwitch();
@@ -3019,6 +3124,7 @@ class AppState extends ChangeNotifier {
       _unlocked = false;
       _vaultExists = false;
       _usePin = false;
+      _usePattern = false;
       _appLocked = false;
       _drawerNoteShown = false;
       AppStorage.resetDeviceSecretMemo();

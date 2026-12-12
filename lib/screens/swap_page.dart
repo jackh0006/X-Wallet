@@ -14,6 +14,7 @@ import '../models.dart';
 import '../send_intent.dart';
 import '../swap.dart';
 import '../token_logos.dart';
+import '../token_registry.dart';
 import '../tx_lifecycle.dart';
 import '../wallet_core.dart';
 import '../widgets/hold_to_confirm.dart';
@@ -46,6 +47,7 @@ class _SwapPageState extends State<SwapPage> {
   BigInt? _balanceOut;
   bool _quoting = false;
   bool _busy = false;
+  bool _exactOutput = false;
   String? _error;
   int _slippageBps = 50;
 
@@ -57,6 +59,7 @@ class _SwapPageState extends State<SwapPage> {
     _tokenOut = _defaultOutput(tokens);
     _amount.addListener(_onAmountChanged);
     appState.addListener(_onAppStateChanged);
+    PriceService.instance.addListener(_onPricesChanged);
     _refreshBalances();
   }
 
@@ -65,12 +68,17 @@ class _SwapPageState extends State<SwapPage> {
     _quoteDebounce?.cancel();
     _amount.removeListener(_onAmountChanged);
     appState.removeListener(_onAppStateChanged);
+    PriceService.instance.removeListener(_onPricesChanged);
     _amount.dispose();
     _amountFocus.dispose();
     super.dispose();
   }
 
   void _onAppStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onPricesChanged() {
     if (mounted) setState(() {});
   }
 
@@ -179,9 +187,10 @@ class _SwapPageState extends State<SwapPage> {
     final tokenIn = _tokenIn;
     final tokenOut = _tokenOut;
     if (tokenIn == null || tokenOut == null) return;
-    BigInt amountIn;
+    final exactToken = _exactOutput ? tokenOut : tokenIn;
+    BigInt amount;
     try {
-      amountIn = WalletCore.parseAmount(_amount.text, tokenIn.decimals);
+      amount = WalletCore.parseAmount(_amount.text, exactToken.decimals);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -190,7 +199,7 @@ class _SwapPageState extends State<SwapPage> {
       });
       return;
     }
-    if (amountIn <= BigInt.zero) {
+    if (amount <= BigInt.zero) {
       if (!mounted) return;
       setState(() {
         _quote = null;
@@ -204,14 +213,23 @@ class _SwapPageState extends State<SwapPage> {
       _error = null;
     });
     try {
-      final quote = await SwapQuoter.quote(
-        rpc: appState.rpc,
-        tokenIn: tokenIn,
-        tokenOut: tokenOut,
-        amountIn: amountIn,
-        slippageBps: _slippageBps,
-        onlyVenue: _venue,
-      );
+      final quote = _exactOutput
+          ? await SwapQuoter.quoteExactOut(
+              rpc: appState.rpc,
+              tokenIn: tokenIn,
+              tokenOut: tokenOut,
+              amountOut: amount,
+              slippageBps: _slippageBps,
+              onlyVenue: _venue,
+            )
+          : await SwapQuoter.quote(
+              rpc: appState.rpc,
+              tokenIn: tokenIn,
+              tokenOut: tokenOut,
+              amountIn: amount,
+              slippageBps: _slippageBps,
+              onlyVenue: _venue,
+            );
       if (!mounted || sequence != _quoteSequence) return;
       setState(() {
         _quote = quote;
@@ -243,6 +261,20 @@ class _SwapPageState extends State<SwapPage> {
       _amount.clear();
     });
     _refreshBalances();
+  }
+
+  void _setExactOutput(bool value) {
+    if (_exactOutput == value) return;
+    _quoteDebounce?.cancel();
+    _quoteSequence++;
+    setState(() {
+      _exactOutput = value;
+      _quote = null;
+      _error = null;
+      _quoting = false;
+      _amount.clear();
+    });
+    _amountFocus.requestFocus();
   }
 
   Future<TokenInfo?> _pickToken({required bool input}) async {
@@ -331,24 +363,32 @@ class _SwapPageState extends State<SwapPage> {
     final tokenIn = _tokenIn;
     final tokenOut = _tokenOut;
     if (tokenIn == null || tokenOut == null) return;
-    BigInt amountIn;
+    final exactToken = _exactOutput ? tokenOut : tokenIn;
+    BigInt amount;
     try {
-      amountIn = WalletCore.parseAmount(_amount.text, tokenIn.decimals);
+      amount = WalletCore.parseAmount(_amount.text, exactToken.decimals);
     } catch (error) {
       showError(context, error);
       return;
     }
-    if (amountIn <= BigInt.zero) {
-      showError(context, 'Enter an amount above zero.');
+    if (amount <= BigInt.zero) {
+      showError(
+        context,
+        _exactOutput
+            ? 'Enter the amount you want to receive.'
+            : 'Enter the amount you want to pay.',
+      );
       return;
     }
     var quote = _quote;
-    if (quote == null ||
-        quote.stale ||
-        quote.amountIn != amountIn ||
-        quote.tokenIn.address.toLowerCase() != tokenIn.address.toLowerCase() ||
-        quote.tokenOut.address.toLowerCase() !=
-            tokenOut.address.toLowerCase()) {
+    final quoteMatches =
+        quote != null &&
+        !quote.stale &&
+        quote.exactOutput == _exactOutput &&
+        (_exactOutput ? quote.amountOut == amount : quote.amountIn == amount) &&
+        quote.tokenIn.address.toLowerCase() == tokenIn.address.toLowerCase() &&
+        quote.tokenOut.address.toLowerCase() == tokenOut.address.toLowerCase();
+    if (!quoteMatches) {
       await _requestQuote();
       if (!mounted) return;
       quote = _quote;
@@ -405,13 +445,18 @@ class _SwapPageState extends State<SwapPage> {
       }
     }
 
+    final requiredIn = quote.exactOutput ? quote.amountInMax : amount;
     final balance = await _balanceOf(tokenIn, from);
     if (!mounted) return;
-    if (balance < amountIn) {
+    if (balance < requiredIn) {
       showError(
         context,
-        'Insufficient ${tokenIn.symbol}. You have '
-        '${WalletCore.formatUnits(balance, tokenIn.decimals)}.',
+        quote.exactOutput
+            ? 'Insufficient ${tokenIn.symbol}. The maximum this swap can take '
+                  'is ${WalletCore.formatUnits(requiredIn, tokenIn.decimals)}; '
+                  'you have ${WalletCore.formatUnits(balance, tokenIn.decimals)}.'
+            : 'Insufficient ${tokenIn.symbol}. You have '
+                  '${WalletCore.formatUnits(balance, tokenIn.decimals)}.',
       );
       return;
     }
@@ -431,18 +476,19 @@ class _SwapPageState extends State<SwapPage> {
         showError(context, 'Could not read the current allowance: $error');
         return;
       }
-      if (allowance < amountIn) {
+      if (allowance < requiredIn) {
         final approved = await _runApproval(
           venue: venue,
           tokenIn: tokenIn,
-          amountIn: amountIn,
+          amountIn: requiredIn,
           allowance: allowance,
           feePreset: feePreset,
+          exactOutput: quote.exactOutput,
         );
         if (!approved || !mounted) return;
         // The pool may have moved while the approval confirmed. Re-quote and
-        // refuse to continue if the new output is below the minimum the user
-        // already saw. The approval itself stays valid and exact.
+        // refuse to continue if the new input cap or output moved against the
+        // user. The approval itself stays exact.
         await _requestQuote();
         if (!mounted) return;
         final refreshed = _quote;
@@ -465,7 +511,21 @@ class _SwapPageState extends State<SwapPage> {
           );
           return;
         }
-        if (refreshed.amountOut < quote.amountOutMin) {
+        if (quote.exactOutput && refreshed.amountInMax > requiredIn) {
+          setState(() {
+            _quote = refreshed;
+            _error =
+                'The required input moved above the amount you approved. '
+                'Review the new quote; a new approval is required.';
+          });
+          showError(
+            context,
+            'The required input moved above the amount you approved. Nothing '
+            'was swapped. Review the refreshed quote.',
+          );
+          return;
+        }
+        if (!quote.exactOutput && refreshed.amountOut < quote.amountOutMin) {
           setState(() {
             _quote = refreshed;
             _error =
@@ -485,11 +545,180 @@ class _SwapPageState extends State<SwapPage> {
 
     final balanceAfter = await _balanceOf(tokenIn, from);
     if (!mounted) return;
-    if (balanceAfter < quote.amountIn) {
+    final requiredAfter = quote.exactOutput
+        ? quote.amountInMax
+        : quote.amountIn;
+    if (balanceAfter < requiredAfter) {
       showError(context, 'Insufficient ${tokenIn.symbol} after the approval.');
       return;
     }
     await _sendSwap(quote: quote, feePreset: feePreset);
+  }
+
+  Future<void> _showVenueComparison() async {
+    final tokenIn = _tokenIn;
+    final tokenOut = _tokenOut;
+    if (tokenIn == null || tokenOut == null) return;
+    final exactToken = _exactOutput ? tokenOut : tokenIn;
+    BigInt amount;
+    try {
+      amount = WalletCore.parseAmount(_amount.text, exactToken.decimals);
+    } catch (_) {
+      showError(context, 'Enter an amount first.');
+      return;
+    }
+    if (amount <= BigInt.zero) {
+      showError(context, 'Enter an amount first.');
+      return;
+    }
+    final venues = DexVenues.forChainIdAll(appState.rpc.chainId);
+    if (venues.isEmpty) return;
+    final future = Future.wait([
+      for (final venue in venues)
+        SwapQuoter.quoteVenue(
+          rpc: appState.rpc,
+          tokenIn: tokenIn,
+          tokenOut: tokenOut,
+          amountIn: _exactOutput ? null : amount,
+          amountOut: _exactOutput ? amount : null,
+          slippageBps: _slippageBps,
+          exactOutput: _exactOutput,
+          venue: venue,
+        ),
+    ]);
+    if (!mounted) return;
+    final choice = await showDialog<_VenueChoice>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Compare exchanges'),
+        content: SizedBox(
+          width: 480,
+          child: FutureBuilder<List<SwapVenueQuote>>(
+            future: future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 22),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 10),
+                      Text('Reading live routes from each venue…'),
+                    ],
+                  ),
+                );
+              }
+              final results = snapshot.data ?? const <SwapVenueQuote>[];
+              final available = [
+                for (final result in results)
+                  if (result.available) result,
+              ];
+              SwapVenueQuote? best;
+              for (final result in available) {
+                if (best == null) {
+                  best = result;
+                  continue;
+                }
+                if (_exactOutput) {
+                  if (result.quote!.amountIn < best.quote!.amountIn) {
+                    best = result;
+                  }
+                } else if (result.quote!.amountOut > best.quote!.amountOut) {
+                  best = result;
+                }
+              }
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _exactOutput
+                          ? 'You receive exactly ${WalletCore.formatUnits(amount, tokenOut.decimals)} ${tokenOut.symbol}. The best live input is highlighted.'
+                          : 'You pay ${WalletCore.formatUnits(amount, tokenIn.decimals)} ${tokenIn.symbol}. The best live output is highlighted.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final result in results)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        enabled: result.available,
+                        leading: Icon(
+                          identical(result, best)
+                              ? Icons.star
+                              : Icons.swap_horiz,
+                          color: identical(result, best)
+                              ? const Color(0xFFF0B90B)
+                              : null,
+                        ),
+                        title: Text(result.venue.label),
+                        subtitle: result.available
+                            ? Text(
+                                _exactOutput
+                                    ? 'Pay ≈ ${WalletCore.formatUnits(result.quote!.amountIn, tokenIn.decimals)} '
+                                          '${tokenIn.symbol} · max ${WalletCore.formatUnits(result.quote!.amountInMax, tokenIn.decimals)} ${tokenIn.symbol}'
+                                    : 'Receive ≈ ${WalletCore.formatUnits(result.quote!.amountOut, tokenOut.decimals)} '
+                                          '${tokenOut.symbol} · min ${WalletCore.formatUnits(result.quote!.amountOutMin, tokenOut.decimals)} ${tokenOut.symbol}',
+                                style: const TextStyle(fontSize: 12),
+                              )
+                            : Text(
+                                'No live route right now. ${result.error ?? ''}',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                        trailing: identical(result, best)
+                            ? const Chip(label: Text('BEST'))
+                            : result.available
+                            ? const Icon(Icons.chevron_right)
+                            : null,
+                        onTap: result.available
+                            ? () => Navigator.pop(
+                                dialogContext,
+                                _VenueChoice(result.venue),
+                              )
+                            : null,
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'These are live eth_call quotes. Nothing is signed or sent. '
+                      'The best venue can move before you confirm.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.tonal(
+            onPressed: () =>
+                Navigator.pop(dialogContext, const _VenueChoice(null)),
+            child: const Text('Use best route'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() {
+      _venue = choice.venue;
+      _quote = null;
+      _error = null;
+    });
+    _requestQuote();
   }
 
   Future<FeePreset?> _pickFee() async {
@@ -503,79 +732,90 @@ class _SwapPageState extends State<SwapPage> {
       return null;
     }
     if (!mounted) return null;
+    unawaited(
+      PriceService.instance.ensurePrices([appState.rpc.chain.nativeSymbol]),
+    );
     return showDialog<FeePreset>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Network fee'),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(
-              '${quote.reason}\nSource: ${quote.sourceLabel} · confidence '
-              '${quote.confidence}',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+      builder: (dialogContext) => AnimatedBuilder(
+        animation: PriceService.instance,
+        builder: (context, _) => SimpleDialog(
+          title: const Text('Network fee'),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                '${quote.reason}\nSource: ${quote.sourceLabel} · confidence '
+                '${quote.confidence}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-          for (final preset in quote.presets)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, preset),
-              child: Row(
-                children: [
-                  Icon(
-                    preset.recommended ? Icons.star : Icons.circle_outlined,
-                    size: 16,
-                    color: preset.recommended
-                        ? const Color(0xFFF0B90B)
-                        : Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          preset.label,
-                          style: TextStyle(
-                            fontWeight: preset.recommended
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                        ),
-                        Text(
-                          'Max ${WalletCore.formatUnits(preset.maxFeePerGas, 9)} '
-                          'gwei · ${preset.target}',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        Builder(
-                          builder: (_) {
-                            final native = PriceService.instance.price(
-                              appState.rpc.chain.nativeSymbol,
-                            );
-                            final usd = native == null
-                                ? null
-                                : PriceService.instance.usdValue(
-                                    BigInt.from(180000) * preset.maxFeePerGas,
-                                    18,
-                                    native,
-                                  );
-                            return Text(
-                              usd == null
-                                  ? 'Network fee USD unavailable'
-                                  : '≈ ${usdLabel(usd)} at 180k gas',
-                              style: const TextStyle(fontSize: 11),
-                            );
-                          },
-                        ),
-                      ],
+            for (final preset in quote.presets)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, preset),
+                child: Row(
+                  children: [
+                    Icon(
+                      preset.recommended ? Icons.star : Icons.circle_outlined,
+                      size: 16,
+                      color: preset.recommended
+                          ? const Color(0xFFF0B90B)
+                          : Theme.of(dialogContext)
+                                .colorScheme
+                                .onSurfaceVariant,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            preset.label,
+                            style: TextStyle(
+                              fontWeight: preset.recommended
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          Text(
+                            'Max ${WalletCore.formatUnits(preset.maxFeePerGas, 9)} '
+                            'gwei · ${preset.target}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          Builder(
+                            builder: (_) {
+                              final native = PriceService.instance.price(
+                                appState.rpc.chain.nativeSymbol,
+                              );
+                              final expected =
+                                  BigInt.from(180000) *
+                                  preset.expectedFeePerGas;
+                              final usd = native == null
+                                  ? null
+                                  : PriceService.instance.usdValue(
+                                      expected,
+                                      18,
+                                      native,
+                                    );
+                              return Text(
+                                usd == null
+                                    ? 'Network fee ≈ 180k gas · USD unavailable'
+                                    : '≈ ${usdLabel(usd)} at 180k gas',
+                                style: const TextStyle(fontSize: 11),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -594,6 +834,7 @@ class _SwapPageState extends State<SwapPage> {
     required BigInt amountIn,
     required BigInt allowance,
     required FeePreset feePreset,
+    required bool exactOutput,
   }) async {
     var current = allowance;
     if (_needsApprovalReset(tokenIn) && current > BigInt.zero) {
@@ -604,6 +845,7 @@ class _SwapPageState extends State<SwapPage> {
         amount: BigInt.zero,
         feePreset: feePreset,
         resetFirst: true,
+        exactOutput: exactOutput,
       );
       if (!ok) return false;
       current = BigInt.zero;
@@ -616,6 +858,7 @@ class _SwapPageState extends State<SwapPage> {
       amount: amountIn,
       feePreset: feePreset,
       resetFirst: false,
+      exactOutput: exactOutput,
     );
   }
 
@@ -626,6 +869,7 @@ class _SwapPageState extends State<SwapPage> {
     required BigInt amount,
     required FeePreset feePreset,
     required bool resetFirst,
+    required bool exactOutput,
   }) async {
     final from = appState.address!;
     final rpc = appState.rpc;
@@ -654,6 +898,7 @@ class _SwapPageState extends State<SwapPage> {
         spender: spender,
         amount: amount,
         resetFirst: resetFirst,
+        exactOutput: exactOutput,
         gasEstimate: gasEstimate,
         gasLimit: gasLimit,
         maxFee: maxFee,
@@ -805,6 +1050,7 @@ class _SwapPageState extends State<SwapPage> {
     required String spender,
     required BigInt amount,
     required bool resetFirst,
+    required bool exactOutput,
     required BigInt gasEstimate,
     required BigInt gasLimit,
     required BigInt maxFee,
@@ -821,7 +1067,11 @@ class _SwapPageState extends State<SwapPage> {
               Text(
                 resetFirst
                     ? 'Reset the current allowance to zero first. This token '
-                          'requires a zero reset before a new exact approval.'
+                          'requires a zero reset before a new approval.'
+                    : exactOutput
+                    ? 'Approve up to ${WalletCore.formatUnits(amount, tokenIn.decimals)} '
+                          '${tokenIn.symbol}. This is the maximum input for the '
+                          'exact-output swap, not an unlimited approval.'
                     : 'Approve exactly ${WalletCore.formatUnits(amount, tokenIn.decimals)} '
                           '${tokenIn.symbol}. This is not an unlimited approval.',
               ),
@@ -848,10 +1098,15 @@ class _SwapPageState extends State<SwapPage> {
               ),
               Text('Fee tier: ${feePreset.label} · ${feePreset.target}'),
               const SizedBox(height: 10),
-              const Text(
-                'The router may move only the approved amount. You can revoke '
-                'the remaining allowance later by approving zero.',
-                style: TextStyle(fontSize: 12),
+              Text(
+                exactOutput
+                    ? 'The router may take less than the approved maximum but '
+                          'never more. You can revoke the remaining allowance '
+                          'later by approving zero.'
+                    : 'The router may move only the approved amount. You can '
+                          'revoke the remaining allowance later by approving '
+                          'zero.',
+                style: const TextStyle(fontSize: 12),
               ),
             ],
           ),
@@ -873,8 +1128,9 @@ class _SwapPageState extends State<SwapPage> {
       context,
       title: resetFirst ? 'Hold to reset approval' : 'Hold to approve',
       message:
-          'This signs an exact-amount token approval for ${venue.label}. '
-          'Releasing early cancels; nothing is signed or sent.',
+          'This signs an ${exactOutput ? 'maximum-input' : 'exact-amount'} '
+          'token approval for ${venue.label}. Releasing early cancels; nothing '
+          'is signed or sent.',
       label: resetFirst ? 'Hold to reset' : 'Hold to approve',
     );
   }
@@ -892,7 +1148,9 @@ class _SwapPageState extends State<SwapPage> {
       recipient: from,
       deadline: deadline,
     );
-    final value = quote.tokenIn.native ? quote.amountIn : null;
+    final value = quote.tokenIn.native
+        ? (quote.exactOutput ? quote.amountInMax : quote.amountIn)
+        : null;
     setState(() => _busy = true);
     try {
       await rpc.simulateTransfer(
@@ -911,8 +1169,7 @@ class _SwapPageState extends State<SwapPage> {
       final nonce = await rpc.getNonce(from);
       final nativeBalance = await rpc.getNativeBalance(from);
       final maxFee = gasLimit * feePreset.maxFeePerGas;
-      final requiredNative =
-          (quote.tokenIn.native ? quote.amountIn : BigInt.zero) + maxFee;
+      final requiredNative = (value ?? BigInt.zero) + maxFee;
       if (nativeBalance < requiredNative) {
         throw StateError(
           'Insufficient ${rpc.chain.nativeSymbol} for the swap and its '
@@ -975,9 +1232,10 @@ class _SwapPageState extends State<SwapPage> {
         native: quote.tokenIn.native,
         assetSymbol: quote.tokenIn.symbol,
         assetAddress: quote.tokenIn.native ? '' : quote.tokenIn.address,
-        amountRaw: quote.amountIn.toString(),
+        amountRaw: (quote.exactOutput ? quote.amountInMax : quote.amountIn)
+            .toString(),
         amountHuman: WalletCore.formatUnits(
-          quote.amountIn,
+          quote.exactOutput ? quote.amountInMax : quote.amountIn,
           quote.tokenIn.decimals,
         ),
         decimals: quote.tokenIn.decimals,
@@ -1098,10 +1356,11 @@ class _SwapPageState extends State<SwapPage> {
           assetSymbol: quote.tokenIn.symbol,
           assetAddress: quote.tokenIn.native ? '' : quote.tokenIn.address,
           amountHuman: WalletCore.formatUnits(
-            quote.amountIn,
+            quote.exactOutput ? quote.amountInMax : quote.amountIn,
             quote.tokenIn.decimals,
           ),
-          amountRaw: quote.amountIn.toString(),
+          amountRaw: (quote.exactOutput ? quote.amountInMax : quote.amountIn)
+              .toString(),
           decimals: quote.tokenIn.decimals,
           nonce: nonce,
           gasLimit: gasLimit.toString(),
@@ -1120,11 +1379,16 @@ class _SwapPageState extends State<SwapPage> {
           rawTxHex: signed.rawHex,
           txType: feePreset.mode,
           inputData: bytesToHex(data, include0x: true),
-          note:
-              'Swap ${WalletCore.formatUnits(quote.amountIn, quote.tokenIn.decimals)} '
-              '${quote.tokenIn.symbol} via ${venue.label}; minimum '
-              '${WalletCore.formatUnits(quote.amountOutMin, quote.tokenOut.decimals)} '
-              '${quote.tokenOut.symbol}.',
+          note: quote.exactOutput
+              ? 'Exact-output swap: receive '
+                    '${WalletCore.formatUnits(quote.amountOut, quote.tokenOut.decimals)} '
+                    '${quote.tokenOut.symbol}, pay up to '
+                    '${WalletCore.formatUnits(quote.amountInMax, quote.tokenIn.decimals)} '
+                    '${quote.tokenIn.symbol} via ${venue.label}.'
+              : 'Swap ${WalletCore.formatUnits(quote.amountIn, quote.tokenIn.decimals)} '
+                    '${quote.tokenIn.symbol} via ${venue.label}; minimum '
+                    '${WalletCore.formatUnits(quote.amountOutMin, quote.tokenOut.decimals)} '
+                    '${quote.tokenOut.symbol}.',
         ),
       );
       if (!mounted) return;
@@ -1168,6 +1432,11 @@ class _SwapPageState extends State<SwapPage> {
     required FeePreset feePreset,
   }) async {
     final scheme = Theme.of(context).colorScheme;
+    final nativePrice = PriceService.instance.price(
+      appState.rpc.chain.nativeSymbol,
+    );
+    final expectedFee = gasEstimate * feePreset.expectedFeePerGas;
+    final feeUsd = PriceService.instance.usdValue(expectedFee, 18, nativePrice);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1177,7 +1446,7 @@ class _SwapPageState extends State<SwapPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'You pay',
+                quote.exactOutput ? 'You pay (estimated)' : 'You pay',
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
               Text(
@@ -1188,9 +1457,18 @@ class _SwapPageState extends State<SwapPage> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+              if (quote.exactOutput)
+                Text(
+                  'Maximum you pay: '
+                  '${WalletCore.formatUnits(quote.amountInMax, quote.tokenIn.decimals)} '
+                  '${quote.tokenIn.symbol}',
+                  style: const TextStyle(fontSize: 12),
+                ),
               const SizedBox(height: 8),
               Text(
-                'You receive (estimated)',
+                quote.exactOutput
+                    ? 'You receive exactly'
+                    : 'You receive (estimated)',
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
               Text(
@@ -1203,9 +1481,12 @@ class _SwapPageState extends State<SwapPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Minimum received: '
-                '${WalletCore.formatUnits(quote.amountOutMin, quote.tokenOut.decimals)} '
-                '${quote.tokenOut.symbol}',
+                quote.exactOutput
+                    ? 'Exact output is enforced by the router; unused input is '
+                          'refunded for a native-coin swap.'
+                    : 'Minimum received: '
+                          '${WalletCore.formatUnits(quote.amountOutMin, quote.tokenOut.decimals)} '
+                          '${quote.tokenOut.symbol}',
               ),
               Text('Slippage: ${_percent(quote.slippageBps)}'),
               Text('Price impact: ${_percent(quote.priceImpactBps)}'),
@@ -1244,6 +1525,13 @@ class _SwapPageState extends State<SwapPage> {
                 '${appState.rpc.chain.nativeSymbol}',
               ),
               Text(
+                feeUsd == null
+                    ? 'Estimated fee: ~${WalletCore.formatEther(expectedFee)} '
+                          '${appState.rpc.chain.nativeSymbol} (USD price unavailable)'
+                    : 'Estimated network fee: ~${WalletCore.formatEther(expectedFee)} '
+                          '${appState.rpc.chain.nativeSymbol} ≈ ${usdLabel(feeUsd)}',
+              ),
+              Text(
                 'Gas simulation: ${gasEstimate.toString()} units · limit '
                 '${gasLimit.toString()} (20% buffer)',
               ),
@@ -1255,11 +1543,17 @@ class _SwapPageState extends State<SwapPage> {
                   '5%. A smaller amount gets a better rate.',
                   style: TextStyle(color: Colors.orangeAccent),
                 ),
-              const Text(
-                'The output goes to your own address. The router can move only '
-                'the approved input amount. A pool move below the minimum makes '
-                'the transaction revert instead of paying less.',
-                style: TextStyle(fontSize: 12),
+              Text(
+                quote.exactOutput
+                    ? 'The output goes to your own address. The router can take '
+                          'at most the approved maximum input; unused native '
+                          'input is refunded. If the pool cannot deliver the '
+                          'exact output, the transaction reverts.'
+                    : 'The output goes to your own address. The router can move '
+                          'only the approved input amount. A pool move below '
+                          'the minimum makes the transaction revert instead of '
+                          'paying less.',
+                style: const TextStyle(fontSize: 12),
               ),
             ],
           ),
@@ -1442,6 +1736,11 @@ class _SwapPageState extends State<SwapPage> {
     if (token == null) {
       return const ListTile(title: Text('No token available'));
     }
+    final editable = input ? !_exactOutput : _exactOutput;
+    final raw = input
+        ? (_exactOutput ? _quote?.amountIn : _enteredAmount(token))
+        : (_exactOutput ? _enteredAmount(token) : _quote?.amountOut);
+    final fiat = _fiatLine(token, raw);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1456,27 +1755,26 @@ class _SwapPageState extends State<SwapPage> {
               ),
             ),
             const Spacer(),
-            Text(
-              input
-                  ? 'Balance ${_balanceLine(token, balance).replaceFirst('Balance: ', '')}'
-                  : '',
-              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-            ),
+            if (input)
+              Text(
+                'Balance ${_balanceLine(token, balance).replaceFirst('Balance: ', '')}',
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              ),
           ],
         ),
         const SizedBox(height: 6),
         Row(
           children: [
             Expanded(
-              child: input
+              child: editable
                   ? TextField(
                       controller: _amount,
                       focusNode: _amountFocus,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        hintText: '0.0',
+                      decoration: InputDecoration(
+                        hintText: _exactOutput ? 'Amount to receive' : '0.0',
                         border: InputBorder.none,
                         isDense: true,
                       ),
@@ -1486,12 +1784,10 @@ class _SwapPageState extends State<SwapPage> {
                       ),
                     )
                   : Text(
-                      _quote == null
+                      raw == null
                           ? '0.0'
-                          : WalletCore.formatUnits(
-                              _quote!.amountOut,
-                              token.decimals,
-                            ),
+                          : '${input && _exactOutput ? '≈ ' : ''}'
+                                '${WalletCore.formatUnits(raw, token.decimals)}',
                       style: const TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
@@ -1521,9 +1817,14 @@ class _SwapPageState extends State<SwapPage> {
             ),
           ],
         ),
+        if (fiat != null)
+          Text(
+            fiat,
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+          ),
         Row(
           children: [
-            if (input)
+            if (input && !_exactOutput)
               TextButton(
                 onPressed: balance == null || balance <= BigInt.zero
                     ? null
@@ -1552,10 +1853,43 @@ class _SwapPageState extends State<SwapPage> {
     );
   }
 
+  BigInt? _enteredAmount(TokenInfo token) {
+    try {
+      final value = WalletCore.parseAmount(_amount.text, token.decimals);
+      return value > BigInt.zero ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _fiatLine(TokenInfo token, BigInt? raw) {
+    if (raw == null) return null;
+    final presentation = TokenRegistry.of(token);
+    if (!presentation.canonical) return null;
+    final unit = PriceService.instance.price(presentation.symbol);
+    final usd = PriceService.instance.usdValue(raw, token.decimals, unit);
+    return usd == null ? null : '≈ ${usdLabel(usd)}';
+  }
+
   Widget _swapCard() {
     return InfoCard(
       child: Column(
         children: [
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, label: Text('You pay')),
+                ButtonSegment(value: true, label: Text('You receive')),
+              ],
+              selected: {_exactOutput},
+              onSelectionChanged: (selection) {
+                if (selection.isNotEmpty) _setExactOutput(selection.first);
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
           _tokenField(input: true),
           const SizedBox(height: 6),
           Center(
@@ -1594,8 +1928,11 @@ class _SwapPageState extends State<SwapPage> {
       return InfoCard(
         child: Text(
           _error ??
-              'Enter an amount to see the live rate, minimum received, price '
-                  'impact and route.',
+              (_exactOutput
+                  ? 'Enter the amount you want to receive to see the required '
+                        'input, maximum cost, price impact and route.'
+                  : 'Enter the amount you want to pay to see the live rate, '
+                        'minimum received, price impact and route.'),
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
         ),
       );
@@ -1633,7 +1970,9 @@ class _SwapPageState extends State<SwapPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    quote.venue.label,
+                    _venue == null
+                        ? 'Best now · ${quote.venue.label}'
+                        : quote.venue.label,
                     style: TextStyle(
                       fontSize: 12,
                       color: scheme.onSurfaceVariant,
@@ -1647,10 +1986,33 @@ class _SwapPageState extends State<SwapPage> {
           const SizedBox(height: 8),
           _row('Rate', _rateLine(quote)),
           _row(
-            'Minimum received',
-            '${WalletCore.formatUnits(quote.amountOutMin, quote.tokenOut.decimals)} '
-                '${quote.tokenOut.symbol}',
+            'Live status',
+            'route available · checked ${quote.fetchedAt.toLocal().hour.toString().padLeft(2, '0')}:'
+                '${quote.fetchedAt.toLocal().minute.toString().padLeft(2, '0')}:'
+                '${quote.fetchedAt.toLocal().second.toString().padLeft(2, '0')}',
           ),
+          if (quote.exactOutput) ...[
+            _row(
+              'You receive exactly',
+              '${WalletCore.formatUnits(quote.amountOut, quote.tokenOut.decimals)} '
+                  '${quote.tokenOut.symbol}',
+            ),
+            _row(
+              'Estimated pay',
+              '${WalletCore.formatUnits(quote.amountIn, quote.tokenIn.decimals)} '
+                  '${quote.tokenIn.symbol}',
+            ),
+            _row(
+              'Maximum paid',
+              '${WalletCore.formatUnits(quote.amountInMax, quote.tokenIn.decimals)} '
+                  '${quote.tokenIn.symbol}',
+            ),
+          ] else
+            _row(
+              'Minimum received',
+              '${WalletCore.formatUnits(quote.amountOutMin, quote.tokenOut.decimals)} '
+                  '${quote.tokenOut.symbol}',
+            ),
           _row('Price impact', _percent(quote.priceImpactBps)),
           _row('Pool fee', '${_percent(quote.poolFeeBps)} (included)'),
           _row('Route', quote.routeLabel),
@@ -1663,6 +2025,15 @@ class _SwapPageState extends State<SwapPage> {
                 style: TextStyle(color: scheme.error, fontSize: 12),
               ),
             ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _showVenueComparison,
+              icon: const Icon(Icons.compare_arrows, size: 16),
+              label: const Text('Compare live exchanges'),
+            ),
+          ),
         ],
       ),
     );
@@ -1731,8 +2102,12 @@ class _SwapPageState extends State<SwapPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Exact-amount approval only. No unlimited allowance. '
-            'The swap reverts rather than paying below the displayed minimum.',
+            _exactOutput
+                ? 'Maximum-input approval only. No unlimited allowance. The '
+                      'router delivers the exact output or reverts; unused '
+                      'native input is refunded.'
+                : 'Exact-amount approval only. No unlimited allowance. The swap '
+                      'reverts rather than paying below the displayed minimum.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 11,
@@ -1743,4 +2118,9 @@ class _SwapPageState extends State<SwapPage> {
       ),
     );
   }
+}
+
+class _VenueChoice {
+  const _VenueChoice(this.venue);
+  final DexVenue? venue;
 }

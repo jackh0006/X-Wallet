@@ -48,6 +48,15 @@ class ChainSpec {
   String explorerTx(String hash) => '$explorerTxBase$hash';
   String explorerAddress(String address) => '$explorerAddressBase$address';
 
+  /// Independent explorer for public transaction/status checks. Null when the
+  /// chain has no reviewed Blockchair path.
+  String? get blockchairTxBase => switch (family) {
+    ChainFamily.bnb => 'https://blockchair.com/bnb/transaction/',
+    ChainFamily.ethereum => 'https://blockchair.com/ethereum/transaction/',
+  };
+  String? blockchairTx(String hash) =>
+      blockchairTxBase == null ? null : '${blockchairTxBase!}$hash';
+
   bool get isBnb => family == ChainFamily.bnb;
   bool get isEthereum => family == ChainFamily.ethereum;
 }
@@ -74,7 +83,6 @@ class Chains {
       'https://bsc-dataseed.bnbchain.org',
       'https://bsc-dataseed-public.bnbchain.org',
       'https://bsc-dataseed.nariox.org',
-      'https://bsc-rpc.publicnode.com',
       'https://1rpc.io/bnb',
       'https://bsc-mainnet.public.blastapi.io',
       'https://rpc.48.club',

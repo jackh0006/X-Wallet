@@ -126,6 +126,9 @@ void main() {
           key: WalletCore.privateKeyFromHex(_testKeyHex),
         ),
       );
+      // Saving an account leaves the session cache warm by design; this test
+      // exercises the explicit unlock dialog, so close that session first.
+      appState.lockVaultSession();
       expect(appState.hasVault, isTrue);
       appState.tab = 2;
       await tester.pumpWidget(const MaterialApp(home: SendPage()));
@@ -218,6 +221,7 @@ void main() {
         key: WalletCore.privateKeyFromHex(_testKeyHex),
       ),
     );
+    appState.lockVaultSession();
     await tester.pumpWidget(const MaterialApp(home: HomePage()));
     await tester.pumpAndSettle();
     final open = find.text('Open saved wallet');

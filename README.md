@@ -13,7 +13,7 @@
 </div>
 
 <!-- BEGIN GENERATED:status -->
-> **X Wallet 2.18.5+48** · 105 test files · 687 test declarations
+> **X Wallet 2.19.0+51** · 108 test files · 707 test declarations
 >
 > [Download the latest release](https://github.com/jackh0006/X-Wallet/releases/latest) · [Full test evidence](docs/TEST_EVIDENCE.md) · [Release status](docs/GENERATED_STATUS.md)
 <!-- END GENERATED:status -->
@@ -77,12 +77,14 @@ phone and on their desktop, without an account or a cloud.
 - **Verification evidence.** Tests, targeted mutation checks, CodeQL, an SBOM,
   fixed-path reproducibility checks, and an ethers.js cross-check are documented
   with their scope in the test evidence.
-- **On-chain DEX swaps.** Exact-input swaps on BNB Chain and Ethereum. The
-  wallet quotes PancakeSwap, BakerySwap and BiSwap (BSC) and Uniswap and
-  SushiSwap (Ethereum) through their V2 router contracts, chooses the best
-  output, and never sends the address to an aggregator API.
-- **Exact approvals.** Token approvals are for the exact amount, never
-  unlimited. USDT-style tokens get a zero reset first.
+- **On-chain DEX swaps.** Exact-input and exact-output swaps on BNB Chain and
+  Ethereum. The wallet quotes PancakeSwap, BakerySwap and BiSwap (BSC) and
+  Uniswap and SushiSwap (Ethereum) through their V2 router contracts, compares
+  them live, chooses the best route, and never sends the address to an
+  aggregator API.
+- **Bounded approvals.** Token approvals are for the exact amount, or for the
+  maximum input of an exact-output swap, never unlimited. USDT-style tokens get
+  a zero reset first.
 - **Swap safety.** The swap is simulated, gas is estimated with a 20% buffer,
   slippage and minimum received are fixed before signing, and high price impact
   is shown in the review.
@@ -100,17 +102,17 @@ phone and on their desktop, without an account or a cloud.
 - **Ethereum tokens.** USDT, USDC and XAUT (Tether Gold) are shipped with canonical contracts.
 - **Price choice.** Pick CoinMarketCap, CoinGecko, Binance or automatic; the wallet never silently switches.
 - **Android hardening.** Native Argon2id, background/idle vault lock, 6-digit
-  PIN rules, optional wipe-after-failures, FLAG_SECURE, obscured-touch
-  rejection, R8/obfuscation, and a verified signer gate.
+  PIN or 3×3 pattern rules, optional wipe-after-failures, FLAG_SECURE,
+  obscured-touch rejection, R8/obfuscation, and a verified signer gate.
+- **On-device Android QR scan.** The Send form can open a local camera scanner
+  using embedded ZXing. Frames and decoded text stay on the phone.
 
 ## Supported networks
 
-Version **2.0.1** supports **BNB Smart Chain** mainnet (56) / testnet (97),
-**Ethereum** mainnet (1) / Sepolia (11155111), and **Bitcoin**, **Litecoin**, **Dogecoin** and **XRP** mainnet/testnet.
-Swaps are available on BNB Smart Chain and Ethereum mainnet; the other chains
-remain send/receive only. XRPL DEX is the next XRP milestone. Each EVM chain has its own nodes, explorer
-key and token list. Additional EVM networks are planned; support begins only
-when a release documents it.
+Version **2.19.0** supports **BNB Smart Chain** and **Ethereum** mainnet for
+create/import, send, receive, activity, tokens and swaps. Native BTC, LTC, DOGE,
+XRP, Solana, Tron and TON are visible as locked demos and cannot be selected in
+this build. Swaps are available on BNB Smart Chain and Ethereum mainnet.
 
 ## Download, verify, install
 
@@ -208,7 +210,7 @@ it does not silently fall back to a direct connection.
 ### Local history and receipts
 
 Activity records and receipt images are stored in encrypted local envelopes.
-Lock, PIN backoff, idle lock, and erase-all-data controls are built in.
+Pattern/PIN backoff, idle lock, and erase-all-data controls are built in.
 
 ## Security and encryption
 

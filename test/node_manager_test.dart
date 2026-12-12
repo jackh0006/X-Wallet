@@ -40,6 +40,16 @@ void main() {
       expect(nodeUrlAllowed('ftp://rpc.example.org'), isFalse);
       expect(nodeUrlAllowed('not a url'), isFalse);
       expect(nodeUrlAllowed(''), isFalse);
+      expect(
+        nodeUrlAllowed('http://rpc.example.org', allowPublicHttp: true),
+        isTrue,
+        reason: 'explicit owner opt-in for a cleartext public node',
+      );
+      expect(
+        nodeUrlAllowed('http://169.254.169.254', allowPublicHttp: true),
+        isFalse,
+        reason: 'cloud metadata stays blocked even with HTTP opt-in',
+      );
     });
   });
 

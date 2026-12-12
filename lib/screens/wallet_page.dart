@@ -1523,6 +1523,10 @@ class _WalletPageState extends State<WalletPage>
   }
 
   Future<void> _unlockVaultForManagement() async {
+    if (appState.vaultUnlocked) {
+      if (mounted) setState(() {});
+      return;
+    }
     if (await appState.tryUnlockVaultWithSessionPassword()) {
       if (mounted) setState(() {});
       return;
@@ -3402,9 +3406,12 @@ Future<void> showUnlockVaultDialog(
     );
     return;
   }
-  final cached = await appState.tryUnlockVaultWithSessionPassword()
-      ? appState.vaultAccountsCache
-      : null;
+  final existing = appState.vaultUnlocked ? appState.vaultAccountsCache : null;
+  final cached =
+      existing ??
+      (await appState.tryUnlockVaultWithSessionPassword()
+          ? appState.vaultAccountsCache
+          : null);
   final List<VaultAccount> accounts;
   if (cached != null) {
     accounts = cached;

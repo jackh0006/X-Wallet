@@ -181,6 +181,146 @@ class AppSecurity {
     await AppStorage.clearBackoffState();
   }
 
+  // ---- optional app lock pattern (same Argon2id envelope as the PIN) ----
+
+  /// A pattern must contain at least four distinct dots. Unparseable values
+  /// are weak by definition; the pad itself prevents duplicates during a drag.
+  static bool isWeakPattern(String pattern) {
+    final parts = pattern.split('-');
+    if (parts.length < 4 || parts.length > 9) return true;
+    final seen = <int>{};
+    for (final part in parts) {
+      final dot = int.tryParse(part);
+      if (dot == null || dot < 0 || dot > 8) return true;
+      if (!seen.add(dot)) return true;
+    }
+    // A straight line through all three dots in a row/column is the easiest
+    // pattern to shoulder-surf. It is still allowed if the user extends it,
+    // but a bare three-dot line never passes the length rule above.
+    return false;
+  }
+
+  static Future<void> setPattern(
+    String pattern, {
+    String? vaultPassword,
+  }) async {
+    if (isWeakPattern(pattern)) {
+      throw ArgumentError('Connect at least four different dots.');
+    }
+    final salt = _salt();
+    final hash = await _hash(pattern, salt);
+    await AppStorage.setPatternHash('p1:$salt:$hash');
+    // If the settings vault is open, keep a device-bound copy of its password
+    // (and the vault session password, when different) so the same pattern can
+    // unlock a cold start. The clear secret is never stored.
+    final password = AppStorage.metadataSessionPassword;
+    if (password != null && password.isNotEmpty) {
+      try {
+        final device = await AppStorage.getOrGenerateDeviceSecret();
+        final payload = jsonEncode({
+          'settings': password,
+          if (vaultPassword != null && vaultPassword.isNotEmpty)
+            'vault': vaultPassword,
+        });
+        final blob = await compute(vaultEncryptJob, <String>[
+          pattern,
+          payload,
+          device,
+        ]);
+        await AppStorage.setPatternUnlock(blob);
+      } catch (_) {
+        // A locked keyring must not leave a stale wrapper from an older
+        // pattern/password behind.
+        await AppStorage.clearPatternUnlock();
+      }
+    } else {
+      await AppStorage.clearPatternUnlock();
+    }
+    await AppStorage.clearBackoffState();
+  }
+
+  static Future<bool> hasPatternWrapper() async =>
+      (await AppStorage.getPatternUnlock()) != null;
+
+  /// Returns the settings password (and the vault password, when it was open
+  /// at setup) protected by [pattern], or null when the pattern is wrong, the
+  /// device key is missing, or the wrapper is corrupt. Callers must verify the
+  /// pattern first so the shared backoff applies.
+  static Future<PatternUnlockSecrets?> unwrapPatternPassword(
+    String pattern,
+  ) async {
+    final blob = await AppStorage.getPatternUnlock();
+    if (blob == null) return null;
+    try {
+      final device = await AppStorage.getOrGenerateDeviceSecret();
+      final clear = await compute(vaultDecryptJob, <String>[
+        pattern,
+        blob,
+        device,
+      ]);
+      try {
+        final decoded = jsonDecode(clear);
+        if (decoded is Map && decoded['settings'] is String) {
+          final settings = decoded['settings'] as String;
+          final vault = decoded['vault'];
+          return PatternUnlockSecrets(
+            settingsPassword: settings,
+            vaultPassword: vault is String && vault.isNotEmpty ? vault : null,
+          );
+        }
+      } catch (_) {}
+      // Backwards compatibility with the early 2.19.0 wrapper that stored the
+      // settings password as a bare string.
+      return PatternUnlockSecrets(settingsPassword: clear);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<bool> hasPattern() async =>
+      (await AppStorage.getPatternHash()) != null;
+
+  static Future<bool> verifyPattern(String pattern) async {
+    try {
+      if (await backoffRemaining() > Duration.zero) return false;
+    } catch (_) {
+      return false;
+    }
+    final String? stored;
+    try {
+      stored = await AppStorage.getPatternHash();
+    } catch (_) {
+      return false;
+    }
+    if (stored == null) return false;
+    if (!stored.startsWith('p1:')) {
+      await registerFailedAttempt();
+      return false;
+    }
+    final parts = stored.split(':');
+    if (parts.length != 3) {
+      await registerFailedAttempt();
+      return false;
+    }
+    final computed = await _hash(pattern, parts[1]);
+    final ok = _constantEquals(utf8.encode(computed), utf8.encode(parts[2]));
+    if (!ok) {
+      await registerFailedAttempt();
+    } else {
+      await clearBackoff();
+    }
+    return ok;
+  }
+
+  static Future<void> clearPattern() async {
+    await AppStorage.clearPatternHash();
+    await AppStorage.clearPatternUnlock();
+    await AppStorage.clearBackoffState();
+  }
+
+  static Future<bool> hasAnyLock() async =>
+      (await hasPin()) || (await hasPattern());
+
   static Future<String> _hash(String pin, String salt) async {
     // Argon2 v = 0x13 accepts ≥8-byte salts; the base64 salt string (22 bytes)
     // is passed raw, so the same salt always yields the same record. The work
@@ -196,4 +336,16 @@ class AppSecurity {
     }
     return diff == 0;
   }
+}
+
+/// Secrets recovered by a pattern cold-start unlock. The vault password is
+/// present only when a vault was open when the pattern was set.
+class PatternUnlockSecrets {
+  const PatternUnlockSecrets({
+    required this.settingsPassword,
+    this.vaultPassword,
+  });
+
+  final String settingsPassword;
+  final String? vaultPassword;
 }

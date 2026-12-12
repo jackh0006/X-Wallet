@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show File, Platform;
+import 'dart:io' show File;
 import 'dart:ui' show AppExitResponse;
 
 import 'localized_text.dart';
@@ -18,6 +18,7 @@ import 'security.dart';
 import 'memory_protection.dart';
 import 'session_lock.dart';
 import 'tor_manager.dart';
+import 'widgets/pattern_pad.dart';
 import 'l10n/app_localizations.dart';
 
 /// Global state shared by every screen is declared in app_state.dart.
@@ -106,12 +107,36 @@ class _MetadataUnlock extends StatefulWidget {
 class _MetadataUnlockState extends State<_MetadataUnlock> {
   bool busy = false;
   bool _hasMetadata = false;
+  bool _patternMode = false;
+  bool _patternChecking = true;
+  String? _patternError;
   String? error;
 
   @override
   void initState() {
     super.initState();
     _refreshMetadataState();
+    _detectPatternUnlock();
+  }
+
+  Future<void> _detectPatternUnlock() async {
+    try {
+      final hasWrapper = await AppSecurity.hasPatternWrapper().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
+      final hasPattern = await AppSecurity.hasPattern().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
+      if (!mounted) return;
+      setState(() {
+        _patternMode = hasWrapper && hasPattern;
+        _patternChecking = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _patternChecking = false);
+    }
   }
 
   Future<void> _refreshMetadataState() async {
@@ -154,6 +179,14 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
       error = null;
     });
     final ok = await AppStorage.resetMetadataForRecovery();
+    if (ok) {
+      // The settings vault is gone, so old pattern/PIN wrappers must not keep
+      // a stale local lock on the fresh setup.
+      try {
+        await AppSecurity.clearPattern();
+        await AppSecurity.clearPin();
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       busy = false;
@@ -165,6 +198,70 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
       }
     });
     if (ok && mounted) await open();
+  }
+
+  Future<void> _openWithPattern(String pattern) async {
+    if (busy) return;
+    Duration wait = Duration.zero;
+    try {
+      wait = await AppSecurity.backoffRemaining();
+    } catch (_) {
+      wait = Duration.zero;
+    }
+    if (wait > Duration.zero) {
+      setState(
+        () => _patternError =
+            'Too many attempts. Try again in ${wait.inSeconds}s.',
+      );
+      return;
+    }
+    setState(() {
+      busy = true;
+      _patternError = null;
+      error = null;
+    });
+    try {
+      final ok = await AppSecurity.verifyPattern(pattern);
+      if (!ok) {
+        if (!mounted) return;
+        setState(() => _patternError = 'Incorrect pattern. Try again.');
+        return;
+      }
+      final secrets = await AppSecurity.unwrapPatternPassword(pattern);
+      if (secrets == null) {
+        if (!mounted) return;
+        setState(
+          () => _patternError =
+              'The pattern could not open the saved settings key. Use your '
+              'password instead.',
+        );
+        return;
+      }
+      await AppStorage.unlockMetadata(secrets.settingsPassword, create: false);
+      await appState.init();
+      // The pattern just authenticated the same person who knows the settings
+      // password. Open the vault session too when the pattern wrapper stored a
+      // vault password, or when the vault shares the settings password.
+      final vaultPassword = secrets.vaultPassword ?? secrets.settingsPassword;
+      try {
+        await appState.unlockVaultAccounts(vaultPassword);
+      } catch (_) {
+        // Different vault password, no vault, or a device-key mismatch.
+      }
+      appState.tab = 0;
+      runApp(const XWalletApp());
+    } catch (_) {
+      NetworkGate.enterCold();
+      if (mounted) {
+        setState(
+          () => _patternError =
+              'Could not open local settings with the pattern. Use the '
+              'password instead.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<void> open() async {
@@ -204,17 +301,14 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
       // The device settings and the wallet vault can share one password. If
       // they do, open the saved-wallet list now so the user is not asked for
       // the same secret twice. A different vault password is requested later,
-      // only when the user actually opens that vault. When the optional app
-      // PIN is enabled, wait for that gate before caching vault secrets.
-      if (!appState.usePin) {
-        try {
-          await appState.unlockVaultAccounts(password);
-        } catch (_) {
-          // Different password, no vault yet, or a device-key mismatch. The
-          // normal vault unlock path remains available and reports the reason.
-        }
+      // only when the user actually opens that vault.
+      try {
+        await appState.unlockVaultAccounts(password);
+      } catch (_) {
+        // Different password, no vault yet, or a device-key mismatch. The
+        // normal vault unlock path remains available and reports the reason.
       }
-      appState.tab = Platform.isAndroid ? 1 : 0;
+      appState.tab = 0;
       runApp(const XWalletApp());
     } catch (_) {
       NetworkGate.enterCold();
@@ -262,7 +356,9 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Unlock local settings and activity to start.',
+                    _patternMode
+                        ? 'Draw your pattern to unlock X Wallet.'
+                        : 'Unlock local settings and activity to start.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,
@@ -283,17 +379,57 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
                     ),
                     const SizedBox(height: 14),
                   ],
-                  FilledButton.icon(
-                    onPressed: busy ? null : open,
-                    icon: busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.lock_open),
-                    label: Text(busy ? 'Opening…' : 'Open X Wallet'),
-                  ),
+                  if (_patternChecking) ...[
+                    const LinearProgressIndicator(minHeight: 3),
+                    const SizedBox(height: 14),
+                  ],
+                  if (_patternMode) ...[
+                    Center(
+                      child: PatternPad(
+                        minDots: 4,
+                        dimension: 280,
+                        enabled: !busy,
+                        onComplete: _openWithPattern,
+                      ),
+                    ),
+                    if (_patternError != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _patternError!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: scheme.error,
+                          fontSize: 13,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                    if (busy) ...[
+                      const SizedBox(height: 10),
+                      const LinearProgressIndicator(minHeight: 3),
+                    ],
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => setState(() {
+                              _patternMode = false;
+                              _patternError = null;
+                              error = null;
+                            }),
+                      child: const Text('Use password instead'),
+                    ),
+                  ] else
+                    FilledButton.icon(
+                      onPressed: busy || _patternChecking ? null : open,
+                      icon: busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.lock_open),
+                      label: Text(busy ? 'Opening…' : 'Open X Wallet'),
+                    ),
                   if (_hasMetadata) ...[
                     const SizedBox(height: 6),
                     TextButton(
@@ -305,8 +441,12 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
                   ],
                   const SizedBox(height: 12),
                   Text(
-                    'One password can protect both local settings and your '
-                    'wallet vault. Nothing leaves this device.',
+                    _patternMode
+                        ? 'Pattern unlocks local settings and, when the '
+                              'passwords match, the wallet vault. The password '
+                              'remains the fallback.'
+                        : 'One password can protect both local settings and your '
+                              'wallet vault. Nothing leaves this device.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,
@@ -361,7 +501,13 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
       (_) => _checkIdle(),
     );
     _priceTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      final onMoneyScreen =
+          appState.tab == 0 ||
+          appState.tab == 1 ||
+          appState.tab == 2 ||
+          appState.tab == 4;
       if (_lifecycleState == AppLifecycleState.resumed &&
+          onMoneyScreen &&
           appState.unlocked &&
           !appState.appLocked &&
           appState.showUsd &&
@@ -416,10 +562,14 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
     )) {
       return;
     }
-    // The vault is locked even when no PIN is configured. The PIN only gates
-    // the unlock screen; it is not the lock itself.
+    // The vault is locked even when no PIN is configured. The PIN/PATTERN only
+    // gates the unlock screen; it is not the lock itself. When an app lock is
+    // active, keep the vault session so the pattern restores the same open
+    // vault instead of asking for the vault password again.
     if (appState.usePin) appState.lockApp();
-    if (appState.unlocked && !appState.watchOnly) appState.lock();
+    if (appState.unlocked && !appState.watchOnly) {
+      appState.lockSigningKeys(keepVaultSession: appState.usePin);
+    }
     _sessionLock.stopGrace();
   }
 
@@ -445,9 +595,12 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       // Always clear signing keys when the app leaves the foreground. A
-      // watch-only profile has no key to clear and stays readable.
+      // watch-only profile has no key to clear and stays readable. With an
+      // app lock, the vault session survives so the pattern restores it.
       if (appState.usePin) appState.lockApp();
-      if (appState.unlocked && !appState.watchOnly) appState.lock();
+      if (appState.unlocked && !appState.watchOnly) {
+        appState.lockSigningKeys(keepVaultSession: appState.usePin);
+      }
       _sessionLock.stopGrace();
     }
   }
@@ -720,6 +873,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
     super.initState();
     _startTicker();
     _migrateLegacyPin();
+    // Show a persisted cooldown immediately, not only after the next failed
+    // guess. This also covers a pattern lock restored on a cold start.
+    unawaited(_refreshWait());
   }
 
   void _startTicker() {
@@ -750,6 +906,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
   }
 
   bool _dismissibleBackoffDone = true;
+  bool _patternBusy = false;
 
   /// v1.0.2 stored a plain SHA-256 record, which is below the new bar. It is
   /// invalidated in place and the user creates a fresh Argon2id PIN in
@@ -814,6 +971,54 @@ class _AppLockScreenState extends State<AppLockScreen> {
     await _refreshWait();
     if (mounted) {
       setState(() => _error ??= 'Incorrect PIN.');
+    }
+  }
+
+  Future<void> _unlockWithPattern(String value) async {
+    if (_patternBusy || _wait > Duration.zero) return;
+    setState(() {
+      _patternBusy = true;
+      _error = null;
+    });
+    final ok = await AppSecurity.verifyPattern(value);
+    if (!mounted) return;
+    if (ok) {
+      appState.unlockApp();
+      setState(() => _patternBusy = false);
+      return;
+    }
+    final threshold = appState.wipeAfterFailures;
+    final failures = await AppSecurity.failedAttempts();
+    if (threshold > 0 && failures >= threshold) {
+      await appState.eraseAll();
+      appState.unlockApp();
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Wallet erased'),
+            content: const Text(
+              'Too many wrong patterns. The local wallet was erased. Restore '
+              'it with your paper recovery words.',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
+      return;
+    }
+    await _refreshWait();
+    if (mounted) {
+      setState(() {
+        _patternBusy = false;
+        _error ??= 'Incorrect pattern.';
+      });
     }
   }
 
@@ -883,6 +1088,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
                     Text(
                       lockedOut
                           ? 'Too many failed attempts. Try again in ${_wait.inSeconds} seconds.'
+                          : appState.usePattern
+                          ? 'Draw your pattern to continue'
                           : 'Enter your PIN to continue',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -894,30 +1101,68 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    TextField(
-                      controller: _pin,
-                      autofocus: true,
-                      obscureText: true,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      enableIMEPersonalizedLearning: false,
-                      enabled: !lockedOut,
-                      decoration: InputDecoration(
-                        labelText: 'PIN',
-                        errorText: _error,
-                        prefixIcon: const Icon(Icons.lock_outline),
+                    if (appState.usePattern) ...[
+                      Center(
+                        child: PatternPad(
+                          minDots: 4,
+                          enabled: !lockedOut && !_patternBusy,
+                          onComplete: _unlockWithPattern,
+                        ),
                       ),
-                      onSubmitted: (_) => _unlock(),
-                    ),
-                    const SizedBox(height: 18),
-                    FilledButton.icon(
-                      onPressed: lockedOut ? null : _unlock,
-                      icon: const Icon(Icons.lock_open),
-                      label: const Text('Unlock'),
-                    ),
+                      if (_patternBusy)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 10),
+                          child: LinearProgressIndicator(minHeight: 3),
+                        ),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: scheme.error, fontSize: 13),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Forgot the pattern? Close and reopen the app, then '
+                        'choose “Use password instead”.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 12,
+                          height: 1.35,
+                        ),
+                      ),
+                    ] else ...[
+                      TextField(
+                        controller: _pin,
+                        autofocus: true,
+                        obscureText: true,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        enableIMEPersonalizedLearning: false,
+                        enabled: !lockedOut,
+                        decoration: InputDecoration(
+                          labelText: 'PIN',
+                          errorText: _error,
+                          prefixIcon: const Icon(Icons.lock_outline),
+                        ),
+                        onSubmitted: (_) => _unlock(),
+                      ),
+                      const SizedBox(height: 18),
+                      FilledButton.icon(
+                        onPressed: lockedOut ? null : _unlock,
+                        icon: const Icon(Icons.lock_open),
+                        label: const Text('Unlock'),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Text(
-                      'Keys are cleared when the app leaves the foreground.',
+                      appState.usePattern
+                          ? 'The open vault stays available after you unlock '
+                                'with the pattern.'
+                          : 'Keys are cleared when the app leaves the foreground.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: scheme.onSurfaceVariant,
@@ -997,8 +1242,17 @@ class _ShellState extends State<Shell> {
         ],
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: appState.tab,
-        onDestinationSelected: (i) => appState.focusTab(i),
+        // Wallet (1) and Send (2) remain first-class destinations reachable
+        // from Home, but the permanent bar stays to four familiar places. That
+        // removes the six-tab clutter without breaking deep links or existing
+        // tab indices.
+        selectedIndex: switch (appState.tab) {
+          4 => 1,
+          3 => 2,
+          5 => 3,
+          _ => 0,
+        },
+        onDestinationSelected: (i) => appState.focusTab(const [0, 4, 3, 5][i]),
         destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -1006,24 +1260,14 @@ class _ShellState extends State<Shell> {
             label: strings.home,
           ),
           NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet),
-            label: strings.wallet,
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.send_outlined),
-            selectedIcon: Icon(Icons.send),
-            label: strings.send,
+            icon: Icon(Icons.swap_horiz_outlined),
+            selectedIcon: Icon(Icons.swap_horiz),
+            label: 'Swap',
           ),
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
             label: 'Activity',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.swap_horiz_outlined),
-            selectedIcon: Icon(Icons.swap_horiz),
-            label: 'Swap',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

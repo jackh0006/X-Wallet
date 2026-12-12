@@ -31,7 +31,10 @@ class _FakeSwapRpc extends RpcService {
     BigInt? value,
     String tag = 'latest',
   }) async {
-    if (!data.startsWith('0xd06ca61f')) return '0x${word(0)}';
+    if (!data.startsWith('0xd06ca61f') && !data.startsWith('0x1f00ca74')) {
+      return '0x${word(0)}';
+    }
+    final exactOut = data.startsWith('0x1f00ca74');
     final clean = data.substring(10);
     final amount = BigInt.parse(clean.substring(0, 64), radix: 16);
     final pathLength = int.parse(clean.substring(128, 192), radix: 16);
@@ -40,12 +43,18 @@ class _FakeSwapRpc extends RpcService {
     final factor = isPancake
         ? (pathLength == 3 ? BigInt.from(120) : BigInt.from(100))
         : BigInt.from(90);
-    final out = amount * factor ~/ BigInt.from(100);
+    final out = exactOut
+        ? (amount * BigInt.from(100) + factor - BigInt.one) ~/ factor
+        : amount * factor ~/ BigInt.from(100);
     final body = [
       word(0x20),
       word(pathLength),
       for (var i = 0; i < pathLength; i++)
-        (i == pathLength - 1 ? out : amount).toRadixString(16).padLeft(64, '0'),
+        (i == pathLength - 1
+                ? (exactOut ? amount : out)
+                : (exactOut ? out : amount))
+            .toRadixString(16)
+            .padLeft(64, '0'),
     ].join();
     return '0x$body';
   }
@@ -110,6 +119,28 @@ void main() {
       expect(clean.substring(64, 128), word(0x40));
       expect(clean.substring(128, 192), word(2));
       expect(clean.length, 5 * 64);
+    });
+
+    test('getAmountsIn encodes the exact-output selector and path', () {
+      final data = SwapQuoter.getAmountsInData(BigInt.from(456), [
+        DexVenues.pancakeBnb.wrappedNative,
+        _usdtBsc,
+      ]);
+      expect(data.startsWith('0x1f00ca74'), isTrue);
+      final clean = data.substring(10);
+      expect(
+        clean.substring(0, 64),
+        BigInt.from(456).toRadixString(16).padLeft(64, '0'),
+      );
+      expect(clean.substring(64, 128), word(0x40));
+      expect(clean.substring(128, 192), word(2));
+      expect(clean.length, 5 * 64);
+    });
+
+    test('maximumIn rounds up so the signed cap is never too low', () {
+      expect(SwapQuoter.maximumIn(BigInt.from(1000), 50), BigInt.from(1005));
+      expect(SwapQuoter.maximumIn(BigInt.from(1), 1), BigInt.from(2));
+      expect(SwapQuoter.maximumIn(BigInt.zero, 50), BigInt.zero);
     });
 
     test('decodes a dynamic uint256 array', () {
@@ -322,6 +353,115 @@ void main() {
     expect(tokenQuote.path.length, 3);
     expect(tokenQuote.amountOut, BigInt.from(1200));
   });
+
+  test('exact-output quote chooses the lowest required input', () async {
+    final rpc = _FakeSwapRpc();
+    const usdt = TokenInfo(
+      symbol: 'USDT',
+      name: 'Tether',
+      address: _usdtBsc,
+      decimals: 18,
+      network: 'mainnet',
+    );
+    const usdc = TokenInfo(
+      symbol: 'USDC',
+      name: 'USD Coin',
+      address: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',
+      decimals: 18,
+      network: 'mainnet',
+    );
+    final quote = await SwapQuoter.quoteExactOut(
+      rpc: rpc,
+      tokenIn: usdt,
+      tokenOut: usdc,
+      amountOut: BigInt.from(1200),
+      slippageBps: 50,
+    );
+    expect(quote.exactOutput, isTrue);
+    expect(quote.amountOut, BigInt.from(1200));
+    expect(quote.amountIn, BigInt.from(1000));
+    expect(quote.amountInMax, BigInt.from(1005));
+    expect(quote.amountOutMin, BigInt.from(1200));
+    expect(
+      bytesToHex(
+        SwapQuoter.swapData(quote: quote, recipient: _from, deadline: 123),
+        include0x: true,
+      ),
+      startsWith('0x8803dbee'),
+    );
+  });
+
+  test('venue comparison reports a live route per reviewed exchange', () async {
+    final rpc = _FakeSwapRpc();
+    final native = TokenInfo(
+      symbol: 'BNB',
+      name: 'BNB',
+      address: '',
+      decimals: 18,
+      network: 'mainnet',
+      native: true,
+    );
+    const usdt = TokenInfo(
+      symbol: 'USDT',
+      name: 'Tether',
+      address: _usdtBsc,
+      decimals: 18,
+      network: 'mainnet',
+    );
+    final results = await Future.wait([
+      for (final venue in DexVenues.forChainIdAll(56))
+        SwapQuoter.quoteVenue(
+          rpc: rpc,
+          tokenIn: native,
+          tokenOut: usdt,
+          amountIn: BigInt.from(1000),
+          amountOut: null,
+          slippageBps: 50,
+          exactOutput: false,
+          venue: venue,
+        ),
+    ]);
+    expect(results, hasLength(3));
+    expect(results.where((r) => r.available), isNotEmpty);
+    expect(results.first.venue.chainId, 56);
+  });
+
+  test(
+    'exact-output native input uses the ETH-for-exact-tokens call',
+    () async {
+      final rpc = _FakeSwapRpc();
+      final native = TokenInfo(
+        symbol: 'BNB',
+        name: 'BNB',
+        address: '',
+        decimals: 18,
+        network: 'mainnet',
+        native: true,
+      );
+      const usdt = TokenInfo(
+        symbol: 'USDT',
+        name: 'Tether',
+        address: _usdtBsc,
+        decimals: 18,
+        network: 'mainnet',
+      );
+      final quote = await SwapQuoter.quoteExactOut(
+        rpc: rpc,
+        tokenIn: native,
+        tokenOut: usdt,
+        amountOut: BigInt.from(1000),
+        slippageBps: 50,
+      );
+      expect(quote.amountInMax, BigInt.from(1005));
+      expect(
+        bytesToHex(
+          SwapQuoter.swapData(quote: quote, recipient: _from, deadline: 123),
+          include0x: true,
+        ),
+        startsWith('0xfb3bdb41'),
+      );
+    },
+  );
 
   testWidgets('swap page shows the unlock gate without a session', (
     tester,

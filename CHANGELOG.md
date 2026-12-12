@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.19.0 — 2026-12-12 (candidate)
+
+- Add a 3×3 **pattern app lock** with Argon2id hashing, shared backoff,
+  optional wipe-after-failures, and a reusable pattern setup dialog. A
+  device-bound wrapper lets the same pattern unlock a cold start, with the
+  settings password as fallback.
+- Add an **Android on-device QR scanner** to the Send form; camera decoding is
+  local ZXing only and the result fills the recipient/amount form.
+- Keep the encrypted **vault session open** across wallet switches, tabs and
+  background/foreground; the settings password is entered once per cold start.
+  A hot/cold/online mode change drops the cached vault keys.
+- Migrate stale testnet and USD-off preferences once, add an encrypted price
+  cache, batch/short-timeout price providers, and make Home repaint as prices
+  arrive. Cold mode is explicitly offline and offers a confirmed switch to hot
+  mode instead of a raw cold-mode exception.
+- Add **exact-output swaps** (`getAmountsIn`, `swapTokensForExactTokens`,
+  `swapETHForExactTokens`, `swapTokensForExactETH`), a “You receive” amount
+  mode, maximum-input approvals, and exact-output review text.
+- Add a live per-exchange comparison sheet with a recommended best route and
+  “no live route” states.
+- Add an opt-in public HTTP RPC setting with a cleartext warning; HTTPS stays
+  the default. Add Blockchair alongside BscScan/Etherscan on receipts.
+- Show approximate USD network fees for swap and transfer, plus fiat values
+  for canonical send/swap amounts.
+- Reduce the permanent bottom bar to Home, Swap, Activity and Settings while
+  keeping Wallet and Send reachable from Home.
+- EVM-only (BNB Smart Chain and Ethereum); native families remain locked.
+
 ## 2.17.1 — local test candidate
 
 Native Home request logs and swap entry points, periodic USD refresh, and

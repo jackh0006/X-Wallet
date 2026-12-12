@@ -63,6 +63,13 @@ kotlin {
     }
 }
 
+dependencies {
+    // On-device QR decoding for the Send form. This library opens a local
+    // camera activity and decodes frames with ZXing; it does not upload the
+    // camera image or contact a server.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+}
+
 flutter {
     source = "../.."
 }

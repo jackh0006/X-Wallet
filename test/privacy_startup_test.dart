@@ -72,10 +72,10 @@ void main() {
     },
   );
 
-  test('USD prices default to off', () async {
+  test('USD prices default to on for a fresh install', () async {
     AppStorage.resetPreferencesForTest();
     SharedPreferences.setMockInitialValues({});
     await AppStorage.init();
-    expect(AppStorage.showUsd, isFalse);
+    expect(AppStorage.showUsd, isTrue);
   });
 }

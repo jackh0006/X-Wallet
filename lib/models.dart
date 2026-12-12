@@ -328,9 +328,10 @@ bool nativeProbeUrlAllowed(String url) {
 }
 
 /// Node-URL policy (spec §10d): HTTPS everywhere, with HTTP allowed only for
-/// loopback / LAN addresses or `.onion` endpoints (which are only ever
-/// reached through the Tor SOCKS5 route). Pure and unit-tested.
-bool nodeUrlAllowed(String url) {
+/// loopback / LAN addresses or `.onion` endpoints, unless the owner explicitly
+/// opts in to public cleartext HTTP. Link-local and cloud-metadata targets stay
+/// blocked. Pure and unit-tested.
+bool nodeUrlAllowed(String url, {bool allowPublicHttp = false}) {
   try {
     final uri = Uri.parse(url.trim());
     if (uri.host.isEmpty) return false;
@@ -356,17 +357,21 @@ bool nodeUrlAllowed(String url) {
     }
     if (host == 'localhost' || host == '::1' || host == '0.0.0.0') return true;
     if (host.endsWith('.onion')) return true;
+    if (host == '169.254.169.254' || host == 'metadata.google.internal') {
+      return false;
+    }
     final v4 = host.split('.');
     if (v4.length == 4 && v4.every((p) => int.tryParse(p) != null)) {
       final a = int.parse(v4[0]);
+      final b = int.tryParse(v4[1]) ?? -1;
+      if (a == 169 && b == 254) return false;
       if (a == 127 || a == 10) return true;
-      if (a == 192 && int.tryParse(v4[1]) == 168) return true;
+      if (a == 192 && b == 168) return true;
       if (a == 172) {
-        final b = int.tryParse(v4[1]) ?? -1;
         if (b >= 16 && b <= 31) return true;
       }
     }
-    return false;
+    return allowPublicHttp;
   } catch (_) {
     return false;
   }

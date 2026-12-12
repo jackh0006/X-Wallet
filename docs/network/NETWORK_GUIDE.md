@@ -108,7 +108,7 @@ Each RPC node can have its own transport:
 ### Adding a Custom Node
 1. Settings → Nodes → Add Node
 2. **Name**: Descriptive label
-3. **URL**: `https://...` (HTTP only for localhost/LAN/.onion)
+3. **URL**: `https://...` (HTTP only for localhost/LAN/.onion, or after enabling the explicit public HTTP opt-in)
 4. **Network**: Mainnet (56) or Testnet (97)
 5. **Transport**: Inherit / Direct / Tor / Custom Proxy
 6. **Auth**: Optional Bearer token / Basic auth / Custom headers

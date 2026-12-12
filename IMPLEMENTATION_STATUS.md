@@ -1,5 +1,33 @@
 # Implementation Status
 
+## 2.19.0 — pattern lock, USD reliability, exact-output swap
+
+Local taste candidate. Implemented in this working tree:
+
+- 3×3 pattern app lock with Argon2id hashing, shared backoff and optional
+  wipe-after-failures; the settings/vault password remains the cold-start root.
+- Vault session preservation across wallet switches, tabs and app-lock
+  background transitions. Explicit lock clears it. A hot/cold/online mode
+  change drops the cached vault account keys.
+- One-time USD-on and testnet→mainnet migrations; encrypted last-price cache;
+  batched/short-timeout price providers; Home repaint when prices arrive.
+  Cold mode is explicitly offline and offers a confirmed hot-mode switch
+  instead of surfacing a cold-mode request exception.
+- Exact-output V2 swaps (`getAmountsIn`, `swapTokensForExactTokens`,
+  `swapETHForExactTokens`, `swapTokensForExactETH`) with a "You receive" mode
+  and bounded maximum-input approvals.
+- Approximate USD network fees in swap and transfer reviews; fiat values for
+  canonical send/swap amounts.
+- Live per-exchange comparison with a recommended best route, and receipts
+  showing hash, status, confirmations, BscScan/Etherscan and Blockchair links.
+- RPC HTTP opt-in with a cleartext warning; WebSocket RPC is not enabled.
+- Android on-device QR scan (ZXing camera activity; no cloud decode).
+- Four permanent bottom-bar destinations (Home, Swap, Activity, Settings);
+  Wallet and Send remain Home actions.
+
+Not yet verified in this status line: full suite, `.deb` taste build, Android
+runtime, live large-value swap, Tor packet capture, independent audit.
+
 ## Current local work in progress
 
 The current working tree adds automatic price fallback and foreground refresh, an opt-in repeating

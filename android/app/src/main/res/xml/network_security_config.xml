@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- System CAs only. User-installed CAs are not trusted, so a malicious
-         local proxy cannot transparently intercept wallet traffic. -->
-    <base-config cleartextTrafficPermitted="false">
+    <!-- owner-opt-in-cleartext: public HTTP RPC is a deliberate Settings
+         opt-in; HTTPS remains the default. Link-local/cloud metadata is still
+         refused by the URL policy. -->
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

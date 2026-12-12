@@ -1,13 +1,14 @@
 # Release Security
 
-> **Current release: X Wallet 1.5.5+17.** Some examples below name older
-> versions. Use `docs/releases/1.5.5.md`, `release/evidence.json` and the
-> signed release assets for the current procedure.
+> **Current candidate: X Wallet 2.19.0+51.** Some examples below name older
+> versions. Use `docs/releases/2.19.0.md`, `release/evidence.json` and the
+> signed release assets for the current procedure. This local candidate has not
+> yet been release-gated or published.
 
 ## Linux
 
 - Built from the tagged source archive.
-- Package: `x-wallet-1.4.1-amd64.deb`.
+- Package: `x-wallet-2.19.0-amd64.deb`.
 - Detached GPG signature with owner key
   `CC819EF5E109A1518E840379D8C0CEC84BCCE06B`.
 - `SHA256SUMS` covers the Linux package, both APKs, source archive, and SBOM.
