@@ -51,6 +51,30 @@ void main() {
         reason: 'cloud metadata stays blocked even with HTTP opt-in',
       );
     });
+
+    test('link-local and cloud metadata stay blocked with HTTP opt-in', () {
+      for (final url in <String>[
+        'http://[fe80::1]',
+        'https://[fe80::1]',
+        'http://[fd00:ec2::254]',
+        'https://[fd00:ec2::254]',
+        'http://100.100.100.200',
+        'http://169.254.170.2',
+        'http://168.63.129.16',
+        'http://[::ffff:169.254.169.254]',
+        'https://metadata.google.internal',
+      ]) {
+        expect(
+          nodeUrlAllowed(url, allowPublicHttp: true),
+          isFalse,
+          reason: '$url must never be an RPC target',
+        );
+      }
+    });
+
+    test('private IPv6 LAN addresses remain usable over HTTP', () {
+      expect(nodeUrlAllowed('http://[fd12:3456::1]:8545'), isTrue);
+    });
   });
 
   // Helper to create minimal RpcNode for pure tests

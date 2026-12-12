@@ -232,6 +232,42 @@ class _SendPageState extends State<SendPage>
         );
         return;
       }
+      if (parsed.tokenAddress != null) {
+        final wanted = parsed.tokenAddress!.toLowerCase();
+        TokenInfo? match;
+        for (final candidate in _assets) {
+          if (!candidate.native && candidate.address.toLowerCase() == wanted) {
+            match = candidate;
+            break;
+          }
+        }
+        if (match == null) {
+          setState(() {
+            _to.text = parsed.address;
+            _amount.clear();
+          });
+          showError(
+            context,
+            'That QR is a transfer of token '
+            '${shortAddress(parsed.tokenAddress!)}, which is not in this '
+            'wallet. The recipient was filled, but no token transfer was '
+            'prepared. Add the token first.',
+          );
+          return;
+        }
+        final token = match;
+        setState(() {
+          _asset = token;
+          _to.text = parsed.address;
+          _available = null;
+          _availableKey = null;
+          _amount.text = parsed.amountRaw == null
+              ? ''
+              : WalletCore.formatUnits(parsed.amountRaw!, token.decimals);
+        });
+        unawaited(_loadAvailable());
+        return;
+      }
       setState(() {
         _to.text = parsed.address;
         if (_asset.native && parsed.amountRaw != null) {
@@ -655,6 +691,7 @@ class _SendPageState extends State<SendPage>
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<TokenInfo>(
+            key: ValueKey('asset-${_asset.network}-${_asset.address}'),
             initialValue: _asset,
             decoration: InputDecoration(
               labelText: tr(context, 'Asset'),

@@ -327,6 +327,51 @@ bool nativeProbeUrlAllowed(String url) {
           uri.host == '::1');
 }
 
+/// Targets that an RPC URL must never reach: IPv4/IPv6 link-local and the
+/// documented cloud-metadata services. This is a literal-address check;
+/// DNS rebinding remains a separate network concern.
+bool _blockedMetadataHost(String rawHost) {
+  var host = rawHost.toLowerCase();
+  if (host.startsWith('[') && host.endsWith(']')) {
+    host = host.substring(1, host.length - 1);
+  }
+  if (host == 'metadata.google.internal' ||
+      host == '100.100.100.200' || // Alibaba Cloud metadata
+      host == '168.63.129.16' || // Azure WireServer / IMDS
+      host == 'fd00:ec2::254') {
+    // AWS IMDS over IPv6.
+    return true;
+  }
+  final v4 = host.split('.');
+  if (v4.length == 4 && v4.every((part) => int.tryParse(part) != null)) {
+    final a = int.parse(v4[0]);
+    final b = int.parse(v4[1]);
+    if (a == 169 && b == 254) return true; // IPv4 link-local
+    if (a == 100 &&
+        b == 100 &&
+        int.parse(v4[2]) == 100 &&
+        int.parse(v4[3]) == 200) {
+      return true;
+    }
+    if (a == 168 &&
+        b == 63 &&
+        int.parse(v4[2]) == 129 &&
+        int.parse(v4[3]) == 16) {
+      return true;
+    }
+  }
+  final mapped = RegExp(r'^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$').firstMatch(host);
+  if (mapped != null) return _blockedMetadataHost(mapped.group(1)!);
+  final first = host.split(':').first;
+  if (first.length == 4) {
+    final prefix = int.tryParse(first, radix: 16);
+    if (prefix != null && (prefix & 0xffc0) == 0xfe80) {
+      return true; // IPv6 link-local fe80::/10
+    }
+  }
+  return false;
+}
+
 /// Node-URL policy (spec §10d): HTTPS everywhere, with HTTP allowed only for
 /// loopback / LAN addresses or `.onion` endpoints, unless the owner explicitly
 /// opts in to public cleartext HTTP. Link-local and cloud-metadata targets stay
@@ -337,17 +382,8 @@ bool nodeUrlAllowed(String url, {bool allowPublicHttp = false}) {
     if (uri.host.isEmpty) return false;
     // Credentials in a URL leak into logs, history and the raw-RPC panel.
     if (uri.userInfo.isNotEmpty) return false;
+    if (_blockedMetadataHost(uri.host)) return false;
     if (uri.scheme == 'https' || uri.scheme == 'wss') {
-      final host = uri.host.toLowerCase();
-      // Cloud metadata / link-local targets are never a user's RPC node and
-      // are a classic SSRF target for a malicious imported configuration.
-      if (host == '169.254.169.254' || host == 'metadata.google.internal') {
-        return false;
-      }
-      final v4 = host.split('.');
-      if (v4.length == 4 && v4.every((p) => int.tryParse(p) != null)) {
-        if (int.parse(v4[0]) == 169 && int.parse(v4[1]) == 254) return false;
-      }
       return true;
     }
     if (uri.scheme != 'http') return false;
@@ -357,19 +393,22 @@ bool nodeUrlAllowed(String url, {bool allowPublicHttp = false}) {
     }
     if (host == 'localhost' || host == '::1' || host == '0.0.0.0') return true;
     if (host.endsWith('.onion')) return true;
-    if (host == '169.254.169.254' || host == 'metadata.google.internal') {
-      return false;
-    }
     final v4 = host.split('.');
     if (v4.length == 4 && v4.every((p) => int.tryParse(p) != null)) {
       final a = int.parse(v4[0]);
       final b = int.tryParse(v4[1]) ?? -1;
-      if (a == 169 && b == 254) return false;
       if (a == 127 || a == 10) return true;
       if (a == 192 && b == 168) return true;
       if (a == 172) {
         if (b >= 16 && b <= 31) return true;
       }
+    }
+    // Unique local addresses (fc00::/7) are the IPv6 LAN equivalent. Link-local
+    // fe80::/10 stays blocked above because it is the metadata/link-local path.
+    final firstHextet = host.split(':').first;
+    if (firstHextet.length >= 2) {
+      final prefix = int.tryParse(firstHextet, radix: 16);
+      if (prefix != null && (prefix & 0xfe00) == 0xfc00) return true;
     }
     return allowPublicHttp;
   } catch (_) {
