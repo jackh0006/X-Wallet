@@ -50,8 +50,13 @@ build_once() {
     if ! flutter pub get --offline >/dev/null 2>&1; then
       flutter pub get >/dev/null
     fi
-    flutter build linux --release --no-pub \
-      --dart-define=XWALLET_TESTNET_ONLY=true >/dev/null
+    # Reproduce the same chain policy as the shipped package: mainnet by
+    # default, testnet only when the release build explicitly asks for it.
+    DART_DEFINES=()
+    if [ "${XWALLET_TESTNET_ONLY:-0}" = "1" ]; then
+      DART_DEFINES=(--dart-define=XWALLET_TESTNET_ONLY=true)
+    fi
+    flutter build linux --release --no-pub "${DART_DEFINES[@]}" >/dev/null
   )
   # Deterministic archive: sorted entries, fixed mtime/owner, gzip without a
   # timestamp header.
