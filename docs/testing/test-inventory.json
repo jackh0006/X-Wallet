@@ -204,7 +204,7 @@
     {
       "lines": 231,
       "path": "test/hardening_regressions_test.dart",
-      "sha256": "67b295f4a2d7465cbff4b10fed6f3f43e869b2bf8074a7d076a55a5ee0996124",
+      "sha256": "739f9d8a582b3fc1a28cf22a319369ec251ba0175c07ef8e33131df3d8072890",
       "tags": [],
       "tests": 11
     },

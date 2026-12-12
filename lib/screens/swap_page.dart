@@ -8,6 +8,7 @@ import 'package:web3dart/web3dart.dart';
 import '../app_state.dart';
 import '../widgets/swap_network_menu.dart';
 import '../dex_venues.dart';
+import '../price_service.dart';
 import '../fee_engine.dart';
 import '../models.dart';
 import '../send_intent.dart';
@@ -40,6 +41,7 @@ class _SwapPageState extends State<SwapPage> {
   TokenInfo? _tokenIn;
   TokenInfo? _tokenOut;
   SwapQuote? _quote;
+  DexVenue? _venue;
   BigInt? _balanceIn;
   BigInt? _balanceOut;
   bool _quoting = false;
@@ -170,6 +172,9 @@ class _SwapPageState extends State<SwapPage> {
   }
 
   Future<void> _requestQuote() async {
+    if (_venue != null && _venue!.chainId != appState.rpc.chainId) {
+      _venue = null;
+    }
     if (!_canUseSwap) return;
     final tokenIn = _tokenIn;
     final tokenOut = _tokenOut;
@@ -205,6 +210,7 @@ class _SwapPageState extends State<SwapPage> {
         tokenOut: tokenOut,
         amountIn: amountIn,
         slippageBps: _slippageBps,
+        onlyVenue: _venue,
       );
       if (!mounted || sequence != _quoteSequence) return;
       setState(() {
@@ -542,6 +548,26 @@ class _SwapPageState extends State<SwapPage> {
                           'Max ${WalletCore.formatUnits(preset.maxFeePerGas, 9)} '
                           'gwei · ${preset.target}',
                           style: const TextStyle(fontSize: 11),
+                        ),
+                        Builder(
+                          builder: (_) {
+                            final native = PriceService.instance.price(
+                              appState.rpc.chain.nativeSymbol,
+                            );
+                            final usd = native == null
+                                ? null
+                                : PriceService.instance.usdValue(
+                                    BigInt.from(180000) * preset.maxFeePerGas,
+                                    18,
+                                    native,
+                                  );
+                            return Text(
+                              usd == null
+                                  ? 'Network fee USD unavailable'
+                                  : '≈ ${usdLabel(usd)} at 180k gas',
+                              style: const TextStyle(fontSize: 11),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -1580,9 +1606,42 @@ class _SwapPageState extends State<SwapPage> {
         children: [
           CardTitle(
             'Quote',
-            trailing: Text(
-              quote.venue.label,
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            trailing: PopupMenuButton<DexVenue?>(
+              tooltip: 'Choose exchange',
+              onSelected: (venue) {
+                setState(() {
+                  _venue = venue;
+                  _quote = null;
+                  _error = null;
+                });
+                _requestQuote();
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem<DexVenue?>(
+                  value: null,
+                  child: Text('Best route'),
+                ),
+                for (final venue in DexVenues.forChainIdAll(
+                  appState.rpc.chainId,
+                ))
+                  PopupMenuItem<DexVenue?>(
+                    value: venue,
+                    child: Text(venue.label),
+                  ),
+              ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    quote.venue.label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down, size: 18),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 8),

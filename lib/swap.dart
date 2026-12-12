@@ -324,6 +324,7 @@ class SwapQuoter {
     required TokenInfo tokenOut,
     required BigInt amountIn,
     required int slippageBps,
+    DexVenue? onlyVenue,
   }) async {
     if (amountIn <= BigInt.zero) {
       throw ArgumentError('Amount must be above zero.');
@@ -345,7 +346,9 @@ class SwapQuoter {
         tokenIn.address.toLowerCase() == tokenOut.address.toLowerCase()) {
       throw StateError('Choose two different assets.');
     }
-    final venues = DexVenues.forChainIdAll(rpc.chainId);
+    final venues = onlyVenue == null
+        ? DexVenues.forChainIdAll(rpc.chainId)
+        : [onlyVenue];
     if (venues.isEmpty) {
       throw StateError(
         'Swap is not configured for this chain yet. Use BNB Smart Chain or '

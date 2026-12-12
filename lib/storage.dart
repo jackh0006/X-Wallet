@@ -2826,7 +2826,7 @@ class AppStorage {
   /// documentation promises that a fresh install talks only to the selected
   /// RPC/explorer. The request contains only fixed coin IDs; no address or
   /// balance is ever sent.
-  static bool get showUsd => prefs.getBool('show_usd') ?? false;
+  static bool get showUsd => prefs.getBool('show_usd') ?? true;
   static Future<void> setShowUsd(bool value) =>
       prefs.setBool('show_usd', value);
 

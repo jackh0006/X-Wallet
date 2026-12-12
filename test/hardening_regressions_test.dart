@@ -211,10 +211,10 @@ void main() {
   });
 
   group('privacy defaults', () {
-    test('USD price lookups are off by default', () async {
+    test('USD price lookups are on by default', () async {
       SharedPreferences.setMockInitialValues({});
       await AppStorage.init();
-      expect(AppStorage.showUsd, isFalse);
+      expect(AppStorage.showUsd, isTrue);
     });
 
     test('cold mode never refreshes prices', () async {

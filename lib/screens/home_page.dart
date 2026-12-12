@@ -240,6 +240,10 @@ class _HomePageState extends State<HomePage>
                   animation: PriceService.instance,
                   builder: (context, _) => _heroCard(),
                 ),
+              if (!appState.hasVault) ...[
+                const SizedBox(height: 14),
+                _setupVaultCard(),
+              ],
               if (appState.unlocked) ...[
                 const SizedBox(height: 14),
                 AnimatedBuilder(
@@ -678,6 +682,35 @@ class _HomePageState extends State<HomePage>
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _setupVaultCard() {
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CardTitle(
+            'Set up your vault',
+            subtitle: 'Create one password to protect every wallet.',
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'You only need to do this once. The password encrypts the wallet '
+            'file on this device. It cannot be recovered if lost.',
+            style: TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: () => showCreateVaultFlow(context),
+            icon: const Icon(Icons.lock_outline),
+            label: const Text('Create vault password'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
           ),
         ],
       ),

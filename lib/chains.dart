@@ -68,8 +68,9 @@ class Chains {
     apiBase: 'https://api.bscscan.com/v2/api',
     apiKeyUrl: 'https://bscscan.com/myapikey',
     priceSymbol: 'BNB',
-    defaultRpcs: ['https://bsc-dataseed.bnbchain.org'],
+    defaultRpcs: ['https://bsc-rpc.publicnode.com'],
     fallbacks: [
+      'https://bsc-rpc.publicnode.com',
       'https://bsc-dataseed.bnbchain.org',
       'https://bsc-dataseed-public.bnbchain.org',
       'https://bsc-dataseed.nariox.org',
