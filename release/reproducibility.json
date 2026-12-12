@@ -1,6 +1,6 @@
 {
-  "archiveSha256": "e9c1c74ace152c925c12b5637ee65c8df789fcd9e073670604d796b2a9cce4d1",
-  "buildPath": "/tmp/bnb-repro-2.19.0 (fixed path, same host)",
+  "archiveSha256": "804075be5c959517de7411be846fe2052116f28385fd08feb17753fe32673881",
+  "buildPath": "/tmp/bnb-repro-2.19.1 (fixed path, same host)",
   "constraint": "Two clean builds in the SAME fixed absolute path with SOURCE_DATE_EPOCH=0 and gzip -n produced identical archive hashes and file manifests. Different absolute paths are NOT guaranteed to match.",
   "environment": {
     "architecture": "x86_64",
@@ -11,9 +11,9 @@
     "os": "Ubuntu 24.04",
     "sourceDateEpoch": 0
   },
-  "evidence": "/tmp/opencode/xw-2.19.0/ev-final2/reproducibility.log",
+  "evidence": "/tmp/opencode/xw-2.19.1/ev2/reproducibility.log",
   "fileManifestsIdentical": true,
   "schemaVersion": 1,
-  "sourceCommit": "9009e93adc49d09e9078ff9af93f32306e8efcfd",
+  "sourceCommit": "923c6266511a4b204cdc922d2b40711615f59f41",
   "status": "PASS_FIXED_PATH"
 }
