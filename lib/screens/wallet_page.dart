@@ -6,7 +6,6 @@ import '../localized_text.dart';
 import 'package:blockchain_utils/blockchain_utils.dart'
     show BytesUtils, WifDecoder;
 import 'package:flutter/services.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:web3dart/web3dart.dart';
 
 import '../app_state.dart';
@@ -28,6 +27,7 @@ import '../widgets/network_badge.dart';
 import '../widgets/seed_picker.dart';
 import 'backup_quiz_dialog.dart';
 import 'common.dart';
+import 'secret_dialog.dart';
 import 'receipt_page.dart';
 import 'solana_page.dart';
 import 'ton_page.dart';
@@ -1528,6 +1528,9 @@ class _WalletPageState extends State<WalletPage>
       return;
     }
     if (await appState.tryUnlockVaultWithSessionPassword()) {
+      if (appState.address == null) {
+        await appState.restoreLastVaultAccount();
+      }
       if (mounted) setState(() {});
       return;
     }
@@ -1544,6 +1547,9 @@ class _WalletPageState extends State<WalletPage>
     if (password == null || !mounted) return;
     try {
       await appState.unlockVaultAccounts(password);
+      if (appState.address == null) {
+        await appState.restoreLastVaultAccount();
+      }
       if (mounted) setState(() {});
     } catch (error) {
       if (mounted) showError(context, _vaultOpenError(error));
@@ -1553,10 +1559,7 @@ class _WalletPageState extends State<WalletPage>
   Future<void> _switchVaultAccount(int index) async {
     try {
       final account = appState.vaultAccountAt(index);
-      await appState.unlock(
-        WalletCore.privateKeyFromHex(account.keystoreJson),
-        mnemonic: account.mnemonic,
-      );
+      await appState.activateVaultAccount(account);
       appState.focusTab(1);
       if (mounted) {
         showInfo(context, '${account.label} is now active.');
@@ -1806,168 +1809,8 @@ class _WalletPageState extends State<WalletPage>
     );
   }
 
-  Future<void> _revealSecrets(BuildContext context) async {
-    final confirmed = await confirmDialog(
-      context,
-      title: 'Reveal secrets?',
-      message:
-          'Anyone who can see this screen can steal all funds. Only reveal '
-          'secrets on a trusted, private device.',
-      confirmLabel: 'Reveal',
-    );
-    if (!confirmed || !context.mounted) return;
-    final key = appState.privateKey!;
-    final privateKey = WalletCore.privateKeyHex(key);
-    final rawKey = privateKey.substring(2);
-    final mnemonic = appState.mnemonic;
-    final address = appState.address!;
-    if (!context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Show private key'),
-        content: SizedBox(
-          width: 540,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Only copy a secret when you are restoring it now. The '
-                  'clipboard is cleared after 15 seconds, but other apps may '
-                  'read it first.',
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Address',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                SelectableText(
-                  address,
-                  style: const TextStyle(fontFamily: 'monospace'),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Private key (0x, 66 characters)',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                SelectableText(
-                  privateKey,
-                  style: const TextStyle(fontFamily: 'monospace'),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Private key (raw, 64 characters)',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                SelectableText(
-                  rawKey,
-                  style: const TextStyle(fontFamily: 'monospace'),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Recovery phrase',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                SelectableText(mnemonic ?? 'Not available for this import.'),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () => showDialog<void>(
-                      context: dialogContext,
-                      builder: (qrContext) => AlertDialog(
-                        title: const Text('Private key QR'),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              color: Colors.white,
-                              padding: const EdgeInsets.all(10),
-                              child: QrImageView(
-                                data: privateKey,
-                                size: 260,
-                                backgroundColor: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Anyone who scans this can take the funds.',
-                              style: TextStyle(color: Colors.redAccent),
-                            ),
-                          ],
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(qrContext),
-                            child: const Text('Close'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    icon: const Icon(Icons.qr_code_2),
-                    label: const Text('Show private-key QR'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                _copySecret(dialogContext, privateKey, 'Private key'),
-            child: const Text('Copy 0x key'),
-          ),
-          TextButton(
-            onPressed: () => _copySecret(dialogContext, rawKey, 'Raw key'),
-            child: const Text('Copy raw key'),
-          ),
-          if (mnemonic != null)
-            TextButton(
-              onPressed: () =>
-                  _copySecret(dialogContext, mnemonic, 'Recovery phrase'),
-              child: const Text('Copy phrase'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _copySecret(
-    BuildContext context,
-    String secret,
-    String label,
-  ) async {
-    final copy = await confirmDialog(
-      context,
-      title: 'Copy $label?',
-      message:
-          'This puts your $label on the system clipboard for 15 seconds. '
-          'Other applications may be able to read it.',
-      confirmLabel: 'Copy for 15 seconds',
-    );
-    if (!copy) return;
-    await Clipboard.setData(ClipboardData(text: secret));
-    if (context.mounted) {
-      showInfo(context, '$label copied · clears in 15 seconds');
-    }
-    Future<void>.delayed(const Duration(seconds: 15), () async {
-      try {
-        final current = await Clipboard.getData('text/plain');
-        if (current?.text == secret) {
-          await Clipboard.setData(const ClipboardData(text: ''));
-        }
-      } catch (_) {
-        // Clipboard access can be unavailable after the window closes.
-      }
-    });
-  }
+  Future<void> _revealSecrets(BuildContext context) =>
+      showPrivateKeyDialog(context, appState);
 
   Future<void> _renameCurrentWallet(BuildContext context) async {
     final address = appState.address;
@@ -3444,6 +3287,24 @@ Future<void> showUnlockVaultDialog(
     }
     return;
   }
+  // A cold start has no active key yet. Reopen the wallet the user used last
+  // instead of forcing the chooser on every launch. A deliberate chooser from
+  // the Wallet screen (with another wallet already active) is left intact.
+  if (appState.address == null && await appState.restoreLastVaultAccount()) {
+    if (jumpToWalletTab) appState.focusTab(1);
+    var label = appState.activeVaultLabel;
+    final restored = appState.address;
+    if (restored != null) {
+      for (final account in accounts) {
+        if (account.address.toLowerCase() == restored.toLowerCase()) {
+          label = account.label;
+          break;
+        }
+      }
+    }
+    if (context.mounted) showInfo(context, '$label is now active.');
+    return;
+  }
   if (!context.mounted) return;
   final index = await showDialog<int>(
     context: context,
@@ -3466,10 +3327,7 @@ Future<void> showUnlockVaultDialog(
   if (index == null || !context.mounted) return;
   try {
     final account = appState.vaultAccountAt(index);
-    await appState.unlock(
-      WalletCore.privateKeyFromHex(account.keystoreJson),
-      mnemonic: account.mnemonic,
-    );
+    await appState.activateVaultAccount(account);
     if (jumpToWalletTab) appState.focusTab(1);
     if (context.mounted) {
       showInfo(context, '${account.label} is now active.');

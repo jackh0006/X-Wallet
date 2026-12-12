@@ -187,6 +187,62 @@ class QuickAction {
   final bool primary;
 }
 
+class _CompactAction extends StatelessWidget {
+  const _CompactAction({required this.action, required this.onDark});
+  final QuickAction action;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = onDark ? Colors.white : scheme.onSurface;
+    return InkWell(
+      onTap: action.onPressed,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 68,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        decoration: BoxDecoration(
+          color: action.primary
+              ? (onDark ? Colors.white : scheme.primary)
+              : (onDark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : scheme.surfaceContainerHighest),
+          borderRadius: BorderRadius.circular(16),
+          border: onDark || action.primary
+              ? null
+              : Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              action.icon,
+              size: 21,
+              color: action.primary
+                  ? (onDark ? const Color(0xFF5A4300) : scheme.onPrimary)
+                  : fg,
+            ),
+            const SizedBox(height: 5),
+            Text(
+              action.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: action.primary
+                    ? (onDark ? const Color(0xFF5A4300) : scheme.onPrimary)
+                    : fg,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class QuickActionGrid extends StatelessWidget {
   const QuickActionGrid({
     super.key,
@@ -201,8 +257,24 @@ class QuickActionGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 440 ? actions.length : 2;
+        final compact = constraints.maxWidth < 440;
+        final columns = compact
+            ? (actions.length > 4 ? 4 : actions.length)
+            : actions.length;
         final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+        if (compact) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < actions.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _CompactAction(action: actions[i], onDark: onDark),
+                ),
+              ],
+            ],
+          );
+        }
         return Wrap(
           spacing: 8,
           runSpacing: 8,

@@ -12,9 +12,23 @@ class QrScanner {
     'com.jackh0006.xwallet/qr',
   );
 
+  /// True while the native camera activity is in front. The app lifecycle
+  /// observer must not treat that pause as a background lock, or the scan
+  /// result lands behind the lock screen and appears to do nothing.
+  static bool active = false;
+
   static Future<String?> scan() async {
+    active = true;
     try {
-      final value = await _channel.invokeMethod<String>('scan');
+      final value = await _channel
+          .invokeMethod<String>('scan')
+          .timeout(
+            const Duration(minutes: 2),
+            onTimeout: () => throw const QrScanException(
+              'The camera did not return a result. Close the scanner and try '
+              'again.',
+            ),
+          );
       final trimmed = value?.trim();
       return trimmed == null || trimmed.isEmpty ? null : trimmed;
     } on MissingPluginException {
@@ -28,6 +42,8 @@ class QrScanner {
             ? error.message!.trim()
             : 'The camera scanner could not open.',
       );
+    } finally {
+      active = false;
     }
   }
 }

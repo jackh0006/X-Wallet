@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show File;
+import 'dart:io' show File, Platform;
 import 'dart:ui' show AppExitResponse;
 
 import 'localized_text.dart';
@@ -9,8 +9,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
 import 'price_service.dart';
+import 'qr_scanner.dart';
 import 'storage.dart';
 import 'screens/vault_password_dialog.dart';
+import 'screens/pattern_dialogs.dart';
 import 'net/network_gate.dart';
 import 'screens/screens.dart';
 import 'screens/unified_swap_page.dart';
@@ -85,8 +87,8 @@ ThemeData _metadataTheme() {
     ),
     textTheme: const TextTheme(
       bodyMedium: TextStyle(
-        fontSize: 15,
-        height: 1.4,
+        fontSize: 14.5,
+        height: 1.38,
         color: Color(0xFFD6DCE2),
       ),
       bodySmall: TextStyle(
@@ -108,6 +110,8 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
   bool busy = false;
   bool _hasMetadata = false;
   bool _patternMode = false;
+  bool _patternNeedsSetup = false;
+  bool _patternWasRejected = false;
   bool _patternChecking = true;
   String? _patternError;
   String? error;
@@ -117,25 +121,135 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
     super.initState();
     _refreshMetadataState();
     _detectPatternUnlock();
+    unawaited(_tryAutoLockOffOpen());
+  }
+
+  /// Auto-lock Off means the next cold start should not ask for a password or
+  /// pattern. The device-key-wrapped secret is only used when the owner
+  /// explicitly disabled locking.
+  Future<void> _tryAutoLockOffOpen() async {
+    // Widget tests have no path_provider/keyring implementation. The real app
+    // always has both, so this guard only keeps the test harness deterministic.
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    try {
+      await AppStorage.init();
+      if (AppStorage.autoLockEnabled) return;
+      if (!await (await AppStorage.metadataFile()).exists()) return;
+      final secrets = await AppSecurity.readNoLockSecrets();
+      if (secrets == null || !mounted) return;
+      setState(() => busy = true);
+      await AppStorage.unlockMetadata(secrets.settingsPassword, create: false);
+      await appState.init();
+      final vaultPassword = secrets.vaultPassword ?? secrets.settingsPassword;
+      try {
+        await appState.unlockVaultAccounts(vaultPassword);
+        await appState.restoreLastVaultAccount();
+      } catch (_) {
+        // The vault may use a different password; the app still opens and the
+        // saved-wallet list asks for it when needed.
+      }
+      appState.tab = 0;
+      runApp(const XWalletApp());
+    } catch (_) {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<void> _detectPatternUnlock() async {
     try {
-      final hasWrapper = await AppSecurity.hasPatternWrapper().timeout(
-        const Duration(seconds: 3),
-        onTimeout: () => false,
-      );
-      final hasPattern = await AppSecurity.hasPattern().timeout(
-        const Duration(seconds: 3),
-        onTimeout: () => false,
-      );
+      // Read both records concurrently. A slow platform keyring used to make
+      // the sequential checks exceed three seconds, which silently hid the
+      // pattern and forced the password on every cold start.
+      final results = await Future.wait([
+        AppSecurity.hasPatternWrapper().timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => false,
+        ),
+        AppSecurity.hasPattern().timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => false,
+        ),
+      ]);
+      final hasWrapper = results[0];
+      final hasPattern = results[1];
       if (!mounted) return;
       setState(() {
         _patternMode = hasWrapper && hasPattern;
+        _patternNeedsSetup = hasPattern && !hasWrapper;
         _patternChecking = false;
       });
     } catch (_) {
       if (mounted) setState(() => _patternChecking = false);
+    }
+  }
+
+  Future<void> _maybeRepairPattern() async {
+    if (!(_patternNeedsSetup || _patternWasRejected) || !mounted) return;
+    if (!await AppSecurity.hasPattern()) return;
+    if (!mounted) return;
+    final repair = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Enable pattern cold start'),
+        content: const Text(
+          'Your pattern is set, but this device could not use it to open the '
+          'local settings after a restart. Draw and confirm a pattern now; the '
+          'next cold start will accept it. Your password remains valid.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Draw pattern'),
+          ),
+        ],
+      ),
+    );
+    if (repair != true || !mounted) return;
+    final pattern = await showPatternSetupDialog(
+      context,
+      title: 'Confirm your pattern',
+    );
+    if (pattern == null || !mounted) return;
+    try {
+      await appState.setPatternLock(pattern);
+      _patternNeedsSetup = false;
+      _patternWasRejected = false;
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Pattern cold start enabled'),
+          content: const Text(
+            'The next app start can be unlocked with this pattern. The '
+            'settings password remains the fallback.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Pattern not saved'),
+          content: Text('$error'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
     }
   }
 
@@ -230,6 +344,7 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
       final secrets = await AppSecurity.unwrapPatternPassword(pattern);
       if (secrets == null) {
         if (!mounted) return;
+        _patternWasRejected = true;
         setState(
           () => _patternError =
               'The pattern could not open the saved settings key. Use your '
@@ -245,12 +360,25 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
       final vaultPassword = secrets.vaultPassword ?? secrets.settingsPassword;
       try {
         await appState.unlockVaultAccounts(vaultPassword);
+        await appState.restoreLastVaultAccount();
       } catch (_) {
         // Different vault password, no vault, or a device-key mismatch.
       }
+      if (!AppStorage.autoLockEnabled) {
+        try {
+          await AppSecurity.storeNoLockSecrets(
+            settingsPassword: secrets.settingsPassword,
+            vaultPassword: appState.vaultUnlocked
+                ? (secrets.vaultPassword ?? secrets.settingsPassword)
+                : null,
+          );
+        } catch (_) {}
+      }
+      await _maybeRepairPattern();
       appState.tab = 0;
       runApp(const XWalletApp());
     } catch (_) {
+      _patternWasRejected = true;
       NetworkGate.enterCold();
       if (mounted) {
         setState(
@@ -304,10 +432,20 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
       // only when the user actually opens that vault.
       try {
         await appState.unlockVaultAccounts(password);
+        await appState.restoreLastVaultAccount();
       } catch (_) {
         // Different password, no vault yet, or a device-key mismatch. The
         // normal vault unlock path remains available and reports the reason.
       }
+      if (!AppStorage.autoLockEnabled) {
+        try {
+          await AppSecurity.storeNoLockSecrets(
+            settingsPassword: password,
+            vaultPassword: appState.vaultUnlocked ? password : null,
+          );
+        } catch (_) {}
+      }
+      await _maybeRepairPattern();
       appState.tab = 0;
       runApp(const XWalletApp());
     } catch (_) {
@@ -383,11 +521,26 @@ class _MetadataUnlockState extends State<_MetadataUnlock> {
                     const LinearProgressIndicator(minHeight: 3),
                     const SizedBox(height: 14),
                   ],
+                  if (_patternNeedsSetup && !_patternMode) ...[
+                    Text(
+                      'The pattern is set, but this device could not prepare '
+                      'pattern cold start. Enter the password once; the app '
+                      'will offer to re-save the pattern.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (_patternMode) ...[
                     Center(
                       child: PatternPad(
                         minDots: 4,
-                        dimension: 280,
+                        dimension: (MediaQuery.sizeOf(context).width - 80)
+                            .clamp(210.0, 280.0),
                         enabled: !busy,
                         onComplete: _openWithPattern,
                       ),
@@ -553,6 +706,7 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
 
   /// Idle auto-lock: budget comes from settings (0 = background-only lock).
   void _checkIdle() {
+    if (!appState.autoLockEnabled) return;
     // Background transitions already lock explicitly. Do not run a second
     // path over a paused/hidden app.
     if (_lifecycleState != AppLifecycleState.resumed) return;
@@ -594,6 +748,9 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
     // as if it locked itself.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      // Auto-lock Off keeps both the app and the wallet open. The ZXing camera
+      // is a separate Android activity; its pause is not the user leaving.
+      if (!appState.autoLockEnabled || QrScanner.active) return;
       // Always clear signing keys when the app leaves the foreground. A
       // watch-only profile has no key to clear and stays readable. With an
       // app lock, the vault session survives so the pattern restores it.
@@ -631,7 +788,9 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
             themeMode: appState.themeMode,
             theme: _lightTheme(),
             darkTheme: appState.isAmoled ? _amoledTheme() : _darkTheme(),
-            home: appState.appLocked ? const AppLockScreen() : const Shell(),
+            home: appState.appLocked && appState.autoLockEnabled
+                ? const AppLockScreen()
+                : const Shell(),
           ),
         );
       },
@@ -713,7 +872,7 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      visualDensity: VisualDensity.standard,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       scaffoldBackgroundColor: bg,
       cardTheme: CardThemeData(
@@ -745,6 +904,7 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
         backgroundColor: isAmoled ? const Color(0xFF000000) : surface,
         indicatorColor: scheme.primary.withValues(alpha: 0.14),
         elevation: 0,
+        height: 68,
         labelTextStyle: WidgetStatePropertyAll(
           TextStyle(
             fontSize: 12,
@@ -764,6 +924,7 @@ class _XWalletAppState extends State<XWalletApp> with WidgetsBindingObserver {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -931,11 +1092,13 @@ class _AppLockScreenState extends State<AppLockScreen> {
       return;
     }
     if (await AppSecurity.authenticate('Unlock X Wallet')) {
+      await appState.restoreLastVaultAccount();
       appState.unlockApp();
       return;
     }
     final ok = await AppSecurity.verifyPin(_pin.text);
     if (ok) {
+      await appState.restoreLastVaultAccount();
       appState.unlockApp();
       return;
     }
@@ -983,6 +1146,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
     final ok = await AppSecurity.verifyPattern(value);
     if (!mounted) return;
     if (ok) {
+      await appState.restoreLastVaultAccount();
       appState.unlockApp();
       setState(() => _patternBusy = false);
       return;
@@ -1105,6 +1269,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       Center(
                         child: PatternPad(
                           minDots: 4,
+                          dimension: (MediaQuery.sizeOf(context).width - 80)
+                              .clamp(210.0, 280.0),
                           enabled: !lockedOut && !_patternBusy,
                           onComplete: _unlockWithPattern,
                         ),

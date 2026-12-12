@@ -475,6 +475,7 @@ class RpcService extends ChangeNotifier {
     'eth_getBalance',
     'eth_getTransactionCount',
     'eth_getTransactionReceipt',
+    'eth_getTransactionByHash',
     'eth_getBlockByNumber',
     'eth_getCode',
     'eth_getLogs',
@@ -1601,24 +1602,170 @@ class RpcService extends ChangeNotifier {
     return BroadcastOutcome(hash: hash, rawHex: rawHex);
   }
 
-  /// Broadcasts a pre-signed raw transaction, returning the node's hash.
+  /// Broadcasts a pre-signed raw transaction and returns its locally computed
+  /// hash. The same signed bytes are idempotent, so trying independent nodes
+  /// cannot create a second payment. Before reporting an unknown outcome the
+  /// method checks the chain (receipt or mempool transaction) for that hash.
   Future<String> sendRawHex(String rawHex) async {
     await ensureConnected();
     final trimmed = rawHex.trim();
     final clean = trimmed.startsWith('0x') || trimmed.startsWith('0X')
         ? trimmed.substring(2)
         : trimmed;
-    final hash = await _client!.sendRawTransaction(hexToBytes(clean));
-    final shortHash = hash.length > 12 ? '${hash.substring(0, 10)}…' : hash;
-    unawaited(
-      logEvent(
-        category: LogCategory.tx,
-        level: LogLevel.info,
-        message: 'Broadcast $shortHash to $_activeRpc.',
-        extra: {'hash': hash, 'simple': 'Sent to node'},
-      ).catchError((_) {}),
-    );
-    return hash;
+    final bytes = hexToBytes(clean);
+    final expected = bytesToHex(keccak256(bytes), include0x: true);
+    Object? firstError;
+
+    try {
+      final returned = await _client!.sendRawTransaction(bytes);
+      if (returned.toLowerCase() == expected.toLowerCase()) {
+        return expected;
+      }
+      firstError = StateError(
+        'The node returned a different transaction hash.',
+      );
+    } catch (error) {
+      firstError = error;
+      final reading = readBroadcastError(error.toString());
+      if (reading.verdict == BroadcastVerdict.acceptedKnown) {
+        return expected;
+      }
+      if (!_broadcastMayHaveReachedNetwork(error.toString())) {
+        rethrow;
+      }
+    }
+
+    // Re-send the SAME bytes to independent nodes. This is safe: every node
+    // either knows the same hash or rejects it; none can create a second one.
+    if (!_strictFlag) {
+      final nodes = broadcastCandidatePool(
+        active: _poolNode(_activeRpc),
+        configured: _poolNode(_configuredRpc),
+        userPool: _userNodePool,
+        builtInFallbacks: chain.fallbacks,
+        strict: false,
+      );
+      for (final node in nodes) {
+        if (node.url == _activeRpc) continue;
+        try {
+          final returned = await _sendRawToNode(node, bytes);
+          if (returned.toLowerCase() == expected.toLowerCase()) {
+            _tell(
+              'Broadcast accepted by ${node.label} after the active node '
+              'gave an uncertain answer.',
+              kind: RpcStoryKind.ok,
+            );
+            return expected;
+          }
+        } catch (error) {
+          if (readBroadcastError(error.toString()).verdict ==
+              BroadcastVerdict.acceptedKnown) {
+            return expected;
+          }
+        }
+      }
+    }
+
+    // A node may have accepted the bytes but failed to answer. Check both the
+    // mempool and the receipt before asking the user to resolve anything.
+    final urls = <String>{
+      ?_activeRpc,
+      ...broadcastCandidatePool(
+        active: _poolNode(_activeRpc),
+        configured: _poolNode(_configuredRpc),
+        userPool: _userNodePool,
+        builtInFallbacks: chain.fallbacks,
+        strict: _strictFlag,
+      ).map((node) => node.url),
+    };
+    for (var attempt = 0; attempt < 6; attempt++) {
+      for (final url in urls) {
+        if (await _transactionKnownOn(url, expected)) {
+          _tell(
+            'The signed transaction is on-chain despite the uncertain '
+            'broadcast answer.',
+            kind: RpcStoryKind.ok,
+          );
+          return expected;
+        }
+      }
+      if (attempt < 5) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }
+    throw BroadcastUnknownException(expected, firstError);
+  }
+
+  bool _broadcastMayHaveReachedNetwork(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('unknown transaction') ||
+        lower.contains('transaction not found') ||
+        lower.contains('not found') ||
+        lower.contains('no transaction') ||
+        lower.contains('internal') ||
+        lower.contains('server error') ||
+        lower.contains('temporarily') ||
+        lower.contains('try again') ||
+        lower.contains('not synced') ||
+        lower.contains('missing trie node') ||
+        lower.contains('timeout') ||
+        lower.contains('timed out') ||
+        lower.contains('network') ||
+        lower.contains('socket') ||
+        lower.contains('connection') ||
+        lower.contains('closed');
+  }
+
+  Future<String> _sendRawToNode(RpcNode node, Uint8List bytes) async {
+    final transport = createClientForNode(node);
+    final client = Web3Client(node.url, transport);
+    try {
+      return await client.sendRawTransaction(bytes).timeout(_rpcCallTimeout);
+    } finally {
+      try {
+        await client.dispose();
+      } catch (_) {}
+      try {
+        transport.close();
+      } catch (_) {}
+    }
+  }
+
+  Future<bool> _transactionKnownOn(String url, String hash) async {
+    try {
+      final answer = await _rpcPostFull(url, 'eth_getTransactionByHash', [
+        hash,
+      ]);
+      if (answer['result'] != null) return true;
+    } catch (_) {}
+    try {
+      final answer = await _rpcPostFull(url, 'eth_getTransactionReceipt', [
+        hash,
+      ]);
+      return answer['result'] != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// True when any configured node knows the signed hash in its mempool or
+  /// chain. Used by Activity to resolve an uncertain row without resending it.
+  Future<bool> isTransactionKnown(String hash) async {
+    if (_offline) return false;
+    final urls = <String>{
+      ?_activeRpc,
+      ...broadcastCandidatePool(
+        active: _poolNode(_activeRpc),
+        configured: _poolNode(_configuredRpc),
+        userPool: _userNodePool,
+        builtInFallbacks: chain.fallbacks,
+        strict: _strictFlag,
+      ).map((node) => node.url),
+    };
+    for (final url in urls) {
+      if (await _transactionKnownOn(url, hash)) return true;
+    }
+    return false;
   }
 
   /// Sends one read-only `eth_call` and returns the raw hex result.
@@ -2051,4 +2198,18 @@ class RpcService extends ChangeNotifier {
     ];
     return methods[Random().nextInt(methods.length)];
   }
+}
+
+/// Raised only after every configured node and on-chain lookup failed to
+/// establish the outcome of an already-signed transaction. The exact signed
+/// bytes remain stored so the user can retry the same hash, never a new one.
+class BroadcastUnknownException implements Exception {
+  const BroadcastUnknownException(this.hash, [this.cause]);
+  final String hash;
+  final Object? cause;
+
+  @override
+  String toString() =>
+      'Broadcast outcome unknown for $hash'
+      '${cause == null ? '' : ': $cause'}';
 }

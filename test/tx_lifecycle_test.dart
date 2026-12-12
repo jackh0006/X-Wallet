@@ -207,6 +207,35 @@ void main() {
       expect(r.plainWords, contains('Do not resend'));
     });
 
+    test('only provable refusals are definitive', () {
+      expect(
+        broadcastRefusalIsDefinitive(BroadcastVerdict.underpriced),
+        isTrue,
+      );
+      expect(
+        broadcastRefusalIsDefinitive(BroadcastVerdict.insufficientFunds),
+        isTrue,
+      );
+      expect(
+        broadcastRefusalIsDefinitive(BroadcastVerdict.unknownOutcome),
+        isFalse,
+      );
+      expect(
+        broadcastRefusalIsDefinitive(BroadcastVerdict.nonceTooLow),
+        isFalse,
+      );
+      expect(
+        broadcastRefusalIsDefinitive(BroadcastVerdict.acceptedKnown),
+        isFalse,
+      );
+    });
+
+    test('unknown transaction is uncertain, not a clean failure', () {
+      final r = readBroadcastError('RPCError: unknown transaction');
+      expect(r.verdict, BroadcastVerdict.unknownOutcome);
+      expect(r.plainWords, contains('checks other nodes'));
+    });
+
     test('nonce too low explains replacement/dropped', () {
       final r = readBroadcastError('nonce too low: next nonce 42, tx nonce 41');
       expect(r.verdict, BroadcastVerdict.nonceTooLow);

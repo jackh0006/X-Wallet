@@ -991,7 +991,23 @@ class _SwapPageState extends State<SwapPage> {
         );
       } catch (error) {
         final reading = readBroadcastError(error.toString());
-        if (reading.verdict != BroadcastVerdict.acceptedKnown) {
+        if (reading.verdict == BroadcastVerdict.acceptedKnown) {
+          await appState.updatePendingTx(
+            signed.hash,
+            (row) => row.copyWith(status: 'broadcast'),
+          );
+        } else if (broadcastRefusalIsDefinitive(reading.verdict)) {
+          await appState.removePendingTx(signed.hash);
+          if (mounted) {
+            await showMessage(
+              context,
+              'Approval not sent',
+              '${reading.plainWords}\n\nThe approval bytes were not accepted. '
+                  'Choose the approval step again.',
+            );
+          }
+          return false;
+        } else {
           await appState.updatePendingTx(
             signed.hash,
             (row) => row.copyWith(status: 'unknown'),
@@ -1006,10 +1022,6 @@ class _SwapPageState extends State<SwapPage> {
           }
           return false;
         }
-        await appState.updatePendingTx(
-          signed.hash,
-          (row) => row.copyWith(status: 'broadcast'),
-        );
       }
       final receipt = await _waitForReceipt(signed.hash);
       if (receipt == null) {
@@ -1294,6 +1306,17 @@ class _SwapPageState extends State<SwapPage> {
             signed.hash,
             (row) => row.copyWith(status: 'broadcast'),
           );
+        } else if (broadcastRefusalIsDefinitive(reading.verdict)) {
+          await appState.removePendingTx(signed.hash);
+          if (mounted) {
+            await showMessage(
+              context,
+              'Swap not sent',
+              '${reading.plainWords}\n\nThe signed swap was not accepted. '
+                  'Review the route and fee, then try again.',
+            );
+          }
+          return;
         } else {
           await appState.updatePendingTx(
             signed.hash,

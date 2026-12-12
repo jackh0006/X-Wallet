@@ -1,9 +1,12 @@
 package com.jackh0006.xwallet
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -24,8 +27,33 @@ class MainActivity : FlutterFragmentActivity() {
             val pending = pendingScan
             pendingScan = null
             if (pending == null) return@registerForActivityResult
-            pending.success(result.contents)
+            pending.success(result.contents?.trim().orEmpty())
         }
+
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val pending = pendingScan
+            if (granted) {
+                launchScanner()
+            } else {
+                pendingScan = null
+                pending?.error(
+                    "camera_permission",
+                    "Camera permission is required to scan a wallet QR. Enable it in Android settings and try again.",
+                    null,
+                )
+            }
+        }
+
+    private fun launchScanner() {
+        val options = ScanOptions()
+            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            .setPrompt("Scan a wallet QR — decoded on this device")
+            .setBeepEnabled(false)
+            .setOrientationLocked(false)
+            .setBarcodeImageEnabled(false)
+        scanLauncher.launch(options)
+    }
 
     private val createDocument =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
@@ -133,13 +161,15 @@ class MainActivity : FlutterFragmentActivity() {
                         return@setMethodCallHandler
                     }
                     pendingScan = result
-                    val options = ScanOptions()
-                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                        .setPrompt("Scan a wallet QR — decoded on this device")
-                        .setBeepEnabled(false)
-                        .setOrientationLocked(true)
-                        .setBarcodeImageEnabled(false)
-                    scanLauncher.launch(options)
+                    if (ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.CAMERA,
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        launchScanner()
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
                 }
                 else -> result.notImplemented()
             }

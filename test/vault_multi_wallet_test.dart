@@ -76,6 +76,34 @@ void main() {
     expect(accounts, hasLength(2));
   });
 
+  test('the last opened vault wallet is restored after unlock', () async {
+    await appState.saveVaultAccount(
+      'x',
+      label: 'Spending',
+      key: WalletCore.privateKeyFromHex(_keyA),
+    );
+    await appState.saveVaultAccount(
+      'x',
+      label: 'Savings',
+      key: WalletCore.privateKeyFromHex(_keyB),
+    );
+    final accounts = await appState.unlockVaultAccounts('x');
+    await appState.activateVaultAccount(accounts[1]);
+    final expected = WalletCore.privateKeyFromHex(_keyB).address.eip55With0x;
+    expect(appState.address?.toLowerCase(), expected.toLowerCase());
+
+    // Simulate a cold start: keys and the in-memory vault cache are gone, but
+    // the public locator remains.
+    appState.lock();
+    expect(appState.privateKey, isNull);
+    expect(appState.vaultUnlocked, isFalse);
+
+    await appState.unlockVaultAccounts('x');
+    expect(await appState.restoreLastVaultAccount(), isTrue);
+    expect(appState.address?.toLowerCase(), expected.toLowerCase());
+    expect(WalletCore.privateKeyHex(appState.privateKey!), _keyB);
+  });
+
   test('a second password cannot silently create a second vault', () async {
     await appState.saveVaultAccount(
       'first-password',
@@ -143,17 +171,34 @@ void main() {
       key: WalletCore.privateKeyFromHex(_keyA),
     );
     await appState.unlockVaultAccounts('x');
-    await appState.unlock(WalletCore.privateKeyFromHex(_keyA));
+    await appState.activateVaultAccount(appState.vaultAccountAt(0));
     expect(appState.vaultUnlocked, isTrue);
     expect(appState.unlocked, isTrue);
+    final address = appState.address;
 
     appState.lockSigningKeys(keepVaultSession: true);
     expect(appState.unlocked, isFalse);
+    expect(appState.privateKey, isNull);
     expect(appState.vaultUnlocked, isTrue);
     expect(appState.vaultAccountAt(0).label, 'Spending');
 
+    expect(await appState.restoreLastVaultAccount(), isTrue);
+    expect(appState.address, address);
+    expect(appState.unlocked, isTrue);
+
     appState.lock();
     expect(appState.vaultUnlocked, isFalse);
+  });
+
+  test('auto-lock off disables the app lock for app and vault', () async {
+    await appState.setUsePin(true);
+    expect(appState.usePin, isTrue);
+    await appState.setAutoLockEnabled(false);
+    expect(appState.autoLockEnabled, isFalse);
+    appState.lockApp();
+    expect(appState.appLocked, isFalse);
+    await appState.setAutoLockEnabled(true);
+    expect(appState.autoLockEnabled, isTrue);
   });
 
   test('a wallet-mode change drops the vault key cache', () async {

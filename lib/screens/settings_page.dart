@@ -840,6 +840,39 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Future<void> _setAutoLockEnabled(bool value) async {
+    if (!value) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Turn Auto-lock off?'),
+          content: const Text(
+            'This turns locking off for BOTH the app and the wallet. There '
+            'will be no idle lock, no background lock and no lock screen. '
+            'The unlock secret is stored encrypted by this device key so the '
+            'next start also opens directly.\n\n'
+            'Anyone with access to this operating-system account can open the '
+            'wallet and spend funds. This is less secure than a password or '
+            'pattern. Enable it again to restore locking.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Keep locking'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Turn off anyway'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    await appState.setAutoLockEnabled(value);
+    if (mounted) setState(() {});
+  }
+
   Widget _autoLockSection() {
     const choices = <int, String>{
       0: 'When app leaves foreground',
@@ -848,6 +881,7 @@ class _SettingsPageState extends State<SettingsPage> {
       900: '15 minutes',
       1800: '30 minutes',
     };
+    final enabled = appState.autoLockEnabled;
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -855,32 +889,57 @@ class _SettingsPageState extends State<SettingsPage> {
           SectionTitle('Auto-lock'),
           const SizedBox(height: 8),
           Text(
-            'Locks the wallet after this much keyboard or pointer inactivity. '
-            'A fresh unlock always gets a short grace period, so the wallet '
-            'cannot lock in the same moment you open it. Going to the '
-            'background still clears signing keys immediately.',
+            'Applies to both the app and the wallet. A fresh unlock always '
+            'gets a short grace period, so the wallet cannot lock in the same '
+            'moment you open it.',
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 13,
               height: 1.35,
             ),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              for (final entry in choices.entries)
-                ChoiceChip(
-                  label: Text(entry.value),
-                  selected: appState.autoLockSeconds == entry.key,
-                  onSelected: (_) async {
-                    await appState.setAutoLockSeconds(entry.key);
-                    setState(() {});
-                  },
-                ),
-            ],
+          const SizedBox(height: 6),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Auto-lock active'),
+            subtitle: Text(
+              enabled
+                  ? 'Idle/background locking is on.'
+                  : 'Off — no lock, password or pattern is required, even '
+                        'after a restart.',
+            ),
+            value: enabled,
+            onChanged: _setAutoLockEnabled,
           ),
+          if (!enabled)
+            Text(
+              'Security warning: anyone using this OS account can open and '
+              'spend from the wallet. Turn Auto-lock back on to restore the '
+              'app/wallet lock.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 12.5,
+                height: 1.35,
+              ),
+            ),
+          if (enabled) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                for (final entry in choices.entries)
+                  ChoiceChip(
+                    label: Text(entry.value),
+                    selected: appState.autoLockSeconds == entry.key,
+                    onSelected: (_) async {
+                      await appState.setAutoLockSeconds(entry.key);
+                      setState(() {});
+                    },
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -3219,6 +3278,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             initialValue: appState.priceProvider,
+            isExpanded: true,
+            menuMaxHeight: 360,
             decoration: const InputDecoration(
               labelText: 'Preferred provider',
               border: OutlineInputBorder(),

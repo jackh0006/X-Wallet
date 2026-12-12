@@ -62,11 +62,22 @@ class PriceService extends ChangeNotifier {
   static Map<String, String> get binancePairs =>
       Map.unmodifiable(_binancePairs);
 
+  /// Providers that need no account or API key. Auto mode queries all of them
+  /// concurrently and merges only the symbols that are still missing.
   static const List<String> providers = [
     'auto',
     'coinmarketcap',
     'coingecko',
     'binance',
+    'coinbase',
+    'cryptocompare',
+    'okx',
+    'bybit',
+    'kucoin',
+    'gate',
+    'mexc',
+    'coinpaprika',
+    'coinlore',
   ];
 
   static String providerLabel(String provider) {
@@ -77,10 +88,30 @@ class PriceService extends ChangeNotifier {
         return 'CoinGecko';
       case 'binance':
         return 'Binance';
+      case 'coinbase':
+        return 'Coinbase';
+      case 'cryptocompare':
+        return 'CryptoCompare';
+      case 'okx':
+        return 'OKX';
+      case 'bybit':
+        return 'Bybit';
+      case 'kucoin':
+        return 'KuCoin';
+      case 'gate':
+        return 'Gate.io';
+      case 'mexc':
+        return 'MEXC';
+      case 'coinpaprika':
+        return 'CoinPaprika';
+      case 'coinlore':
+        return 'CoinLore';
       default:
-        return 'Automatic (CMC → CoinGecko → Binance)';
+        return 'Automatic (all public providers)';
     }
   }
+
+  static const Duration _providerTimeout = Duration(seconds: 7);
 
   final Map<String, double> _usd = {};
   final Map<String, String?> _keys = {};
@@ -261,46 +292,125 @@ class PriceService extends ChangeNotifier {
         AppStorage.walletModeIndex != 1 &&
         AppStorage.showUsd &&
         AppStorage.priceProvider == provider;
-    Future<void> load(String name, Future<bool> Function() fetch) async {
-      if (!allowed()) return;
-      try {
-        if (await fetch()) sources.add(name);
-      } catch (_) {
-        // A failed provider must not prevent the next automatic fallback.
-      }
-    }
-
     try {
       if (_keys.isEmpty) await reloadKeys();
       if (!allowed()) return;
       final activeClient = debugClient ?? createRpcClient();
       client = activeClient;
-      if (provider == 'auto' || provider == 'coinmarketcap') {
-        await load(
-          'CoinMarketCap',
-          () => _loadCoinMarketCap(activeClient, values),
-        );
+      final fetchers =
+          <
+            String,
+            ({String label, Future<bool> Function(Map<String, double>) fetch})
+          >{
+            'coinmarketcap': (
+              label: 'CoinMarketCap',
+              fetch: (v) => _loadCoinMarketCap(activeClient, v),
+            ),
+            'coingecko': (
+              label: 'CoinGecko',
+              fetch: (v) => _loadCoinGecko(activeClient, v),
+            ),
+            'binance': (
+              label: 'Binance',
+              fetch: (v) => _loadBinance(activeClient, v, allowed),
+            ),
+            'coinbase': (
+              label: 'Coinbase',
+              fetch: (v) => _loadCoinbase(activeClient, v),
+            ),
+            'cryptocompare': (
+              label: 'CryptoCompare',
+              fetch: (v) => _loadCryptoCompare(activeClient, v),
+            ),
+            'okx': (label: 'OKX', fetch: (v) => _loadOkx(activeClient, v)),
+            'bybit': (
+              label: 'Bybit',
+              fetch: (v) => _loadBybit(activeClient, v),
+            ),
+            'kucoin': (
+              label: 'KuCoin',
+              fetch: (v) => _loadKucoin(activeClient, v),
+            ),
+            'gate': (
+              label: 'Gate.io',
+              fetch: (v) => _loadGate(activeClient, v),
+            ),
+            'mexc': (label: 'MEXC', fetch: (v) => _loadMexc(activeClient, v)),
+            'coinpaprika': (
+              label: 'CoinPaprika',
+              fetch: (v) => _loadCoinPaprika(activeClient, v),
+            ),
+            'coinlore': (
+              label: 'CoinLore',
+              fetch: (v) => _loadCoinLore(activeClient, v),
+            ),
+          };
+      final ids = provider == 'auto'
+          ? fetchers.keys.toList(growable: false)
+          : <String>[provider];
+      final selected = <String>[];
+      for (final id in ids) {
+        if (!fetchers.containsKey(id)) {
+          _lastError = 'Unknown price provider: $id';
+          return;
+        }
+        selected.add(id);
       }
-      if (provider == 'coingecko' ||
-          (provider == 'auto' && values.length < _geckoIds.length)) {
-        await load('CoinGecko', () => _loadCoinGecko(activeClient, values));
-      }
-      if (provider == 'binance' || (provider == 'auto' && values.isEmpty)) {
-        await load(
-          'Binance',
-          () => _loadBinance(activeClient, values, allowed),
-        );
-      }
+      // Auto mode starts every public provider at once. A blocked or slow
+      // provider can only consume its own timeout; the others still fill the
+      // table. The source label keeps the documented order, not arrival order.
+      final results = await Future.wait([
+        for (final id in selected)
+          () async {
+            final local = <String, double>{};
+            if (!allowed()) return (false, local);
+            try {
+              final ok = await fetchers[id]!.fetch(local);
+              return (ok, local);
+            } catch (_) {
+              return (false, local);
+            }
+          }(),
+      ]);
       if (!allowed()) return;
+      // Merge in documented provider order, not network-arrival order. The
+      // first listed provider wins for a symbol; later ones only fill gaps.
+      for (var i = 0; i < selected.length; i++) {
+        final (ok, local) = results[i];
+        if (!ok) continue;
+        var added = false;
+        for (final entry in local.entries) {
+          if (!values.containsKey(entry.key)) {
+            values[entry.key] = entry.value;
+            added = true;
+          }
+        }
+        if (added) sources.add(fetchers[selected[i]]!.label);
+      }
+      // BTCB/BUSD are BEP-20 wrappers priced by their underlying asset.
+      if (!values.containsKey('BTCB') && values['BTC'] != null) {
+        values['BTCB'] = values['BTC']!;
+      }
+      if (!values.containsKey('BUSD') && values['USDC'] != null) {
+        values['BUSD'] = values['USDC']!;
+      }
       if (values.isEmpty) {
-        _lastError = provider == 'auto'
-            ? 'No price provider answered. Check the connection or choose a '
-                  'provider in Settings.'
-            : 'The selected price provider did not answer.';
+        if (_usd.isEmpty) {
+          _lastError = provider == 'auto'
+              ? 'No price provider answered. Check the connection or choose '
+                    'a provider in Settings.'
+              : 'The selected price provider did not answer.';
+        } else {
+          _lastError = null;
+          _sourceLabel = 'cached';
+        }
       } else {
+        // Keep the last known value for a symbol that this refresh did not
+        // return. A partial provider answer must never blank the whole page.
+        final merged = <String, double>{..._usd, ...values};
         _usd
           ..clear()
-          ..addAll(values);
+          ..addAll(merged);
         _sourceLabel = sources.join(' / ');
         _fetchedAt = DateTime.now();
         unawaited(_saveCache());
@@ -401,6 +511,340 @@ class PriceService extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  Set<String> _wanted(Map<String, double> values) =>
+      _geckoIds.keys.where((symbol) => !values.containsKey(symbol)).toSet();
+
+  Future<dynamic> _getJson(
+    http.Client client,
+    String url, {
+    Map<String, String>? headers,
+  }) async {
+    final response = await client
+        .get(Uri.parse(url), headers: headers)
+        .timeout(_providerTimeout);
+    if (response.statusCode != 200) return null;
+    try {
+      return jsonDecode(response.body);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> _loadCoinbase(
+    http.Client client,
+    Map<String, double> values,
+  ) async {
+    final decoded = await _getJson(
+      client,
+      'https://api.coinbase.com/v2/exchange-rates?currency=USD',
+    );
+    if (decoded is! Map) return false;
+    return applyCoinbase(decoded, values, _wanted(values)) > 0;
+  }
+
+  Future<bool> _loadCryptoCompare(
+    http.Client client,
+    Map<String, double> values,
+  ) async {
+    final wanted = _wanted(values);
+    if (wanted.isEmpty) return false;
+    final decoded = await _getJson(
+      client,
+      'https://min-api.cryptocompare.com/data/pricemulti'
+      '?fsyms=${wanted.join(',')}&tsyms=USD',
+    );
+    if (decoded is! Map) return false;
+    return applyCryptoCompare(decoded, values, wanted) > 0;
+  }
+
+  Future<bool> _loadOkx(http.Client client, Map<String, double> values) async {
+    final decoded = await _getJson(
+      client,
+      'https://www.okx.com/api/v5/market/tickers?instType=SPOT',
+    );
+    if (decoded is! Map) return false;
+    return applyOkx(decoded, values, _wanted(values)) > 0;
+  }
+
+  Future<bool> _loadBybit(
+    http.Client client,
+    Map<String, double> values,
+  ) async {
+    final decoded = await _getJson(
+      client,
+      'https://api.bybit.com/v5/market/tickers?category=spot',
+    );
+    if (decoded is! Map) return false;
+    return applyBybit(decoded, values, _wanted(values)) > 0;
+  }
+
+  Future<bool> _loadKucoin(
+    http.Client client,
+    Map<String, double> values,
+  ) async {
+    final decoded = await _getJson(
+      client,
+      'https://api.kucoin.com/api/v1/market/allTickers',
+    );
+    if (decoded is! Map) return false;
+    return applyKucoin(decoded, values, _wanted(values)) > 0;
+  }
+
+  Future<bool> _loadGate(http.Client client, Map<String, double> values) async {
+    final decoded = await _getJson(
+      client,
+      'https://api.gateio.ws/api/v4/spot/tickers',
+    );
+    if (decoded is! List) return false;
+    return applyGate(decoded, values, _wanted(values)) > 0;
+  }
+
+  Future<bool> _loadMexc(http.Client client, Map<String, double> values) async {
+    final decoded = await _getJson(
+      client,
+      'https://api.mexc.com/api/v3/ticker/price',
+    );
+    if (decoded is! List) return false;
+    return applyMexc(decoded, values, _wanted(values)) > 0;
+  }
+
+  Future<bool> _loadCoinPaprika(
+    http.Client client,
+    Map<String, double> values,
+  ) async {
+    final decoded = await _getJson(
+      client,
+      'https://api.coinpaprika.com/v1/tickers?quotes=USD',
+    );
+    if (decoded is! List) return false;
+    return applyCoinPaprika(decoded, values, _wanted(values)) > 0;
+  }
+
+  Future<bool> _loadCoinLore(
+    http.Client client,
+    Map<String, double> values,
+  ) async {
+    final decoded = await _getJson(
+      client,
+      'https://api.coinlore.net/api/tickers/?start=0&limit=250',
+    );
+    if (decoded is! Map) return false;
+    return applyCoinLore(decoded, values, _wanted(values)) > 0;
+  }
+
+  /// Parses the public Coinbase USD exchange-rate table. Coinbase returns
+  /// units per USD, so the dollar price is the reciprocal.
+  @visibleForTesting
+  static int applyCoinbase(
+    Map<dynamic, dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    final data = decoded['data'];
+    if (data is! Map) return 0;
+    final rates = data['rates'];
+    if (rates is! Map) return 0;
+    var found = 0;
+    for (final symbol in wanted) {
+      final raw = rates[symbol] ?? rates[symbol.toLowerCase()];
+      final rate = raw is num ? raw.toDouble() : double.tryParse('$raw');
+      if (rate != null && rate.isFinite && rate > 0) {
+        out[symbol] = 1 / rate;
+        found++;
+      }
+    }
+    return found;
+  }
+
+  /// Parses CryptoCompare `pricemulti` rows.
+  @visibleForTesting
+  static int applyCryptoCompare(
+    Map<dynamic, dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    var found = 0;
+    for (final entry in decoded.entries) {
+      final symbol = '${entry.key}'.toUpperCase();
+      if (!wanted.contains(symbol)) continue;
+      final row = entry.value;
+      if (row is! Map) continue;
+      final price = row['USD'];
+      if (price is num && price.isFinite && price > 0) {
+        out[symbol] = price.toDouble();
+        found++;
+      }
+    }
+    return found;
+  }
+
+  static String? _tickerBase(String raw) {
+    var symbol = raw.toUpperCase().replaceAll('_', '-');
+    if (symbol.endsWith('-USDT')) {
+      symbol = symbol.substring(0, symbol.length - 5);
+    } else if (symbol.endsWith('USDT')) {
+      symbol = symbol.substring(0, symbol.length - 4);
+    } else {
+      return null;
+    }
+    return symbol;
+  }
+
+  static int _putTicker(
+    Map<String, double> out,
+    Set<String> wanted,
+    String symbol,
+    dynamic rawPrice,
+  ) {
+    final base = _tickerBase(symbol);
+    if (base == null || !wanted.contains(base) || out.containsKey(base)) {
+      return 0;
+    }
+    final price = rawPrice is num
+        ? rawPrice.toDouble()
+        : double.tryParse('$rawPrice');
+    if (price == null || !price.isFinite || price <= 0) return 0;
+    out[base] = price;
+    return 1;
+  }
+
+  @visibleForTesting
+  static int applyOkx(
+    Map<dynamic, dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    final data = decoded['data'];
+    if (data is! List) return 0;
+    var found = 0;
+    for (final row in data) {
+      if (row is! Map) continue;
+      found += _putTicker(out, wanted, '${row['instId'] ?? ''}', row['last']);
+    }
+    return found;
+  }
+
+  @visibleForTesting
+  static int applyBybit(
+    Map<dynamic, dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    final result = decoded['result'];
+    if (result is! Map) return 0;
+    final list = result['list'];
+    if (list is! List) return 0;
+    var found = 0;
+    for (final row in list) {
+      if (row is! Map) continue;
+      found += _putTicker(
+        out,
+        wanted,
+        '${row['symbol'] ?? ''}',
+        row['lastPrice'],
+      );
+    }
+    return found;
+  }
+
+  @visibleForTesting
+  static int applyKucoin(
+    Map<dynamic, dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    final data = decoded['data'];
+    if (data is! Map) return 0;
+    final list = data['ticker'];
+    if (list is! List) return 0;
+    var found = 0;
+    for (final row in list) {
+      if (row is! Map) continue;
+      found += _putTicker(out, wanted, '${row['symbol'] ?? ''}', row['last']);
+    }
+    return found;
+  }
+
+  @visibleForTesting
+  static int applyGate(
+    List<dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    var found = 0;
+    for (final row in decoded) {
+      if (row is! Map) continue;
+      found += _putTicker(
+        out,
+        wanted,
+        '${row['currency_pair'] ?? ''}',
+        row['last'],
+      );
+    }
+    return found;
+  }
+
+  @visibleForTesting
+  static int applyMexc(
+    List<dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    var found = 0;
+    for (final row in decoded) {
+      if (row is! Map) continue;
+      found += _putTicker(out, wanted, '${row['symbol'] ?? ''}', row['price']);
+    }
+    return found;
+  }
+
+  @visibleForTesting
+  static int applyCoinPaprika(
+    List<dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    var found = 0;
+    for (final row in decoded) {
+      if (row is! Map) continue;
+      final symbol = '${row['symbol'] ?? ''}'.toUpperCase();
+      if (!wanted.contains(symbol) || out.containsKey(symbol)) continue;
+      final quotes = row['quotes'];
+      if (quotes is! Map) continue;
+      final usd = quotes['USD'];
+      if (usd is! Map) continue;
+      final price = usd['price'];
+      if (price is num && price.isFinite && price > 0) {
+        out[symbol] = price.toDouble();
+        found++;
+      }
+    }
+    return found;
+  }
+
+  @visibleForTesting
+  static int applyCoinLore(
+    Map<dynamic, dynamic> decoded,
+    Map<String, double> out,
+    Set<String> wanted,
+  ) {
+    final data = decoded['data'];
+    if (data is! List) return 0;
+    var found = 0;
+    for (final row in data) {
+      if (row is! Map) continue;
+      final symbol = '${row['symbol'] ?? ''}'.toUpperCase();
+      if (!wanted.contains(symbol) || out.containsKey(symbol)) continue;
+      final raw = row['price_usd'];
+      final price = raw is num ? raw.toDouble() : double.tryParse('$raw');
+      if (price != null && price.isFinite && price > 0) {
+        out[symbol] = price;
+        found++;
+      }
+    }
+    return found;
   }
 
   /// Parses Binance `ticker/price` rows for the fixed symbol pairs only.

@@ -178,4 +178,150 @@ void main() {
     expect(out['BNB'], closeTo(681.5, 0.0001));
     expect(out['USDT'], closeTo(1.0, 0.0001));
   });
+
+  test('Coinbase rates invert units-per-dollar', () {
+    final out = <String, double>{};
+    final found = PriceService.applyCoinbase(
+      {
+        'data': {
+          'rates': {'ETH': 0.0005, 'USDT': 1.0, 'BNB': 0.0015},
+        },
+      },
+      out,
+      {'ETH', 'USDT', 'BNB'},
+    );
+    expect(found, 3);
+    expect(out['ETH'], closeTo(2000, 0.001));
+    expect(out['USDT'], closeTo(1, 0.001));
+    expect(out['BNB'], closeTo(666.666, 0.01));
+  });
+
+  test('CryptoCompare pricemulti parsing keeps wanted symbols', () {
+    final out = <String, double>{};
+    final found = PriceService.applyCryptoCompare(
+      {
+        'BNB': {'USD': 700.0},
+        'USDT': {'USD': 1.0},
+        'NOPE': {'USD': 3.0},
+      },
+      out,
+      {'BNB', 'USDT', 'ETH'},
+    );
+    expect(found, 2);
+    expect(out['BNB'], 700);
+    expect(out.containsKey('NOPE'), isFalse);
+  });
+
+  test('USDT-quoted exchange parsers map spot symbols', () {
+    final okx = <String, double>{};
+    expect(
+      PriceService.applyOkx(
+        {
+          'data': [
+            {'instId': 'BNB-USDT', 'last': '701.5'},
+            {'instId': 'ETH-USDT', 'last': '2001'},
+          ],
+        },
+        okx,
+        {'BNB', 'ETH'},
+      ),
+      2,
+    );
+    expect(okx['BNB'], 701.5);
+
+    final bybit = <String, double>{};
+    expect(
+      PriceService.applyBybit(
+        {
+          'result': {
+            'list': [
+              {'symbol': 'BNBUSDT', 'lastPrice': '702.5'},
+            ],
+          },
+        },
+        bybit,
+        {'BNB'},
+      ),
+      1,
+    );
+    expect(bybit['BNB'], 702.5);
+
+    final kucoin = <String, double>{};
+    expect(
+      PriceService.applyKucoin(
+        {
+          'data': {
+            'ticker': [
+              {'symbol': 'BNB-USDT', 'last': '703.5'},
+            ],
+          },
+        },
+        kucoin,
+        {'BNB'},
+      ),
+      1,
+    );
+    expect(kucoin['BNB'], 703.5);
+
+    final gate = <String, double>{};
+    expect(
+      PriceService.applyGate(
+        [
+          {'currency_pair': 'BNB_USDT', 'last': '704.5'},
+        ],
+        gate,
+        {'BNB'},
+      ),
+      1,
+    );
+    expect(gate['BNB'], 704.5);
+
+    final mexc = <String, double>{};
+    expect(
+      PriceService.applyMexc(
+        [
+          {'symbol': 'BNBUSDT', 'price': '705.5'},
+        ],
+        mexc,
+        {'BNB'},
+      ),
+      1,
+    );
+    expect(mexc['BNB'], 705.5);
+  });
+
+  test('CoinPaprika and CoinLore parsing map direct symbols', () {
+    final paprika = <String, double>{};
+    expect(
+      PriceService.applyCoinPaprika(
+        [
+          {
+            'symbol': 'BNB',
+            'quotes': {
+              'USD': {'price': 706.5},
+            },
+          },
+        ],
+        paprika,
+        {'BNB'},
+      ),
+      1,
+    );
+    expect(paprika['BNB'], 706.5);
+
+    final lore = <String, double>{};
+    expect(
+      PriceService.applyCoinLore(
+        {
+          'data': [
+            {'symbol': 'BNB', 'price_usd': '707.5'},
+          ],
+        },
+        lore,
+        {'BNB'},
+      ),
+      1,
+    );
+    expect(lore['BNB'], 707.5);
+  });
 }

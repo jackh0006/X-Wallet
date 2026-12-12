@@ -5,6 +5,15 @@ import 'package:bnb_wallet_gui/security.dart';
 import 'package:bnb_wallet_gui/widgets/pattern_pad.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('pattern setup refuses before the settings vault is unlocked', () async {
+    await expectLater(
+      AppSecurity.setPattern('0-1-2-3'),
+      throwsA(isA<StateError>()),
+    );
+  });
+
   test('pattern validation requires four distinct dots', () {
     expect(AppSecurity.isWeakPattern('0-1-2'), isTrue);
     expect(AppSecurity.isWeakPattern('0-1-2-3'), isFalse);

@@ -257,18 +257,17 @@ void main() {
     await tester.pump();
     await _pumpUntil(
       tester,
-      () => find.text('Choose a wallet').evaluate().isNotEmpty,
+      () =>
+          find.text('Choose a wallet').evaluate().isNotEmpty ||
+          appState.unlocked,
     );
-    if (find.text('Choose a wallet').evaluate().isEmpty) {
-      fail(
-        'Vault accounts dialog never appeared. On screen: ${_visibleTexts(tester)}',
-      );
+    if (find.text('Choose a wallet').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Vault W'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await _pumpUntil(tester, () => appState.unlocked);
+      await tester.pump(const Duration(milliseconds: 400));
     }
-    await tester.tap(find.text('Vault W'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await _pumpUntil(tester, () => appState.unlocked);
-    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
     expect(

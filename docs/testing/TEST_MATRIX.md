@@ -26,7 +26,7 @@
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
 | `swap_test.dart` | 18 | (light) | Local PASS | V2 ABI, exact-input/output quotes, venue comparison, multi-DEX routers, bounded approvals, DEX signing guard and unlock gate |
 | `qr_payload_test.dart` | 8 | (light) | Local PASS | Plain address, EIP-681 chain/value, pay- URI, link query rejection |
-| `pattern_lock_test.dart` | 3 | (light) | Local PASS | Pattern validation, canonical drag encoding, short-drag rejection |
+| `pattern_lock_test.dart` | 4 | (light) | Local PASS | Pattern validation, canonical drag encoding, short-drag rejection |
 | `usd_migration_test.dart` | 4 | (light) | Local PASS | One-time USD/testnet migration, fixed Binance pair parsing |
 | `xrp_test.dart` | 7 | (light) | Local PASS | XRP BIP44, passphrase, address/tag and amount parsing |
 | `networks_page_test.dart` | 2 | (light) | Local PASS | Network list and global workspace selection |
@@ -107,7 +107,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `node_manager_test.dart` | 19 | (light) | ✅ PASS | Pool selection, strict mode, import/export |
 | `ua_scrub_test.dart` | 5 | (light) | Local PASS | User-Agent scrub, cold-mode HTTP guard and in-flight cancellation |
 | `rpc_adversarial_test.dart` | 7 | (light) | Local PASS | Signing authorization, wrong chain, malformed RPC and URL policy |
-| `price_service_test.dart` | 9 | (light) | ✅ PASS | USD conversion, missing price, labels, CoinMarketCap and CoinGecko parsing |
+| `price_service_test.dart` | 13 | (light) | ✅ PASS | USD conversion, missing price, labels, CoinMarketCap and CoinGecko parsing |
 
 ### Transaction & Fees
 
@@ -116,7 +116,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `fee_engine_test.dart` | 12 | (light) | ✅ PASS | Fee math, EIP-1559/legacy, multi-node merge, sanity clamp |
 | `fee_parity_test.dart` | 4 | (light) | ✅ PASS | Terminal v1 parity, terminal arithmetic |
 | `send_intent_test.dart` | 19 | (light) | ✅ PASS | Send flow validation, rehearsal, signing, broadcast |
-| `tx_lifecycle_test.dart` | 25 | (light) | ✅ PASS | Journey stages, pending, receipt, narration |
+| `tx_lifecycle_test.dart` | 27 | (light) | ✅ PASS | Journey stages, pending, receipt, narration |
 
 ### Storage & Security
 
@@ -140,7 +140,7 @@ These tests are excluded from the default 47-file suite and run in the
 
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
-| `widget_test.dart` | 6 | (light) | ✅ PASS | App launch, home tab, app lock |
+| `widget_test.dart` | 7 | (light) | ✅ PASS | App launch, home tab, app lock |
 | `navigation_flow_test.dart` | 3 | (light) | ✅ PASS | Unlock→send, unlock→wallet, no save dialogs |
 | `settings_state_test.dart` | 5 | (light) | Local PASS | Settings state, cold mode, concurrent transitions and node route disclosure |
 | `localization_test.dart` | 1 | (light) | ✅ PASS | English is the only supported language |
@@ -150,7 +150,7 @@ These tests are excluded from the default 47-file suite and run in the
 | `data_boundary_test.dart` | 5 | (light) | ✅ PASS | No telemetry/ads/AI SDK, no network in key modules, single HTTP choke point |
 | `password_strength_test.dart` | 5 | (light) | ✅ PASS | Very weak → Very strong scoring; any length is accepted |
 | `security_policy_test.dart` | 2 | (light) | ✅ PASS | 6-digit PIN policy, trivial PIN rejection, strong PIN acceptance |
-| `vault_multi_wallet_test.dart` | 8 | (test override) | ✅ PASS | Multiple wallets, one vault password, rename, remove, session cache, app-lock preservation and mode-change key drop |
+| `vault_multi_wallet_test.dart` | 10 | (test override) | ✅ PASS | Multiple wallets, one vault password, rename, remove, session cache, app-lock preservation and mode-change key drop |
 | `default_tokens_test.dart` | 5 | (light) | ✅ PASS | Canonical BSC USDT/USDC contracts and one-time default merge |
 | `cold_private_key_test.dart` | 3 | (light) | ✅ PASS | Private-key cold signing, wrong-key refusal, replay safety |
 | `legacy_migration_test.dart` | 2 | (light) | ✅ PASS | Legacy app-directory copy, no overwrite, 0600 device secret |

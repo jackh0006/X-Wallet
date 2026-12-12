@@ -338,9 +338,9 @@
       "tests": 13
     },
     {
-      "lines": 313,
+      "lines": 312,
       "path": "test/navigation_flow_test.dart",
-      "sha256": "3f26e7cecbd8a5300de331142b6f3889b157bbfed5a2896003bab836a502f0db",
+      "sha256": "ed404239cbc4af383d84c9ed3d12139d4c5a2310360730594a3256d677faa174",
       "tags": [],
       "tests": 3
     },
@@ -394,11 +394,11 @@
       "tests": 5
     },
     {
-      "lines": 86,
+      "lines": 95,
       "path": "test/pattern_lock_test.dart",
-      "sha256": "f15092a3ba5648a7d53413b568e0af5ca45c431c88e37ef5e2092c77e53a82cd",
+      "sha256": "5e41fa1ea127d6b5f2282093415f8c35fd8c2d14e502089b9f60b3aeea8fa601",
       "tags": [],
-      "tests": 3
+      "tests": 4
     },
     {
       "lines": 126,
@@ -408,18 +408,18 @@
       "tests": 5
     },
     {
-      "lines": 252,
+      "lines": 261,
       "path": "test/price_provider_test.dart",
-      "sha256": "99a63549781ff0d4b46e4f27597739de4b1d38340f556710d4e8abce04f9c3a0",
+      "sha256": "84e5b13e1f54d8ae5ce38547f8dab74399f2895da915a91b74ff95c9638f7df1",
       "tags": [],
       "tests": 8
     },
     {
-      "lines": 181,
+      "lines": 327,
       "path": "test/price_service_test.dart",
-      "sha256": "5fd0ceb70a0fd25e24e705eaae9994493a6363cf38feb9cd235fccd2996bf744",
+      "sha256": "dedfa9bb54274380a258f24fd47a48f179e9ce5972448baa4624fbabf2d5b3d3",
       "tags": [],
-      "tests": 9
+      "tests": 13
     },
     {
       "lines": 224,
@@ -634,11 +634,11 @@
       "tests": 10
     },
     {
-      "lines": 329,
+      "lines": 358,
       "path": "test/tx_lifecycle_test.dart",
-      "sha256": "2c8b27fe605ff02ee1b7b3296b31fbeba6216156ec342cfa9c939492e9ce8fcb",
+      "sha256": "f7b4507899d48200719687b9a44819e77553dfcd6b53d5b6dc8d6d9bd9fe7f09",
       "tags": [],
-      "tests": 25
+      "tests": 27
     },
     {
       "lines": 198,
@@ -713,11 +713,11 @@
       "tests": 9
     },
     {
-      "lines": 213,
+      "lines": 258,
       "path": "test/vault_multi_wallet_test.dart",
-      "sha256": "2ab5b6cd7d511ecbe78ca17407b568a23b1231c25e343940c5e9da4679848ed5",
+      "sha256": "d0a0cf25ea8b29e7a87ad64dcf32c10f94031ea46616b3882d45fb0e246f7a5a",
       "tags": [],
-      "tests": 8
+      "tests": 10
     },
     {
       "lines": 63,
@@ -752,11 +752,11 @@
       "tests": 2
     },
     {
-      "lines": 123,
+      "lines": 133,
       "path": "test/widget_test.dart",
-      "sha256": "ae07f66f9e118ed7f55889c0719f26273fa1fe1a8da1ec5e574b38163f311acc",
+      "sha256": "8237df3158ed87aee94fe4d4bebe427f97730078fd25556a935a3da93f250efb",
       "tags": [],
-      "tests": 6
+      "tests": 7
     },
     {
       "lines": 79,
@@ -784,5 +784,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 713
+  "testCount": 723
 }

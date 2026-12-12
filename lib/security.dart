@@ -207,34 +207,43 @@ class AppSecurity {
     if (isWeakPattern(pattern)) {
       throw ArgumentError('Connect at least four different dots.');
     }
+    // A pattern is only useful for a cold start if the settings password is in
+    // memory to wrap. Refuse before writing the hash so a failed setup cannot
+    // leave a pattern that always falls back to the password.
+    final password = AppStorage.metadataSessionPassword;
+    if (password == null || password.isEmpty) {
+      throw StateError(
+        'Unlock local settings with the password before setting a pattern.',
+      );
+    }
     final salt = _salt();
     final hash = await _hash(pattern, salt);
     await AppStorage.setPatternHash('p1:$salt:$hash');
-    // If the settings vault is open, keep a device-bound copy of its password
-    // (and the vault session password, when different) so the same pattern can
-    // unlock a cold start. The clear secret is never stored.
-    final password = AppStorage.metadataSessionPassword;
-    if (password != null && password.isNotEmpty) {
-      try {
-        final device = await AppStorage.getOrGenerateDeviceSecret();
-        final payload = jsonEncode({
-          'settings': password,
-          if (vaultPassword != null && vaultPassword.isNotEmpty)
-            'vault': vaultPassword,
-        });
-        final blob = await compute(vaultEncryptJob, <String>[
-          pattern,
-          payload,
-          device,
-        ]);
-        await AppStorage.setPatternUnlock(blob);
-      } catch (_) {
-        // A locked keyring must not leave a stale wrapper from an older
-        // pattern/password behind.
-        await AppStorage.clearPatternUnlock();
-      }
-    } else {
+    // Keep a device-bound copy of the settings password (and the vault session
+    // password, when different) so the same pattern can unlock a cold start.
+    // The clear secret is never stored.
+    try {
+      final device = await AppStorage.getOrGenerateDeviceSecret();
+      final payload = jsonEncode({
+        'settings': password,
+        if (vaultPassword != null && vaultPassword.isNotEmpty)
+          'vault': vaultPassword,
+      });
+      final blob = await compute(vaultEncryptJob, <String>[
+        pattern,
+        payload,
+        device,
+      ]);
+      await AppStorage.setPatternUnlock(blob);
+    } catch (_) {
+      // A pattern without a working cold-start wrapper would silently fall
+      // back to the password. Remove the stale wrapper and refuse the setup
+      // so the UI can explain it instead of pretending the pattern is usable.
       await AppStorage.clearPatternUnlock();
+      throw StateError(
+        'The pattern could not be protected by this device. Unlock with the '
+        'password and try again; the existing password remains valid.',
+      );
     }
     await AppStorage.clearBackoffState();
   }
@@ -279,6 +288,60 @@ class AppSecurity {
 
   static Future<bool> hasPattern() async =>
       (await AppStorage.getPatternHash()) != null;
+
+  // ---- auto-lock-off device secret (explicit no-lock mode) -----------------
+
+  static const String _noLockEnvelopePassword = 'x-wallet-auto-lock-off-v1';
+
+  /// Stores the settings (and, when available, vault) password encrypted by
+  /// the device key. Only used when the owner explicitly turns Auto-lock off.
+  /// This is what makes a cold start open without a password or pattern; it
+  /// is intentionally less secure than the pattern wrapper because the
+  /// pattern is not part of the key.
+  static Future<void> storeNoLockSecrets({
+    required String settingsPassword,
+    String? vaultPassword,
+  }) async {
+    if (settingsPassword.isEmpty) return;
+    final device = await AppStorage.getOrGenerateDeviceSecret();
+    final payload = jsonEncode({
+      'settings': settingsPassword,
+      if (vaultPassword != null && vaultPassword.isNotEmpty)
+        'vault': vaultPassword,
+    });
+    final blob = await compute(vaultEncryptJob, <String>[
+      _noLockEnvelopePassword,
+      payload,
+      device,
+    ]);
+    await AppStorage.setNoLockSecret(blob);
+  }
+
+  static Future<PatternUnlockSecrets?> readNoLockSecrets() async {
+    final blob = await AppStorage.getNoLockSecret();
+    if (blob == null || blob.isEmpty) return null;
+    try {
+      final device = await AppStorage.getOrGenerateDeviceSecret();
+      final clear = await compute(vaultDecryptJob, <String>[
+        _noLockEnvelopePassword,
+        blob,
+        device,
+      ]);
+      final decoded = jsonDecode(clear);
+      if (decoded is! Map || decoded['settings'] is! String) return null;
+      final settings = decoded['settings'] as String;
+      final vault = decoded['vault'];
+      if (settings.isEmpty) return null;
+      return PatternUnlockSecrets(
+        settingsPassword: settings,
+        vaultPassword: vault is String && vault.isNotEmpty ? vault : null,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> clearNoLockSecrets() => AppStorage.clearNoLockSecret();
 
   static Future<bool> verifyPattern(String pattern) async {
     try {

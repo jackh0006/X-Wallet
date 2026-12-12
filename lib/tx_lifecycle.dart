@@ -266,8 +266,37 @@ class BroadcastReading {
   final String plainWords;
 }
 
+/// True when the node's answer proves it did not accept the signed bytes.
+/// These rows can be removed instead of blocking every future send. Nonce-too-
+/// low and transport failures stay uncertain on purpose: the transaction may
+/// already be on-chain.
+bool broadcastRefusalIsDefinitive(BroadcastVerdict verdict) {
+  switch (verdict) {
+    case BroadcastVerdict.underpriced:
+    case BroadcastVerdict.replacementUnderpriced:
+    case BroadcastVerdict.insufficientFunds:
+    case BroadcastVerdict.intrinsicGas:
+      return true;
+    case BroadcastVerdict.acceptedKnown:
+    case BroadcastVerdict.nonceTooLow:
+    case BroadcastVerdict.unknownOutcome:
+    case BroadcastVerdict.failed:
+      return false;
+  }
+}
+
 BroadcastReading readBroadcastError(String message) {
   final lower = message.toLowerCase();
+  if (lower.contains('unknown transaction') ||
+      lower.contains('transaction not found') ||
+      lower.contains('no transaction') ||
+      lower.contains('not found')) {
+    return const BroadcastReading(
+      BroadcastVerdict.unknownOutcome,
+      'The node could not say whether it accepted the transaction. The wallet '
+      'checks other nodes and the chain before calling the outcome unknown.',
+    );
+  }
   if (lower.contains('already known') ||
       lower.contains('known transaction') ||
       lower.contains('already exists') ||

@@ -218,7 +218,15 @@ class _SendPageState extends State<SendPage>
     }
     try {
       final raw = await QrScanner.scan();
-      if (raw == null || !mounted) return;
+      if (!mounted) return;
+      if (raw == null) {
+        showInfo(
+          context,
+          'No QR code was returned. Tap Scan and frame the code inside the '
+          'camera view.',
+        );
+        return;
+      }
       final parsed = parseQrRecipient(raw);
       if (parsed == null) {
         showError(context, 'That QR does not contain a valid wallet address.');
@@ -2083,6 +2091,29 @@ class _SendPageState extends State<SendPage>
             signed.hash,
             (t) => t.copyWith(status: 'broadcast'),
           );
+        } else if (broadcastRefusalIsDefinitive(reading.verdict)) {
+          // The node proved it rejected the bytes (fee, balance or gas), so
+          // nothing was sent. Remove the waiting row instead of blocking the
+          // next payment behind a false "unknown".
+          await appState.removePendingTx(signed.hash);
+          rpc.note(
+            reading.plainWords,
+            kind: sendEventNote(SendEvent.refused).kind,
+          );
+          if (mounted) {
+            await showMessage(
+              context,
+              'Transaction not sent',
+              '${reading.plainWords}\n\nThe signed bytes were not accepted. '
+                  'Review the amount and fee, then try again.',
+            );
+            setState(() {
+              _sending = false;
+              _stage = TxStage.pending;
+              _flowError = reading.plainWords;
+            });
+          }
+          return;
         } else {
           // Even a malformed response or a node's refusal cannot establish
           // that the bytes never reached another node. Preserve the exact

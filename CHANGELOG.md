@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.19.1 — 2026-12-12 (taste build)
+
+- Retry an uncertain broadcast on independent nodes and check the mempool and
+  receipt before showing “unknown”; Activity can rebroadcast the exact saved
+  signed bytes. Definitive fee/balance/gas refusals no longer leave a false
+  unknown row.
+- Price auto mode now queries many public providers concurrently and merges
+  missing symbols in documented order: CoinMarketCap, CoinGecko, Binance,
+  Coinbase, CryptoCompare, OKX, Bybit, KuCoin, Gate.io, MEXC, CoinPaprika and
+  CoinLore. Partial answers never blank the page.
+- Pattern cold start is repaired instead of silently falling back: setup
+  refuses to save a pattern without a working device-bound wrapper, a missing
+  or stale wrapper is detected on the lock screen, and the password path
+  offers a one-time pattern re-save.
+- The last opened vault wallet is remembered by public vault id + address and
+  reopened automatically after the vault unlocks; the private key is still
+  never persisted outside the encrypted vault.
+- Home menu now has a direct “Show private key” action with pattern/PIN
+  re-authentication, clipboard clearing and no logging.
+- Compact phone layout: adaptive Material density, 68 px navigation bar,
+  compact four-up Home actions, smaller hero typography and a responsive
+  pattern pad; Linux keeps the roomier layout.
+- Add a master **Auto-lock On/Off** switch covering both the app and the
+  wallet vault. Off disables idle/background locking and lock screens and
+  stores a device-key-wrapped unlock secret so a cold start opens directly;
+  enabling it again deletes that secret. The UI carries an explicit warning.
+- Android QR scanner: upright `fullSensor` orientation (the library forced
+  landscape), back camera, explicit runtime camera permission, no app lock
+  while the camera activity is open, and a visible cancel/timeout message.
+
 ## 2.19.0 — 2026-12-12 (candidate)
 
 - Add a 3×3 **pattern app lock** with Argon2id hashing, shared backoff,

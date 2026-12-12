@@ -308,29 +308,58 @@ class _ActivityPageState extends State<ActivityPage>
       showInfo(context, 'Confirmed on-chain. The waiting row was removed.');
       return;
     }
-    final discard = await showDialog<bool>(
+    final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Not confirmed yet'),
         content: Text(
           'No receipt was found for:\n\n${tx.hash}\n\n'
-          'The node may not have seen it, or it may still be pending. '
-          'Do not resend until you have checked this hash on an explorer. '
-          'Discarding this row does not cancel anything on-chain.',
+          'You can retry the exact saved signed bytes. This cannot create a '
+          'second payment: the hash and nonce stay the same. Discarding the '
+          'row does not cancel anything on-chain.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop('keep'),
             child: const Text('Keep waiting'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop('discard'),
             child: const Text('Discard row'),
+          ),
+          FilledButton(
+            onPressed: tx.rawHex == null || tx.rawHex!.isEmpty
+                ? null
+                : () => Navigator.of(dialogContext).pop('retry'),
+            child: const Text('Retry broadcast'),
           ),
         ],
       ),
     );
-    if (discard == true) {
+    if (!mounted) return;
+    if (action == 'retry') {
+      try {
+        final ok = await appState.retryPendingBroadcast(tx.hash);
+        if (!mounted) return;
+        if (ok) {
+          showInfo(
+            context,
+            'The same signed transaction was rebroadcast. Check it again in '
+            'a few seconds.',
+          );
+        } else {
+          showError(
+            context,
+            'This row has no saved signed bytes. Do not resend a new payment '
+            'until you check the hash on an explorer.',
+          );
+        }
+      } catch (error) {
+        if (mounted) showError(context, error);
+      }
+      return;
+    }
+    if (action == 'discard') {
       await appState.removePendingTx(tx.hash);
       if (mounted) {
         showInfo(

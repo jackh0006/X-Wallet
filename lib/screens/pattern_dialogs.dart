@@ -76,7 +76,8 @@ Future<String?> showPatternSetupDialog(
                   PatternPad(
                     key: ValueKey('pattern-setup-$step'),
                     minDots: minDots,
-                    dimension: 260,
+                    dimension: (MediaQuery.sizeOf(dialogContext).width - 96)
+                        .clamp(200.0, 260.0),
                     onComplete: complete,
                   ),
                   const SizedBox(height: 10),

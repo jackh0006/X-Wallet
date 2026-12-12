@@ -248,5 +248,14 @@ void main() {
     expect(PriceService.providerLabel('coinmarketcap'), 'CoinMarketCap');
     expect(PriceService.providerLabel('coingecko'), 'CoinGecko');
     expect(PriceService.providerLabel('binance'), 'Binance');
+    expect(PriceService.providerLabel('coinbase'), 'Coinbase');
+    expect(PriceService.providerLabel('cryptocompare'), 'CryptoCompare');
+    expect(PriceService.providerLabel('okx'), 'OKX');
+    expect(PriceService.providerLabel('bybit'), 'Bybit');
+    expect(PriceService.providerLabel('kucoin'), 'KuCoin');
+    expect(PriceService.providerLabel('gate'), 'Gate.io');
+    expect(PriceService.providerLabel('mexc'), 'MEXC');
+    expect(PriceService.providerLabel('coinpaprika'), 'CoinPaprika');
+    expect(PriceService.providerLabel('coinlore'), 'CoinLore');
   });
 }

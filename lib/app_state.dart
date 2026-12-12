@@ -780,6 +780,9 @@ class AppState extends ChangeNotifier {
     _pending = _decodePending(AppStorage.getPendingTxsJson());
     _vaults = AppStorage.getVaultEntries();
     _activeVaultId = AppStorage.activeVaultEntry?.id;
+    final lastVault = AppStorage.lastVaultAccount;
+    _lastVaultAccountVaultId = lastVault?.vaultId;
+    _lastVaultAccountAddress = lastVault?.address;
     // Legacy rows without an owner remain in the device metadata vault.
     _vaultExists = await AppStorage.vaultExists();
     _usePattern = await AppSecurity.hasPattern();
@@ -816,6 +819,11 @@ class AppState extends ChangeNotifier {
   Future<void> unlock(EthPrivateKey key, {String? mnemonic}) async {
     _signingSessionGeneration++;
     _bumpDataRevision();
+    // Opening a hot/imported wallet replaces the remembered vault selection;
+    // activateVaultAccount() writes it back immediately when appropriate.
+    _lastVaultAccountVaultId = null;
+    _lastVaultAccountAddress = null;
+    await AppStorage.clearLastVaultAccount();
     _key = key;
     _mnemonic = mnemonic;
     _watchAddress = null;
@@ -1597,7 +1605,7 @@ class AppState extends ChangeNotifier {
   }
 
   void lockApp() {
-    if (!_usePin) return;
+    if (!_usePin || !AppStorage.autoLockEnabled) return;
     _signingSessionGeneration++;
     _appLocked = true;
     notifyListeners();
@@ -1633,6 +1641,17 @@ class AppState extends ChangeNotifier {
     _vaultKnownAddresses = {
       for (final account in accounts) account.address.toLowerCase(),
     };
+    if (!AppStorage.autoLockEnabled) {
+      final settings = AppStorage.metadataSessionPassword;
+      if (settings != null && settings.isNotEmpty) {
+        unawaited(
+          AppSecurity.storeNoLockSecrets(
+            settingsPassword: settings,
+            vaultPassword: password,
+          ).catchError((_) {}),
+        );
+      }
+    }
     notifyListeners();
     return accounts;
   }
@@ -1895,6 +1914,43 @@ class AppState extends ChangeNotifier {
     return accounts[index];
   }
 
+  /// Opens a vault account and remembers only its public locator. The private
+  /// key stays inside the encrypted vault record; the locator lets the next
+  /// cold start reopen the same wallet after the vault is unlocked.
+  Future<void> activateVaultAccount(VaultAccount account) async {
+    await unlock(
+      WalletCore.privateKeyFromHex(account.keystoreJson),
+      mnemonic: account.mnemonic,
+    );
+    final id = _activeVaultId ?? AppStorage.activeVaultId ?? 'default';
+    _lastVaultAccountVaultId = id;
+    _lastVaultAccountAddress = account.address;
+    await AppStorage.setLastVaultAccount(vaultId: id, address: account.address);
+  }
+
+  /// Reopens the last active vault wallet after [unlockVaultAccounts] has
+  /// succeeded. Returns false when there is no saved locator, the vault was
+  /// switched, or the account no longer exists.
+  Future<bool> restoreLastVaultAccount() async {
+    final id = _lastVaultAccountVaultId;
+    final address = _lastVaultAccountAddress;
+    final accounts = _vaultAccountsCache;
+    final activeId = _activeVaultId ?? AppStorage.activeVaultId ?? 'default';
+    if (id == null || address == null || accounts == null || id != activeId) {
+      return false;
+    }
+    VaultAccount? match;
+    for (final account in accounts) {
+      if (account.address.toLowerCase() == address.toLowerCase()) {
+        match = account;
+        break;
+      }
+    }
+    if (match == null) return false;
+    await activateVaultAccount(match);
+    return true;
+  }
+
   Future<List<Map<String, dynamic>>?> _readVaultJson(String password) async {
     final blob = await AppStorage.readVault();
     if (blob == null) return null;
@@ -1989,6 +2045,8 @@ class AppState extends ChangeNotifier {
 
   List<VaultEntry> _vaults = [];
   String? _activeVaultId;
+  String? _lastVaultAccountVaultId;
+  String? _lastVaultAccountAddress;
 
   /// Registered vaults, newest last.
   List<VaultEntry> get vaults => List.unmodifiable(_vaults);
@@ -2070,8 +2128,10 @@ class AppState extends ChangeNotifier {
         (t.status == 'unknown' || t.status == 'signed'),
   );
 
-  /// Re-checks an uncertain broadcast against the active node.
-  /// Returns true when the transaction is confirmed (the row is removed).
+  /// Re-checks an uncertain broadcast against the active node and the
+  /// configured fallback pool. Returns true when the transaction is confirmed
+  /// (the row is removed). A transaction found in a mempool is marked
+  /// broadcast so the next send is not blocked by a false unknown.
   Future<bool> checkPendingTx(String hash) async {
     PendingTx? row;
     for (final tx in pendingTxs) {
@@ -2087,10 +2147,30 @@ class AppState extends ChangeNotifier {
         await removePendingTx(hash);
         return true;
       }
+      if (await rpc.isTransactionKnown(hash)) {
+        await updatePendingTx(hash, (tx) => tx.copyWith(status: 'broadcast'));
+      }
     } catch (_) {
       // A network failure is not evidence that the transaction failed.
     }
     return false;
+  }
+
+  /// Re-broadcasts the exact saved signed bytes. This is not a new payment:
+  /// the hash and nonce are unchanged, so retrying is safe and standard.
+  Future<bool> retryPendingBroadcast(String hash) async {
+    PendingTx? row;
+    for (final tx in pendingTxs) {
+      if (tx.hash == hash) {
+        row = tx;
+        break;
+      }
+    }
+    final raw = row?.rawHex;
+    if (row == null || raw == null || raw.isEmpty) return false;
+    await rpc.sendRawHex(raw);
+    await updatePendingTx(hash, (tx) => tx.copyWith(status: 'broadcast'));
+    return true;
   }
 
   Future<void> updatePendingTx(
@@ -2327,9 +2407,39 @@ class AppState extends ChangeNotifier {
   // ---- auto lock + full erase ----
 
   int get autoLockSeconds => AppStorage.autoLockSeconds;
+  bool get autoLockEnabled => AppStorage.autoLockEnabled;
 
   Future<void> setAutoLockSeconds(int seconds) async {
     await AppStorage.setAutoLockSeconds(seconds);
+    notifyListeners();
+  }
+
+  /// Master switch for app + wallet auto-lock. Turning it off keeps this
+  /// session open and stores a device-key-wrapped unlock secret so a cold
+  /// start also opens directly. Turning it back on deletes that secret.
+  Future<void> setAutoLockEnabled(bool enabled) async {
+    await AppStorage.setAutoLockEnabled(enabled);
+    if (enabled) {
+      try {
+        await AppSecurity.clearNoLockSecrets();
+      } catch (_) {
+        // A keyring-less test/desktop session can still turn locking on.
+      }
+    } else {
+      _appLocked = false;
+      final settings = AppStorage.metadataSessionPassword;
+      if (settings != null && settings.isNotEmpty) {
+        try {
+          await AppSecurity.storeNoLockSecrets(
+            settingsPassword: settings,
+            vaultPassword: _vaultSessionPassword,
+          );
+        } catch (_) {
+          // The session is still unlocked; a cold start may ask for the
+          // password if this device cannot wrap the secret.
+        }
+      }
+    }
     notifyListeners();
   }
 
@@ -3020,6 +3130,7 @@ class AppState extends ChangeNotifier {
     _vaultKnownAddresses = {
       for (final account in accounts) account.address.toLowerCase(),
     };
+    await restoreLastVaultAccount();
     notifyListeners();
     rpc.note('Switched to vault "${entry.label}".', kind: RpcStoryKind.info);
   }

@@ -11,6 +11,7 @@ import '../token_logos.dart';
 import '../token_registry.dart';
 import '../widgets/network_badge.dart';
 import 'common.dart';
+import 'secret_dialog.dart';
 import 'native_home_card.dart';
 import 'pattern_dialogs.dart';
 import 'vault_actions.dart';
@@ -217,6 +218,8 @@ class _HomePageState extends State<HomePage>
                   showCreateWalletDialog(context);
                 case 'manage':
                   appState.focusTab(1);
+                case 'secret':
+                  showPrivateKeyDialog(context, appState);
               }
             },
             itemBuilder: (_) => [
@@ -246,6 +249,11 @@ class _HomePageState extends State<HomePage>
                 value: 'manage',
                 child: Text('Manage wallets'),
               ),
+              if (appState.unlocked && !appState.watchOnly)
+                const PopupMenuItem(
+                  value: 'secret',
+                  child: Text('Show private key'),
+                ),
             ],
           ),
         ],
@@ -870,10 +878,11 @@ class _HomePageState extends State<HomePage>
     final scheme = Theme.of(context).colorScheme;
     final total = _totalUsd();
     final native = _balances?[appState.rpc.chain.nativeSymbol];
+    final compact = MediaQuery.sizeOf(context).width < 430;
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: EdgeInsets.all(compact ? 16 : 22),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(compact ? 22 : 26),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -931,9 +940,9 @@ class _HomePageState extends State<HomePage>
                   : appState.coldMode
                   ? 'Offline'
                   : (total == null ? '—' : usdLabel(total)),
-              style: const TextStyle(
+              style: TextStyle(
                 color: Colors.white,
-                fontSize: 40,
+                fontSize: compact ? 32 : 40,
                 height: 1.05,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -1,

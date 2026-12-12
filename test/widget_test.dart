@@ -53,6 +53,16 @@ void main() {
     expect(find.text('X Wallet'), findsOneWidget);
   });
 
+  testWidgets('compact phone home renders without overflow', (tester) async {
+    await bootstrap();
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const XWalletApp());
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('connection story lines appear on the Home tab', (tester) async {
     await bootstrap();
     tester.view.physicalSize = const Size(800, 1400);

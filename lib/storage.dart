@@ -1814,6 +1814,40 @@ class AppStorage {
 
   static String? get activeVaultId => prefs.getString(_vaultActiveKey);
 
+  // ---- last opened vault wallet (public locator only) ----------------------
+  //
+  // A wallet private key is never persisted outside the encrypted vault. This
+  // record is only the vault id plus the public address, so a cold start can
+  // reopen the same wallet after the vault itself is unlocked.
+
+  static const String _vaultLastAccountKey = 'vault_last_account_v1';
+
+  static ({String vaultId, String address})? get lastVaultAccount {
+    final raw = prefs.getString(_vaultLastAccountKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final vaultId = '${decoded['vaultId'] ?? ''}';
+      final address = '${decoded['address'] ?? ''}';
+      if (vaultId.isEmpty || address.isEmpty) return null;
+      return (vaultId: vaultId, address: address);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setLastVaultAccount({
+    required String vaultId,
+    required String address,
+  }) => prefs.setString(
+    _vaultLastAccountKey,
+    jsonEncode({'vaultId': vaultId, 'address': address}),
+  );
+
+  static Future<void> clearLastVaultAccount() =>
+      prefs.remove(_vaultLastAccountKey);
+
   static Future<void> saveVaultEntries(
     List<VaultEntry> entries, {
     String? activeId,
@@ -2460,6 +2494,7 @@ class AppStorage {
       'profiles',
       'pending_txs',
       'auto_lock_seconds',
+      'auto_lock_enabled',
       'wipe_after_failures',
       'show_usd',
       'price_provider',
@@ -2498,6 +2533,7 @@ class AppStorage {
       clearPinHash,
       clearPatternHash,
       clearPatternUnlock,
+      clearNoLockSecret,
       clearDeviceSecret,
       clearBackoffState,
       clearNodeSecrets,
@@ -2836,6 +2872,20 @@ class AppStorage {
   static int get autoLockSeconds => prefs.getInt('auto_lock_seconds') ?? 300;
   static Future<void> setAutoLockSeconds(int seconds) =>
       prefs.setInt('auto_lock_seconds', seconds);
+
+  /// Master switch for app AND wallet auto-lock. When false, the lifecycle
+  /// observer does not lock either one, and a device-key encrypted unlock
+  /// secret lets the next cold start open directly.
+  static bool get autoLockEnabled => prefs.getBool('auto_lock_enabled') ?? true;
+  static Future<void> setAutoLockEnabled(bool value) =>
+      prefs.setBool('auto_lock_enabled', value);
+
+  static Future<String?> getNoLockSecret() =>
+      _secure.read(key: 'auto_lock_off_secret_v1');
+  static Future<void> setNoLockSecret(String value) =>
+      _secure.write(key: 'auto_lock_off_secret_v1', value: value);
+  static Future<void> clearNoLockSecret() =>
+      _secure.delete(key: 'auto_lock_off_secret_v1');
 
   /// 0 = never wipe. Default 10 wrong PINs. This is a local preference; it
   /// never leaves the device.
