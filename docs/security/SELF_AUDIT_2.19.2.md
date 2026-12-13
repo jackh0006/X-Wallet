@@ -34,7 +34,7 @@ this candidate.
 | 20 | Android testnet-default ambiguity | **Fixed** | `build-apk.sh` defaults `BNB_TESTNET_ONLY=0`, prints policy | script inspection; APK not rebuilt | Candidate APK not built in this task |
 | 21 | XAUT dust-pool absurd quote | **Fixed** | canonical contract/decimals retained; `SwapQuoter` 50% impact cap; UI USD output ≥ 50% input guard | `swap_test` impact guard; canonical contract test | No deep V2 XAUT venue; quote rejects instead of routing to V3 |
 | 22 | Local-only test entry | **Preserved** | `test-suite.sh` excludes `test/integration/**` | script inspection; full suite did not enter public network tests | No live chain test in this candidate |
-| 23 | Packaged candidate | **Pending build result** | build from candidate commit | signed with disposable test key; Linux Xvfb launch | Android/physical device not tested |
+| 23 | Packaged candidate | **Linux PASS; Android not built** | build from `ca9f0ae` | `x-wallet-2.19.2-amd64.deb` sha256 `1f29e925…ab2529a`, test GPG `4779DB9A…685118`, 10 s desktop launch | Android/physical device not tested |
 | 24 | Independent assurance / track record | **No new credit** | none | none | Self-audit only |
 
 ## Evidence commands
@@ -72,6 +72,29 @@ reused, 22 rerun after the custody/vault changes). Mutation testing: **7/7 kille
   can. There is no hardware display guarantee in this candidate.
 - Destructive wipe is off by default; an inherited setting is not consent.
 
+## Candidate validation record
+
+- Source candidate commit: `ca9f0ae` (code commit `25e2024`; docs/test-only follow-up).
+- Toolchain: Flutter 3.47.6 stable, Dart 3.13.5, Linux x86_64.
+- Effective Linux flags: mainnet default; no `XWALLET_TESTNET_ONLY` define.
+- Linux package: `x-wallet-2.19.2-amd64.deb`, sha256
+  `1f29e925bf4bb8bc24eb9c15594028091316a32b633b059d46b7078ffab2529a`.
+- Signature: disposable test key `4779DB9ACBE69E484F17D2D2B4988DC564685118`
+  (explicitly not the production key).
+- Package check: GPG signature verified, SHA256SUMS verified, package version
+  2.19.2.
+- Launch: `package-launch-smoke.sh` unavailable (no Xvfb on host); extracted
+  packaged binary launched on DISPLAY=:0 and stayed alive for the 10-second
+  window (`launch_exit=124`).
+- Android APK: **not built**; no production signing material was used.
+- Full suite: 107/107 files at `25e2024`; 110-file inventory includes three
+  separately-run integration files excluded by `test-suite.sh`.
+- Mutation: 7/7 killed.
+- Reproducibility: **NOT VERIFIED** in this environment. The fixed-path
+  two-build script failed in copy A with a Dart AOT snapshotter
+  segmentation fault (`aot_elf_release`, exit -6) on the weak host. No hash
+  comparison was produced; this is a blocking validation gap, not a pass.
+
 ## Scorecard (historical baseline 43/100)
 
 | Category | Before | After | Evidence |
@@ -84,8 +107,9 @@ reused, 22 rerun after the custody/vault changes). Mutation testing: **7/7 kille
 | Independent assurance and track record | 1/10 | 1/10 | no independent audit or live high-value record |
 | **Custody total** | **43/100** | **54/100** | provisional candidate score |
 
-Engineering quality: **72/100 historical**, **78/100 provisional** for this
-candidate after the full suite passes. The increase is from format tests,
+Engineering quality: **72/100 historical**, **77/100 provisional** for this
+candidate after the full suite and mutation results, with reproducibility
+unverified due to the host AOT crash. The increase is from format tests,
 migration rollback design, wipe defaults, exact intent checks and the
 high-value gate; it is not an independent assurance increase.
 
