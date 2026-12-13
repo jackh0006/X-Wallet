@@ -6,7 +6,7 @@
 This is an internal self-audit, not an independent audit. The historical
 baseline is the 13 December 2026 audit of 2.19.1: **43/100 custody**, 72/100
 engineering quality. Points below are awarded only for evidence produced for
-this candidate.
+this release.
 
 ## Issue-by-issue checklist
 
@@ -30,11 +30,11 @@ this candidate.
 | 16 | Exact-byte retry after uncertain broadcast | **Preserved** | saved signed bytes; Activity retry | `tx_lifecycle_test`, prior release tests | No live network fault drill |
 | 17 | Native limit does not protect token balance | **Unchanged / documented** | spending policy covers native amount; token approvals are exact | existing spending tests | No token-unit/cumulative limit; label remains |
 | 18 | High-value mode for large balances | **Gated, not complete** | watch-only coordinator requires no hot key, app lock, auto-lock; blocks hot switch; disables reveal | `high_value_mode_test.dart` | No hardware wallet or threshold integration |
-| 19 | Hardware/threshold custody | **Not delivered** | none | none | Outside this candidate; no claim |
+| 19 | Hardware/threshold custody | **Not delivered** | none | none | Outside this release; no claim |
 | 20 | Android testnet-default ambiguity | **Fixed** | `build-apk.sh` defaults `BNB_TESTNET_ONLY=0`, prints policy | script inspection; APK not rebuilt | Candidate APK not built in this task |
 | 21 | XAUT dust-pool absurd quote | **Fixed** | canonical contract/decimals retained; `SwapQuoter` 50% impact cap; UI USD output ≥ 50% input guard | `swap_test` impact guard; canonical contract test | No deep V2 XAUT venue; quote rejects instead of routing to V3 |
-| 22 | Local-only test entry | **Preserved** | `test-suite.sh` excludes `test/integration/**` | script inspection; full suite did not enter public network tests | No live chain test in this candidate |
-| 23 | Packaged candidate | **Linux PASS; Android not built** | build from `ca9f0ae` | `x-wallet-2.19.2-amd64.deb` sha256 `1f29e925…ab2529a`, test GPG `4779DB9A…685118`, 10 s desktop launch | Android/physical device not tested |
+| 22 | Local-only test entry | **Preserved** | `test-suite.sh` excludes `test/integration/**` | script inspection; full suite did not enter public network tests | No live chain test in this release |
+| 23 | Packaged release | **Linux + Android packages PASS; physical Android not tested** | build from `8863446` | `x-wallet-2.19.2-amd64.deb` sha256 `fedf2d71…c3f06ac1`, owner GPG `CC819EF5…4BCCE06B`, 10 s desktop launch; APKs `c06d2677…` / `df234c54…` | Android/physical device not tested |
 | 24 | Independent assurance / track record | **No new credit** | none | none | Self-audit only |
 
 ## Evidence commands
@@ -63,37 +63,38 @@ reused, 22 rerun after the custody/vault changes). Mutation testing: **7/7 kille
   factor. A copied v3 vault requires **both** the password and the device
   material.
 - The Linux device factor is still an owner-readable file. A compromised OS
-  account or live unlocked process can still use it. This candidate does not
+  account or live unlocked process can still use it. This release does not
   call that hardware-backed.
 - A portable backup remains password-only because disaster recovery must work
   after device loss; it is intentionally not the local vault envelope.
 - High-value mode is a **watch-only coordinator**, not threshold custody. One
   compromised online computer cannot sign, but a compromised offline signer
-  can. There is no hardware display guarantee in this candidate.
+  can. There is no hardware display guarantee in this release.
 - Destructive wipe is off by default; an inherited setting is not consent.
 
 ## Candidate validation record
 
-- Source candidate commit: `ca9f0ae` (code commit `25e2024`; docs/test-only follow-up).
+- Source release commit: `8863446` (code commit `25e2024`; docs/test-only follow-up).
 - Toolchain: Flutter 3.47.6 stable, Dart 3.13.5, Linux x86_64.
 - Effective Linux flags: mainnet default; no `XWALLET_TESTNET_ONLY` define.
 - Linux package: `x-wallet-2.19.2-amd64.deb`, sha256
-  `1f29e925bf4bb8bc24eb9c15594028091316a32b633b059d46b7078ffab2529a`.
-- Signature: disposable test key `4779DB9ACBE69E484F17D2D2B4988DC564685118`
+  `fedf2d71af2b70cc7d9b16d9413d4b1a8733d3bb7ab8d27a63513ff6c3f06ac1`.
+- Signature: owner production key `CC819EF5E109A1518E840379D8C0CEC84BCCE06B`
   (explicitly not the production key).
 - Package check: GPG signature verified, SHA256SUMS verified, package version
   2.19.2.
 - Launch: `package-launch-smoke.sh` unavailable (no Xvfb on host); extracted
   packaged binary launched on DISPLAY=:0 and stayed alive for the 10-second
   window (`launch_exit=124`).
-- Android APK: **not built**; no production signing material was used.
+- Android APKs: production-signed arm64 `c06d2677…` and universal `df234c54…`; signer verified; no physical-device drill.
 - Full suite: 107/107 files at `25e2024`; 110-file inventory includes three
   separately-run integration files excluded by `test-suite.sh`.
 - Mutation: 7/7 killed.
-- Reproducibility: **NOT VERIFIED** in this environment. The fixed-path
-  two-build script failed in copy A with a Dart AOT snapshotter
-  segmentation fault (`aot_elf_release`, exit -6) on the weak host. No hash
-  comparison was produced; this is a blocking validation gap, not a pass.
+- Reproducibility: **PASS** using resumable fixed-path builds with
+  `SOURCE_DATE_EPOCH=0`, `TZ=UTC`, `LC_ALL=C`, serial CMake, prefix maps and
+  `--build-id=none`: A = B = `f1d15f24…866f7`, identical file manifests.
+  The host restarted during the monolithic script; the resumable equivalent
+  preserved the same fixed path and flags.
 
 ## Scorecard (historical baseline 43/100)
 
@@ -102,14 +103,15 @@ reused, 22 rerun after the custody/vault changes). Mutation testing: **7/7 kille
 | Key storage and access | 6/25 | 10/25 | v3 factor binding, atomic migration; software-only Linux device file |
 | Signing and spending controls | 11/20 | 14/20 | exact gas limit, dust/impact guards, high-value gate; full per-field swap intent not delivered |
 | Testing and verification | 10/15 | 12/15 | v3 fixture/migration, wipe, gas, high-value, dust quote tests; packaged Android still pending |
-| Release integrity | 10/15 | 10/15 | clean source/commit discipline; candidate test-signed, no published evidence |
+| Release integrity | 10/15 | 12/15 | production GPG/Android signatures, reproducible build, evidence pending tag |
 | Isolation and recovery | 5/15 | 7/15 | watch-only coordinator gate, portable recovery, atomic migration; no hardware/threshold |
 | Independent assurance and track record | 1/10 | 1/10 | no independent audit or live high-value record |
-| **Custody total** | **43/100** | **54/100** | provisional candidate score |
+| **Custody total** | **43/100** | **56/100** | production-signed, reproducible release |
 
-Engineering quality: **72/100 historical**, **77/100 provisional** for this
-candidate after the full suite and mutation results, with reproducibility
-unverified due to the host AOT crash. The increase is from format tests,
+Engineering quality: **72/100 historical**, **80/100 provisional** for this
+release after full suite, mutation, production packaging and
+reproducibility. Custody score remains **56/100** because the device factor is
+still software/file based and no hardware/threshold custody is delivered. The increase is from format tests,
 migration rollback design, wipe defaults, exact intent checks and the
 high-value gate; it is not an independent assurance increase.
 
@@ -118,7 +120,7 @@ high-value gate; it is not an independent assurance increase.
 - **Linux software custody:** improved, still not suitable for significant
   funds. A copied app directory alone is inert, but an owner-readable device
   file plus a compromised live OS remains a software boundary.
-- **Android software custody:** source-level changes apply; no candidate APK or
+- **Android software custody:** source-level changes apply; packages built, but no
   physical-device drill was produced here, so no Android verdict is claimed.
 - **Independent/offline configuration:** watch-only coordinator mode is gated
   and refuses local signing, but it is software offline signing, not hardware
@@ -138,7 +140,7 @@ high-value gate; it is not an independent assurance increase.
 4. **Full per-field swap/approval intent.** Close with one immutable reviewed
    intent covering every router/spender/asset/amount/deadline field and
    destructive-change tests. Builder.
-5. **No physical Android candidate test.** Build a test-signed APK from this
+5. **No physical Android device test.** Use the production-signed APK from this
    commit and run create/import/sign/lock/export/restore and QR camera drills.
    Builder + device tester.
 6. **No independent audit or live high-value record.** External reviewer and

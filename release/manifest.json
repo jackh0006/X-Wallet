@@ -7,8 +7,8 @@
   },
   "evidenceBundle": {
     "path": "release/evidence.json",
-    "sha256": "17632563bc5349d506fe1df2d17937c32f810576a74c86676d13a5f7eaa07a33",
-    "sourceCommit": "923c6266511a4b204cdc922d2b40711615f59f41"
+    "sha256": "787a2ff22ae177a651ad7e3d46a290b29034380ece391c8c02831965f836bd13",
+    "sourceCommit": "886344661d36a086293412e386bc65e4a7edce43"
   },
   "generatedFrom": "working-tree source facts; the exact commit is bound by release/evidence.json",
   "knownLimitations": "docs/KNOWN_LIMITATIONS.md",
@@ -22,22 +22,22 @@
     "name": "X Wallet",
     "repository": "https://github.com/jackh0006/X-Wallet"
   },
-  "releaseEvidence": "docs/releases/2.19.1.md",
+  "releaseEvidence": "docs/releases/2.19.2.md",
   "sbom": {
     "path": "docs/SBOM.json",
-    "sha256": "5af809961f29efcfd3c1eb7428427281c7b3dd5638a1afe18c6b09175f6b8203"
+    "sha256": "8cd5958231bd796a0486d8b58844259853301675abf5a7a0d3cde3f6f09e66c5"
   },
   "schemaVersion": 1,
   "tests": {
-    "files": 108,
+    "files": 110,
     "matches": true,
     "path": "docs/testing/test-inventory.json",
-    "recordedFiles": 108,
-    "sha256": "f846cb302f420c4dabeb1742eae75331403788d219b6f1182741707fbff2924a"
+    "recordedFiles": 110,
+    "sha256": "2afb9639413db017aab34c7c8bbe54c7875d2bd2b6f1b7deef24359c32ca6427"
   },
   "toolchain": {
     "dart": "Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on \"linux_x64\"",
     "flutter": "Flutter 3.47.6 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git"
   },
-  "version": "2.19.1+52"
+  "version": "2.19.2+53"
 }

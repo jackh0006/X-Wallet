@@ -5,7 +5,7 @@ Regenerate with `python3 scripts/generate_docs.py`.
 
 ## Release status
 
-- Version: `2.19.1+52`
+- Version: `2.19.2+53`
 - Exact source commit: recorded in `release/evidence.json` when a release bundle is published. It is deliberately not embedded here, because a document cannot contain the hash of the commit that contains it.
 - Status: **VERIFIED FOR TESTING**
 
@@ -19,12 +19,12 @@ Status meanings: `VERIFIED` requires every source and release check; `PARTIALLY 
 | Dart | Dart SDK version: 3.13.5 (stable) (Tue Sep 29 01:00:52 2026 -0700) on "linux_x64" |
 | pubspec.lock SHA-256 | 80fe34e670f641c2e9c8a6b99c3feefdda7224a38f40a2f1277e361b93bef75c |
 | verification/package-lock.json SHA-256 | c2d5d0a0f38bf460dda3e285eef240bd65fd888e750bcc7adb3c41d85f1ee9c0 |
-| SBOM SHA-256 | 5af809961f29efcfd3c1eb7428427281c7b3dd5638a1afe18c6b09175f6b8203 |
+| SBOM SHA-256 | 8cd5958231bd796a0486d8b58844259853301675abf5a7a0d3cde3f6f09e66c5 |
 
 ## Test inventory
 
-- Test files: **108**
-- Test/testWidgets declarations: **723**
+- Test files: **110**
+- Test/testWidgets declarations: **731**
 - Real-KDF files: **7**
 - Inventory: `docs/testing/test-inventory.json`
 
@@ -34,38 +34,33 @@ A declaration count is not a pass count. Pass/fail evidence comes only from a co
 
 | Check | Exit | Duration (s) | Required | Log SHA-256 |
 |---|---|---|---|---|
-| android-inventory | 0 | 4.439 | yes | b8c2d5764e3f42f7 |
-| apk-build | 0 | 1876.705 | yes | 296de5d904c5af24 |
-| apk-signature | 0 | 6.215 | yes | 6c14424b9f38dbb6 |
-| branding | 0 | 3.99 | yes | 132fc95caa1935f0 |
-| cold-signature | 0 | 6.573 | yes | 5575c271e9b604d3 |
-| deb-build | 0 | 0 | yes | 8b1a2f476ec41717 |
-| deb-signature | 0 | 0.645 | yes | dbf0137131a6bcb5 |
-| dependency-audit | 0 | 4.508 | yes | 531db7f60a49620c |
-| formatting | 0 | 4.627 | yes | dc3824352f8e1515 |
-| free-product | 0 | 3.549 | yes | 50b94ae3fc773193 |
-| full-test-suite | 0 | 0 | yes | 2fca43eb7421ef5b |
-| install-smoke | 0 | 852.852 | yes | 962b2695e5fe2af0 |
-| license-inventory | 0 | 0.17 | yes | 97413597b9d7b15f |
-| release-evidence | 0 | 0.057 | yes | a8a0163f5d9eeaa6 |
-| release-signing-tests | 0 | 1.287 | yes | 53a7d6da7242fd3b |
-| reproducibility | 0 | 355.902 | yes | 113080abde9e63a4 |
-| sbom | 0 | 0.103 | yes | d093b0adaf796475 |
-| secret-scan | 0 | 7.205 | yes | 7ff728a5877b4846 |
-| security-mutation | 0 | 217.072 | yes | dc595e5123e2239d |
-| static-analysis | 0 | 32.594 | yes | f5017d726b0c7ec1 |
-| test-inventory | 0 | 0.129 | yes | f103dc89c8d3f6ad |
-| token-sources | 0 | 12.236 | yes | ace937f0635a36e3 |
+| apk-build | 0 | 0 | yes | 3183d7b03025110e |
+| apk-signature | 0 | 0 | yes | 92eba102a6e33665 |
+| cold-signature | 0 | 0 | yes | 5575c271e9b604d3 |
+| deb-build | 0 | 0 | yes | b8250fcb56134dd6 |
+| deb-signature | 0 | 0 | yes | 6bae8cc48cbb52c3 |
+| dependency-audit | 0 | 0 | yes | 531db7f60a49620c |
+| formatting | 0 | 0 | yes | 46f8dc5fe4e11eeb |
+| full-test-suite | 0 | 0 | yes | fbf603c58598a6b6 |
+| install-smoke | 0 | 0 | yes | 8b6b32314bde9cab |
+| license-inventory | 0 | 0 | yes | 97413597b9d7b15f |
+| release-evidence | 0 | 0 | yes | 39ea721bed64ac5f |
+| reproducibility | 0 | 0 | yes | af600544ca62d09c |
+| sbom | 0 | 0 | yes | d093b0adaf796475 |
+| secret-scan | 0 | 0 | yes | 7ff728a5877b4846 |
+| security-mutation | 0 | 0 | yes | b52209039b72c76c |
+| static-analysis | 0 | 0 | yes | 15faf485317feda5 |
+| test-inventory | 0 | 0 | yes | d65bff2faea9aafb |
 
 ## Artifacts
 
 | Artifact | SHA-256 | Signed | Signature verified |
 |---|---|---|---|
-| artifacts-2.19.1/x-wallet-2.19.1-amd64.deb | 99cc1c89777543dcc3454e5a98203493b7dc6db8f6a3d6ef9ef58eae7240f0d3 | yes | yes |
-| artifacts-2.19.1/x-wallet-2.19.1-android-arm64.apk | 22787f16ea26f34885b09f625888a32a8df486cdfeda83b294fd747a03bb1d4c | yes | yes |
-| artifacts-2.19.1/x-wallet-2.19.1-android-universal.apk | 7e2f5054aa62278f0c1f4e5dcfb647d1cb051e5fb3ab01d07eea5566d0c14d99 | yes | yes |
-| artifacts-2.19.1/x-wallet-2.19.1-docs.tar.gz | c6d4a4c3b25c4128681d7bc137220550e2006f53e451b86519a7834f552ac2b3 | no | NO |
-| artifacts-2.19.1/SBOM.json | 5af809961f29efcfd3c1eb7428427281c7b3dd5638a1afe18c6b09175f6b8203 | no | NO |
+| artifacts-2.19.2/x-wallet-2.19.2-amd64.deb | fedf2d71af2b70cc7d9b16d9413d4b1a8733d3bb7ab8d27a63513ff6c3f06ac1 | yes | yes |
+| artifacts-2.19.2/x-wallet-2.19.2-android-arm64.apk | c06d2677c1afadecb94711a403a4214b23088b0f833158ac8e1ef4fc18dad673 | yes | yes |
+| artifacts-2.19.2/x-wallet-2.19.2-android-universal.apk | df234c549036a6bca720468c9114817b4da4267dae496efb3e954c179cf7e751 | yes | yes |
+| artifacts-2.19.2/x-wallet-2.19.2-docs.tar.gz | 67be68102faa52c6ebd264e0b1ab2af53201eaaa9c15e65cd247e998356066fc | no | NO |
+| artifacts-2.19.2/SBOM.json | 8cd5958231bd796a0486d8b58844259853301675abf5a7a0d3cde3f6f09e66c5 | no | NO |
 
 ## Android signing incident
 

@@ -47,6 +47,11 @@ build_once() {
   (
     cd "$BUILD_ROOT/tree"
     export SOURCE_DATE_EPOCH=0
+    export TZ=UTC LC_ALL=C
+    export CMAKE_BUILD_PARALLEL_LEVEL=1
+    export CFLAGS="-ffile-prefix-map=$BUILD_ROOT/tree=. -fdebug-prefix-map=$BUILD_ROOT/tree=."
+    export CXXFLAGS="$CFLAGS"
+    export LDFLAGS="-Wl,--build-id=none"
     if ! flutter pub get --offline >/dev/null 2>&1; then
       flutter pub get >/dev/null
     fi
