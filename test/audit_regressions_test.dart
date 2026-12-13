@@ -103,6 +103,7 @@ void main() {
         native: true,
         intendedRecipient: self,
         intendedAmount: BigInt.one,
+        intendedGasLimit: BigInt.from(21000),
         tokenAddress: '',
         txTo: self,
         txValue: BigInt.one,

@@ -75,11 +75,13 @@ case "$BNB_KEYSTORE" in
     ;;
 esac
 
-TESTNET_ONLY="${BNB_TESTNET_ONLY:-1}"
+TESTNET_ONLY="${BNB_TESTNET_ONLY:-0}"
 if [ "$TESTNET_ONLY" = "1" ]; then
   DART_DEFINES=(--dart-define=XWALLET_TESTNET_ONLY=true)
+  echo "Network policy: TESTNET-ONLY (explicit BNB_TESTNET_ONLY=1)."
 else
   DART_DEFINES=()
+  echo "Network policy: mainnet-capable (default; BSC + Ethereum)."
 fi
 
 VERSION="${BNB_VERSION:-$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml | head -1)}"

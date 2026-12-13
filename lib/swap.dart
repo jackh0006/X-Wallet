@@ -81,6 +81,14 @@ class SwapVenueQuote {
 class SwapQuoter {
   SwapQuoter._();
 
+  /// A reviewed V2 route may not consume more than half the trade's value to
+  /// price impact. Thin pools (for example a dust XAUT/WETH pair) otherwise
+  /// return a mathematically valid but economically absurd quote.
+  static const int maxSafePriceImpactBps = 5000;
+
+  static bool priceImpactIsSafe(int bps) =>
+      bps >= 0 && bps <= maxSafePriceImpactBps;
+
   static const String _getAmountsOut = 'd06ca61f';
   static const String _getAmountsIn = '1f00ca74';
   static const String _allowance = 'dd62ed3e';
@@ -745,6 +753,14 @@ class SwapQuoter {
       } else {
         symbols.add('${address.substring(0, 6)}…');
       }
+    }
+
+    if (!priceImpactIsSafe(impactBps)) {
+      throw StateError(
+        'No safe live route: price impact is ${(impactBps / 100).toStringAsFixed(2)}%. '
+        'The reviewed V2 pool is too thin for this amount. Reduce the size or '
+        'use a deeper venue.',
+      );
     }
 
     return SwapQuote(

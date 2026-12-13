@@ -60,6 +60,7 @@ class SendIntent {
     required bool native,
     required String intendedRecipient, // checksummed
     required BigInt intendedAmount,
+    required BigInt intendedGasLimit,
     required String tokenAddress, // contract the token transfer targets
     required String txTo, // what the signed transaction actually targets
     required BigInt? txValue, // wei for native; null/zero for token
@@ -94,6 +95,11 @@ class SendIntent {
     }
     if (txGasLimit == null || txGasLimit <= BigInt.zero) {
       throw StateError('Transaction has no safe gas limit. Refusing to sign.');
+    }
+    if (txGasLimit != intendedGasLimit) {
+      throw StateError(
+        'Transaction gas limit changed after review. Refusing to sign.',
+      );
     }
     if (!_sameAddress(txTo, native ? intendedRecipient : tokenAddress)) {
       throw StateError(

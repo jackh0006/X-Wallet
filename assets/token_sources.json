@@ -62,5 +62,10 @@
     "name": "Tether Gold \u2014 official token information",
     "description": "Issuer page for XAUT (Tether Gold). Confirm the Ethereum contract on Tether's own pages; XAUTUSDT is a market pair, not an ERC-20 address.",
     "url": "https://gold.tether.to/"
+  },
+  {
+    "name": "CoinMarketCap — Tether Gold (XAUT)",
+    "description": "Live market reference for XAUT. The token contract remains the canonical Ethereum contract shown in the wallet; use this page for price and market context, not as a contract address source.",
+    "url": "https://coinmarketcap.com/currencies/tether-gold/"
   }
 ]

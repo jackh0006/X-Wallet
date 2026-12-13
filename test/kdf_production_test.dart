@@ -60,7 +60,7 @@ void main() {
     watch.stop();
 
     expect(clear, payload);
-    expect(base64Decode(blob).sublist(0, 8), 'BNBVL004'.codeUnits);
+    expect(base64Decode(blob).sublist(0, 8), 'BNBVL005'.codeUnits);
     // This is a performance guard, not a cryptographic test: with the
     // reference native backend it is well under a second on the release
     // machine.  A pure-Dart fallback fails this bound on purpose and is

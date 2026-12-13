@@ -2880,6 +2880,13 @@ class AppStorage {
   static Future<void> setAutoLockEnabled(bool value) =>
       prefs.setBool('auto_lock_enabled', value);
 
+  /// High-value mode: the online device must remain watch-only and use an
+  /// independently held signer. It is not a claim of hardware or threshold
+  /// custody; it is a guard against silent local-key fallback.
+  static bool get highValueMode => prefs.getBool('high_value_mode_v1') ?? false;
+  static Future<void> setHighValueMode(bool value) =>
+      prefs.setBool('high_value_mode_v1', value);
+
   static Future<String?> getNoLockSecret() =>
       _secure.read(key: 'auto_lock_off_secret_v1');
   static Future<void> setNoLockSecret(String value) =>
@@ -2887,11 +2894,26 @@ class AppStorage {
   static Future<void> clearNoLockSecret() =>
       _secure.delete(key: 'auto_lock_off_secret_v1');
 
-  /// 0 = never wipe. Default 10 wrong PINs. This is a local preference; it
-  /// never leaves the device.
-  static int get wipeAfterFailures => prefs.getInt('wipe_after_failures') ?? 10;
-  static Future<void> setWipeAfterFailures(int failures) =>
-      prefs.setInt('wipe_after_failures', failures);
+  /// 0 = never wipe. Destructive erase is opt-in only; a missing or inherited
+  /// value is always treated as 0, never as consent to erase.
+  static int get wipeAfterFailures {
+    if (prefs.getBool('wipe_opt_in_v1') != true) return 0;
+    return prefs.getInt('wipe_after_failures') ?? 0;
+  }
+
+  static Future<void> setWipeAfterFailures(int failures) async {
+    await prefs.setBool('wipe_opt_in_v1', failures > 0);
+    await prefs.setInt('wipe_after_failures', failures > 0 ? failures : 0);
+  }
+
+  /// Upgrade safety: an inherited 10-failure setting from old releases is not
+  /// informed consent. Existing installs become 0 unless a user explicitly
+  /// opted in after this migration marker is present.
+  static Future<void> migrateWipeDefaultV2() async {
+    if (prefs.containsKey('wipe_opt_in_v1')) return;
+    await prefs.setBool('wipe_opt_in_v1', false);
+    await prefs.setInt('wipe_after_failures', 0);
+  }
 
   /// Public USD prices are optional and disabled by default: the privacy
   /// documentation promises that a fresh install talks only to the selected

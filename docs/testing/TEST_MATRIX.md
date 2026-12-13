@@ -24,7 +24,7 @@
 | `socks_reply_test.dart` | 1 | (light) | PASS | SOCKS proxy reply address types |
 | `session_lock_test.dart` | 6 | (light) | Local PASS | Monotonic idle lock, unlock reset and grace, keyboard activity, background-only |
 | `metadata_recovery_test.dart` | 2 | (light) | Local PASS | Settings-only recovery keeps vault files; failure leaves metadata in place |
-| `swap_test.dart` | 18 | (light) | Local PASS | V2 ABI, exact-input/output quotes, venue comparison, multi-DEX routers, bounded approvals, DEX signing guard and unlock gate |
+| `swap_test.dart` | 19 | (light) | Local PASS | V2 ABI, exact-input/output quotes, venue comparison, multi-DEX routers, bounded approvals, DEX signing guard and unlock gate |
 | `qr_payload_test.dart` | 8 | (light) | Local PASS | Plain address, EIP-681 chain/value, pay- URI, link query rejection |
 | `pattern_lock_test.dart` | 4 | (light) | Local PASS | Pattern validation, canonical drag encoding, short-drag rejection |
 | `usd_migration_test.dart` | 4 | (light) | Local PASS | One-time USD/testnet migration, fixed Binance pair parsing |
@@ -49,7 +49,7 @@
 
 | Test File | Tests | Tag | Status | Coverage |
 |-----------|-------|-----|--------|----------|
-| `vault_test.dart` | 9 | `kdf` | ✅ PASS* | Vault v2 round-trip, wrong pw/dev, fresh nonce, downgraded params, no oracle, v1 migration |
+| `vault_test.dart` | 10 | `kdf` | ✅ PASS* | Vault v2 round-trip, wrong pw/dev, fresh nonce, downgraded params, no oracle, v1 migration |
 | `kdf_production_test.dart` | 3 | `kdf` | ✅ PASS | Fixed production parameters, native vs pure-Dart agreement, one real 64 MiB round-trip |
 | `workers_test.dart` | 3 | `kdf` | ✅ PASS* | Worker isolate encrypt/decrypt, wrong device key, pinHashJob format |
 | `wallet_core_test.dart` | 12 | (light) | ✅ PASS | Mnemonic, derivation, address, signing, import |
@@ -115,7 +115,7 @@ These tests are excluded from the default 47-file suite and run in the
 |-----------|-------|-----|--------|----------|
 | `fee_engine_test.dart` | 12 | (light) | ✅ PASS | Fee math, EIP-1559/legacy, multi-node merge, sanity clamp |
 | `fee_parity_test.dart` | 4 | (light) | ✅ PASS | Terminal v1 parity, terminal arithmetic |
-| `send_intent_test.dart` | 19 | (light) | ✅ PASS | Send flow validation, rehearsal, signing, broadcast |
+| `send_intent_test.dart` | 20 | (light) | ✅ PASS | Send flow validation, rehearsal, signing, broadcast |
 | `tx_lifecycle_test.dart` | 27 | (light) | ✅ PASS | Journey stages, pending, receipt, narration |
 
 ### Storage & Security
@@ -295,3 +295,5 @@ All jobs must pass for merge.
 | `utxo_service_test.dart` | 9 | (light) | ✅ PASS | Esplora/BlockCypher UTXO, fee, broadcast; kill switch |
 | `utxo_page_test.dart` | 3 | (light) | ✅ PASS | UTXO screen warning states and TESTNET label |
 | `utxo_chain_config_test.dart` | 5 | (light) | ✅ PASS | BTC/LTC/DOGE genesis, magic, port, PoW and network isolation |
+| `high_value_mode_test.dart` | 2 | (light) | ✅ PASS | High-value coordinator refuses a hot wallet, requires watch-only/no-key, blocks hot switch |
+| `wipe_opt_in_test.dart` | 2 | (light) | ✅ PASS | Inherited 10-failure wipe migrates off; explicit opt-in survives and is required |

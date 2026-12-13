@@ -106,6 +106,7 @@ void main() {
         native: true,
         intendedRecipient: recipient,
         intendedAmount: amount,
+        intendedGasLimit: BigInt.from(25200),
         tokenAddress: '',
         txTo: txTo,
         txValue: value ?? amount,
@@ -148,6 +149,32 @@ void main() {
       );
     });
 
+    test('changed gas limit is refused even when positive', () {
+      expect(
+        () => SendIntent.verify(
+          chainId: 56,
+          intendedChainId: 56,
+          native: true,
+          intendedRecipient: recipient,
+          intendedAmount: amount,
+          intendedGasLimit: BigInt.from(25200),
+          tokenAddress: '',
+          txTo: recipient,
+          txValue: amount,
+          txData: Uint8List(0),
+          txGasLimit: BigInt.from(30000),
+          txGasPrice: BigInt.from(5),
+          txMaxFeePerGas: null,
+          txMaxPriorityFeePerGas: null,
+          feeMode: 'legacy',
+          expectedGasPrice: BigInt.from(5),
+          expectedMaxFee: BigInt.zero,
+          expectedPriority: BigInt.zero,
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
     test('chain switch between review and signing is refused', () {
       expect(() => verifyNative(chainId: 97), throwsA(isA<StateError>()));
     });
@@ -160,6 +187,7 @@ void main() {
           native: true,
           intendedRecipient: recipient,
           intendedAmount: amount,
+          intendedGasLimit: BigInt.from(25200),
           tokenAddress: '',
           txTo: recipient,
           txValue: amount,
@@ -185,6 +213,7 @@ void main() {
           native: true,
           intendedRecipient: recipient,
           intendedAmount: amount,
+          intendedGasLimit: BigInt.from(25200),
           tokenAddress: '',
           txTo: recipient,
           txValue: amount,
@@ -209,6 +238,7 @@ void main() {
         native: false,
         intendedRecipient: recipient,
         intendedAmount: amount,
+        intendedGasLimit: BigInt.from(65000),
         tokenAddress: token,
         txTo: token,
         txValue: null,
@@ -232,6 +262,7 @@ void main() {
           native: false,
           intendedRecipient: recipient,
           intendedAmount: amount,
+          intendedGasLimit: BigInt.from(65000),
           tokenAddress: token,
           txTo: token,
           txValue: null,
@@ -257,6 +288,7 @@ void main() {
           native: false,
           intendedRecipient: recipient,
           intendedAmount: amount,
+          intendedGasLimit: BigInt.from(65000),
           tokenAddress: token,
           txTo: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',
           txValue: null,
@@ -282,6 +314,7 @@ void main() {
           native: true,
           intendedRecipient: recipient,
           intendedAmount: amount,
+          intendedGasLimit: BigInt.from(25200),
           tokenAddress: '',
           txTo: recipient,
           txValue: amount,
@@ -307,6 +340,7 @@ void main() {
           native: true,
           intendedRecipient: recipient,
           intendedAmount: amount,
+          intendedGasLimit: BigInt.from(25200),
           tokenAddress: '',
           txTo: recipient,
           txValue: amount,

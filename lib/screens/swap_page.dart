@@ -231,6 +231,17 @@ class _SwapPageState extends State<SwapPage> {
               onlyVenue: _venue,
             );
       if (!mounted || sequence != _quoteSequence) return;
+      if (!_quoteValueSane(quote)) {
+        setState(() {
+          _quote = null;
+          _quoting = false;
+          _error =
+              'No safe live route: the quoted output is worth less than half '
+              'the input. The reviewed V2 pool is too thin for this amount. '
+              'Reduce the size, choose another pair, or use a deeper venue.';
+        });
+        return;
+      }
       setState(() {
         _quote = quote;
         _quoting = false;
@@ -246,6 +257,32 @@ class _SwapPageState extends State<SwapPage> {
             .replaceFirst('StateError: ', '');
       });
     }
+  }
+
+  bool _quoteValueSane(SwapQuote quote) {
+    final inPrice = PriceService.instance.price(
+      TokenRegistry.of(quote.tokenIn).symbol,
+    );
+    final outPrice = PriceService.instance.price(
+      TokenRegistry.of(quote.tokenOut).symbol,
+    );
+    if (inPrice == null || outPrice == null) return true;
+    final inUsd = PriceService.instance.usdValue(
+      quote.amountIn,
+      quote.tokenIn.decimals,
+      inPrice,
+    );
+    final outUsd = PriceService.instance.usdValue(
+      quote.amountOut,
+      quote.tokenOut.decimals,
+      outPrice,
+    );
+    if (inUsd == null || outUsd == null || inUsd <= 0 || outUsd <= 0) {
+      return true;
+    }
+    // A legitimate swap may pay fees and impact; it must not lose more than
+    // half of the reviewed value to a thin/misconfigured pool.
+    return outUsd >= inUsd * 0.5;
   }
 
   void _swapTokens() {

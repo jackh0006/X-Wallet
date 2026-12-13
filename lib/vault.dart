@@ -8,8 +8,19 @@ import 'kdf.dart';
 
 /// Encrypted local vault for X Wallet.
 ///
-/// Version 2 envelope ("BNBVL004", version byte 2) — two independent wrappers
-/// around a random data-encryption key (DEK):
+/// Version 3 envelope ("BNBVL005", version byte 3) — one random
+/// data-encryption key (DEK) wrapped by a key derived from BOTH factors:
+///
+/// ```
+/// KEK = HKDF-SHA256(Argon2id(password,salt) || HKDF(deviceSecret))
+/// wrap = XChaCha20-Poly1305(KEK, DEK, AAD=header)
+/// payload = XChaCha20-Poly1305(DEK, plaintext, AAD=header)
+/// ```
+///
+/// Version 2 ("BNBVL004") is read-only for migration; it contains the same DEK
+/// in a password wrapper and a device wrapper, so the password wrapper alone
+/// yields the DEK. v3 removes that weakness. Version 1 ("BNBVL003") is also
+/// read-only for migration.
 ///
 /// ```
 /// header  = magic8 | v(1)=2 | Argon2id m,t,p (uint32 LE) | salt(16)   [AAD]
@@ -35,8 +46,12 @@ class VaultCipher {
   static const List<int> _magicV1 = [
     0x42, 0x4e, 0x42, 0x56, 0x4c, 0x30, 0x30, 0x33, // "BNBVL003"
   ];
+  static const List<int> _magicV3 = [
+    0x42, 0x4e, 0x42, 0x56, 0x4c, 0x30, 0x30, 0x35, // "BNBVL005"
+  ];
   static const int _versionV2 = 2;
   static const int _versionV1 = 1;
+  static const int _versionV3 = 3;
   static const int _saltLength = 16;
   static const int _nonceLength = 24;
   static const int _memoryKiB = 65536; // 64 MiB — RFC 9106 low-memory floor
@@ -71,11 +86,14 @@ class VaultCipher {
     0x32, // "device-kek-v2"
   ];
 
+  static final List<int> _hkdfInfoV3 = utf8.encode('x-wallet/v3/kek');
+
   static final Xchacha20 _cipher = Xchacha20.poly1305Aead();
   static final Hkdf _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: _keyLength);
 
-  /// Encrypts [plaintext] with [password], bound to the [deviceSecret] held
-  /// by the platform (Android Keystore-backed storage / libsecret).
+  /// Encrypts [plaintext] with a v3 envelope. The wrapping key is derived
+  /// from BOTH the Argon2id password key and the device-derived key. Neither
+  /// factor alone can unwrap the data key.
   static Future<String> encrypt(
     String password,
     String plaintext,
@@ -83,60 +101,67 @@ class VaultCipher {
   ) async {
     final salt = _random(_saltLength);
     final dekBytes = _random(_keyLength);
+    final wrapNonce = _random(_nonceLength);
     final payloadNonce = _random(_nonceLength);
-    final paperNonce = _random(_nonceLength);
-    final deviceNonce = _random(_nonceLength);
-
-    final header = _header(
+    final header = _headerV3(
       memory: _memoryKiB,
       iterations: _iterations,
       parallelism: _parallelism,
       salt: salt,
     );
-    final aad = header;
-
-    final kekPw = SecretKey(
-      await _argon2Kek(
-        password,
-        salt,
-        memoryKiB: _memoryKiB,
-        iterations: _iterations,
-        parallelism: _parallelism,
-      ),
+    final kek = SecretKey(await _kekV3(password, deviceSecret, salt));
+    final wrapBox = await _cipher.encrypt(
+      dekBytes,
+      secretKey: kek,
+      nonce: wrapNonce,
+      aad: header,
     );
-    final kekDev = SecretKey(await _deviceKek(deviceSecret));
-
     final payloadBox = await _cipher.encrypt(
       utf8.encode(plaintext),
       secretKey: SecretKey(dekBytes),
       nonce: payloadNonce,
-      aad: aad,
+      aad: header,
     );
-    final paperBox = await _cipher.encrypt(
-      dekBytes,
-      secretKey: kekPw,
-      nonce: paperNonce,
-      aad: aad,
-    );
-    final deviceBox = await _cipher.encrypt(
-      dekBytes,
-      secretKey: kekDev,
-      nonce: deviceNonce,
-      aad: aad,
-    );
-
     final out = BytesBuilder();
-    out.add(aad);
-    out.add(paperBox.nonce);
-    out.add(paperBox.cipherText);
-    out.add(paperBox.mac.bytes);
-    out.add(deviceBox.nonce);
-    out.add(deviceBox.cipherText);
-    out.add(deviceBox.mac.bytes);
+    out.add(header);
+    out.add(wrapBox.nonce);
+    out.add(wrapBox.cipherText);
+    out.add(wrapBox.mac.bytes);
     out.add(payloadBox.nonce);
     out.add(payloadBox.cipherText);
     out.add(payloadBox.mac.bytes);
     return base64Encode(out.toBytes());
+  }
+
+  /// Returns 1, 2 or 3 for a supported envelope, or null for an unknown blob.
+  static int? formatVersion(String encoded) {
+    try {
+      final bytes = base64Decode(encoded);
+      if (_startsWith(bytes, _magicV3)) return 3;
+      if (_startsWith(bytes, _magicV2)) return 2;
+      if (_startsWith(bytes, _magicV1)) return 1;
+    } catch (_) {}
+    return null;
+  }
+
+  static bool isLegacy(String encoded) {
+    final version = formatVersion(encoded);
+    return version != null && version < 3;
+  }
+
+  static bool isV3(String encoded) => formatVersion(encoded) == 3;
+
+  /// Decrypts a legacy envelope and returns a v3 envelope. Already-v3 blobs
+  /// are returned unchanged. Migration callers must write atomically and keep
+  /// the original until the new file has been read back and authenticated.
+  static Future<String> migrate(
+    String encoded,
+    String password,
+    String deviceSecret,
+  ) async {
+    if (isV3(encoded)) return encoded;
+    final clear = await decrypt(password, encoded, deviceSecret);
+    return encrypt(password, clear, deviceSecret);
   }
 
   /// Decrypts a base64 vault blob written by v2 (or the legacy v1 format).
@@ -147,6 +172,9 @@ class VaultCipher {
     String deviceSecret,
   ) async {
     final bytes = base64Decode(encoded);
+    if (_startsWith(bytes, _magicV3)) {
+      return _decryptV3(password, bytes, deviceSecret);
+    }
     if (_startsWith(bytes, _magicV2)) {
       return _decryptV2(password, bytes, deviceSecret);
     }
@@ -165,6 +193,115 @@ class VaultCipher {
     String deviceSecret,
   ) async {
     return decrypt(password, encoded, deviceSecret);
+  }
+
+  // ------------------------------------------------------------------ v3---
+
+  static Future<String> _decryptV3(
+    String password,
+    Uint8List bytes,
+    String deviceSecret,
+  ) async {
+    final headerLength = _magicV3.length + 1 + 12 + _saltLength;
+    // header + wrapped DEK + payload box with at least one plaintext byte
+    final minLength =
+        headerLength +
+        _nonceLength +
+        _keyLength +
+        _macLength +
+        _nonceLength +
+        _macLength +
+        1;
+    if (bytes.length < minLength) {
+      throw const VaultException('Vault data is malformed.');
+    }
+    if (bytes[_magicV3.length] != _versionV3) {
+      throw const VaultException('Unsupported vault version.');
+    }
+    final memory = _readUint32(bytes, _magicV3.length + 1);
+    final iterations = _readUint32(bytes, _magicV3.length + 5);
+    final parallelism = _readUint32(bytes, _magicV3.length + 9);
+    if (memory != _memoryKiB ||
+        iterations != _iterations ||
+        parallelism != _parallelism) {
+      throw const VaultException('Unsafe vault parameters.');
+    }
+    final aad = Uint8List.sublistView(bytes, 0, headerLength);
+    final salt = Uint8List.sublistView(
+      bytes,
+      headerLength - _saltLength,
+      headerLength,
+    );
+    var offset = headerLength;
+    final SecretBox wrapBox;
+    final SecretBox payloadBox;
+    try {
+      wrapBox = SecretBox.fromConcatenation(
+        Uint8List.sublistView(
+          bytes,
+          offset,
+          offset + _nonceLength + _keyLength + _macLength,
+        ),
+        nonceLength: _nonceLength,
+        macLength: _macLength,
+      );
+      offset += _nonceLength + _keyLength + _macLength;
+      payloadBox = SecretBox.fromConcatenation(
+        Uint8List.sublistView(bytes, offset),
+        nonceLength: _nonceLength,
+        macLength: _macLength,
+      );
+    } catch (_) {
+      throw const VaultException('Vault data is malformed.');
+    }
+    final kek = SecretKey(await _kekV3(password, deviceSecret, salt));
+    Uint8List dek;
+    try {
+      dek = Uint8List.fromList(
+        await _cipher.decrypt(wrapBox, secretKey: kek, aad: aad),
+      );
+    } catch (_) {
+      throw const VaultException(
+        'Wrong password, device key unavailable, or corrupted vault.',
+      );
+    }
+    if (dek.length != _keyLength) {
+      throw const VaultException('Vault integrity check failed.');
+    }
+    try {
+      final clear = await _cipher.decrypt(
+        payloadBox,
+        secretKey: SecretKey(dek),
+        aad: aad,
+      );
+      return utf8.decode(clear);
+    } catch (_) {
+      throw const VaultException(
+        'Wrong password, device key unavailable, or corrupted vault.',
+      );
+    }
+  }
+
+  static Future<List<int>> _kekV3(
+    String password,
+    String deviceSecret,
+    List<int> salt,
+  ) async {
+    final pwKey = await _argon2Kek(
+      password,
+      salt,
+      memoryKiB: _memoryKiB,
+      iterations: _iterations,
+      parallelism: _parallelism,
+    );
+    final devKey = await _deviceKek(deviceSecret);
+    final combined = SecretKey(<int>[...pwKey, ...devKey]);
+    final key = await _hkdf.deriveKey(
+      secretKey: combined,
+      nonce: List<int>.filled(32, 0),
+      info: _hkdfInfoV3,
+    );
+    return key.extractBytes();
   }
 
   // ------------------------------------------------------------------ v2---
@@ -294,15 +431,15 @@ class VaultCipher {
 
   // ------------------------------------------------------------- helpers ---
 
-  static Uint8List _header({
+  static Uint8List _headerV3({
     required int memory,
     required int iterations,
     required int parallelism,
     required List<int> salt,
   }) {
     final header = BytesBuilder();
-    header.add(_magicV2);
-    header.addByte(_versionV2);
+    header.add(_magicV3);
+    header.addByte(_versionV3);
     header.add(_uint32(memory));
     header.add(_uint32(iterations));
     header.add(_uint32(parallelism));

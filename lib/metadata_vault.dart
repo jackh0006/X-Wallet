@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 
 import 'storage.dart';
+import 'vault.dart';
 import 'workers.dart';
 
 /// Password-protected device metadata. Callers must supply credentials on
@@ -86,6 +87,28 @@ class MetadataVault {
     final values = before == null
         ? <String, dynamic>{}
         : await _open(before, password, device);
+    if (before != null && VaultCipher.isLegacy(before)) {
+      final backup = File('${file.path}.pre-v3.bak');
+      final backupWrite = await atomicWrite(backup, before);
+      if (!backupWrite.committed) {
+        throw StateError('Metadata migration backup failed.');
+      }
+      try {
+        await _writeVerified(values, password, device);
+        final persisted = await _read();
+        if (persisted == null ||
+            jsonEncode(await _open(persisted, password, device)) !=
+                jsonEncode(values)) {
+          throw StateError('Metadata migration verification failed.');
+        }
+        await backup.delete();
+      } catch (_) {
+        try {
+          await atomicWrite(file, before);
+        } catch (_) {}
+        rethrow;
+      }
+    }
     await legacy.reload();
     final migrated = <String, Object>{};
     for (final key in keys ?? legacy.getKeys()) {

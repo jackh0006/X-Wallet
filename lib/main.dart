@@ -1096,6 +1096,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
       appState.unlockApp();
       return;
     }
+    // A canceled biometric prompt leaves the PIN field empty. That is not a
+    // failed authentication and must never count toward destructive wipe.
+    if (_pin.text.isEmpty) return;
     final ok = await AppSecurity.verifyPin(_pin.text);
     if (ok) {
       await appState.restoreLastVaultAccount();

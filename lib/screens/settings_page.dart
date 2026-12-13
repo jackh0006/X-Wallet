@@ -247,6 +247,8 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 18),
               _autoLockSection(),
               const SizedBox(height: 18),
+              _highValueSection(),
+              const SizedBox(height: 18),
               _eraseSection(),
               const SizedBox(height: 18),
               KeyedSubtree(key: _aboutKey, child: _aboutSection()),
@@ -873,6 +875,55 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) setState(() {});
   }
 
+  Widget _highValueSection() {
+    final enabled = appState.highValueMode;
+    return InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionTitle('High-value custody'),
+          const SizedBox(height: 8),
+          const Text(
+            'This is a watch-only coordinator mode for an independently held '
+            'offline signer. It is NOT hardware-backed or threshold custody, '
+            'and it cannot convert an existing single-key address into either.',
+            style: TextStyle(fontSize: 13, height: 1.35),
+          ),
+          const SizedBox(height: 6),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Watch-only coordinator mode'),
+            subtitle: Text(
+              enabled
+                  ? 'On — this device will not load, reveal or sign with a '
+                        'private key. Use the Cold signer for approval.'
+                  : 'Off — ordinary software wallet. Turn this on only after '
+                        'moving the funds to an address whose signer is held '
+                        'separately.',
+            ),
+            value: enabled,
+            onChanged: (value) async {
+              try {
+                await appState.setHighValueMode(value);
+                if (mounted) setState(() {});
+              } catch (error) {
+                if (mounted) showError(context, error);
+              }
+            },
+            secondary: const Icon(Icons.shield_outlined),
+          ),
+          if (enabled)
+            const Text(
+              'The online device is watch-only. Verify every recipient, chain '
+              'and amount on the offline signer display; this app cannot prove '
+              'what that independent device showed.',
+              style: TextStyle(fontSize: 12, height: 1.35),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _autoLockSection() {
     const choices = <int, String>{
       0: 'When app leaves foreground',
@@ -943,6 +994,87 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
+  }
+
+  Future<bool> _confirmWipeOptIn() async {
+    final vaultAccounts = appState.vaultAccountsCache;
+    if (appState.hasVault && vaultAccounts == null) {
+      if (mounted) {
+        showError(
+          context,
+          'Unlock the vault first so every saved account can be listed before '
+          'you opt in to destructive erase.',
+        );
+      }
+      return false;
+    }
+    final accounts = <String>[
+      for (final account in vaultAccounts ?? const <dynamic>[])
+        '${account.label} · ${shortAddress(account.address)}',
+      if (appState.address != null &&
+          !(vaultAccounts ?? const <dynamic>[]).any(
+            (account) =>
+                account.address.toLowerCase() ==
+                appState.address!.toLowerCase(),
+          ))
+        'Active wallet · ${shortAddress(appState.address!)}',
+    ];
+    if (accounts.isEmpty) {
+      if (mounted) {
+        showError(context, 'Open a wallet before enabling destructive erase.');
+      }
+      return false;
+    }
+    var acknowledged = false;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setState) => AlertDialog(
+          title: const Text('Enable destructive erase?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'After 10 wrong pattern/PIN attempts the vault, lock and '
+                  'device key will be deleted. Funds can only be recovered '
+                  'from independent backups. A mnemonic quiz for one account '
+                  'does not prove an imported private key is backed up.',
+                ),
+                const SizedBox(height: 10),
+                ...accounts.map((line) => Text('• $line')),
+                const SizedBox(height: 10),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: acknowledged,
+                  onChanged: (value) =>
+                      setState(() => acknowledged = value == true),
+                  title: const Text(
+                    'I have independent, tested recovery material for every '
+                    'account listed above.',
+                  ),
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: acknowledged
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const Text('Enable erase'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return result == true;
   }
 
   Widget _eraseSection() {
@@ -4160,6 +4292,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             value: appState.wipeAfterFailures > 0,
             onChanged: (value) async {
+              if (value) {
+                final enabled = await _confirmWipeOptIn();
+                if (!enabled) return;
+              }
               await appState.setWipeAfterFailures(value ? 10 : 0);
               if (mounted) setState(() {});
             },

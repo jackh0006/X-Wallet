@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as hashes;
 import 'package:cryptography/cryptography.dart';
@@ -41,13 +42,13 @@ void main() {
   // 30 s is too tight on a loaded machine — and a timeout there kills the
   // shared test device mid-derivation, failing unrelated tests too. These
   // suites are tagged `kdf` so scripts/test-suite.sh runs them alone.
-  group('VaultCipher v2 envelope', () {
+  group('VaultCipher v3 envelope', () {
     test('round-trips with password + device secret', () async {
       final blob = await goodBlob();
       expect(
         base64Decode(blob).sublist(0, 8),
-        'BNBVL004'.codeUnits,
-        reason: 'v2 magic marker at the front of every envelope',
+        'BNBVL005'.codeUnits,
+        reason: 'v3 magic marker at the front of every envelope',
       );
       final clear = await VaultCipher.decrypt(password, blob, device);
       expect(clear, payload);
@@ -169,6 +170,26 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 8)));
   });
 
+  group('VaultCipher v2 → v3 migration', () {
+    test('migration preserves the payload and requires both factors', () async {
+      final legacy = await _buildLegacyV2(password, device, payload);
+      expect(VaultCipher.formatVersion(legacy), 2);
+      expect(VaultCipher.isLegacy(legacy), isTrue);
+      final migrated = await VaultCipher.migrate(legacy, password, device);
+      expect(VaultCipher.formatVersion(migrated), 3);
+      expect(VaultCipher.isLegacy(migrated), isFalse);
+      expect(await VaultCipher.decrypt(password, migrated, device), payload);
+      expect(
+        () => VaultCipher.decrypt(password, migrated, 'wrong-device'),
+        throwsA(isA<VaultException>()),
+      );
+      expect(
+        () => VaultCipher.decrypt('wrong-password', migrated, device),
+        throwsA(isA<VaultException>()),
+      );
+    }, timeout: const Timeout(Duration(minutes: 8)));
+  });
+
   group('VaultCipher v1 migration', () {
     // Reconstructs the exact v1.0.2 envelope ("BNBVL003") with the same
     // constants the old release shipped: 64 MiB, t=3, p=4, 16-byte salt.
@@ -230,6 +251,62 @@ void main() {
       );
     });
   });
+}
+
+Future<String> _buildLegacyV2(
+  String password,
+  String device,
+  String payload,
+) async {
+  const magic = <int>[0x42, 0x4e, 0x42, 0x56, 0x4c, 0x30, 0x30, 0x34];
+  final salt = <int>[for (var i = 0; i < 16; i++) 0x10 + i];
+  final header = <int>[
+    ...magic,
+    2,
+    ..._u32le(65536),
+    ..._u32le(3),
+    ..._u32le(4),
+    ...salt,
+  ];
+  final dek = Uint8List.fromList([for (var i = 0; i < 32; i++) 0x40 + i]);
+  final cipher = Xchacha20.poly1305Aead();
+  final pwKey = await fastTestKdf(password, salt, 65536, 3, 4);
+  final devKey = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+    secretKey: SecretKey(utf8.encode(device)),
+    nonce: List<int>.filled(32, 0),
+    info: utf8.encode('bnb-wallet/device-kek-v2'),
+  );
+  final devBytes = await devKey.extractBytes();
+  final paper = await cipher.encrypt(
+    dek,
+    secretKey: SecretKey(pwKey),
+    nonce: List<int>.generate(24, (i) => 0xa0 + i),
+    aad: header,
+  );
+  final deviceBox = await cipher.encrypt(
+    dek,
+    secretKey: SecretKey(devBytes),
+    nonce: List<int>.generate(24, (i) => 0xc0 + i),
+    aad: header,
+  );
+  final body = await cipher.encrypt(
+    utf8.encode(payload),
+    secretKey: SecretKey(dek),
+    nonce: List<int>.generate(24, (i) => 0xe0 + i),
+    aad: header,
+  );
+  return base64Encode([
+    ...header,
+    ...paper.nonce,
+    ...paper.cipherText,
+    ...paper.mac.bytes,
+    ...deviceBox.nonce,
+    ...deviceBox.cipherText,
+    ...deviceBox.mac.bytes,
+    ...body.nonce,
+    ...body.cipherText,
+    ...body.mac.bytes,
+  ]);
 }
 
 List<int> _u32le(int v) => [

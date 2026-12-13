@@ -31,7 +31,7 @@ void main() {
       ]);
 
       final backup = await VaultCipher.encrypt(_password, vaultJson, _device);
-      expect(base64Decode(backup).sublist(0, 8), 'BNBVL004'.codeUnits);
+      expect(base64Decode(backup).sublist(0, 8), 'BNBVL005'.codeUnits);
 
       // Simulate a wipe: only the encrypted backup survives.
       final restoredJson = await VaultCipher.decrypt(

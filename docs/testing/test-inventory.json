@@ -1,5 +1,5 @@
 {
-  "fileCount": 108,
+  "fileCount": 110,
   "files": [
     {
       "lines": 101,
@@ -18,9 +18,9 @@
       "tests": 5
     },
     {
-      "lines": 312,
+      "lines": 313,
       "path": "test/audit_regressions_test.dart",
-      "sha256": "f4c250bc386504bff8e70f030cb3e4914d622295323efe72edf200a6a356ebdf",
+      "sha256": "d9bc65e46749000f879728bb3b40e227ac153cd8217ca0677ca46ff0d07f91a9",
       "tags": [],
       "tests": 17
     },
@@ -34,7 +34,7 @@
     {
       "lines": 99,
       "path": "test/backup_restore_e2e_test.dart",
-      "sha256": "04e45825fe3f807e4283e91f3bb2f749de81ee44e4e68977b8c3a11407a0f889",
+      "sha256": "814adea9683a0857f2dad8821cc444ece06d33252b5df6d397d3c6a5818e9694",
       "tags": [
         "kdf"
       ],
@@ -202,11 +202,18 @@
       "tests": 10
     },
     {
-      "lines": 235,
+      "lines": 236,
       "path": "test/hardening_regressions_test.dart",
-      "sha256": "06a84c6002a94aaee082f187415e2168ccacdb0915569cd299e3bb7cf5508b52",
+      "sha256": "b6d7d26374049a2c551c84d20b993e91db3da07a4e4343504254788555cf61c6",
       "tags": [],
       "tests": 11
+    },
+    {
+      "lines": 35,
+      "path": "test/high_value_mode_test.dart",
+      "sha256": "5dc85d3b6d9e6ef37c1a570221e5a16961553c3310b5a86683e69c7f4ec1bf2f",
+      "tags": [],
+      "tests": 2
     },
     {
       "lines": 55,
@@ -252,7 +259,7 @@
     {
       "lines": 74,
       "path": "test/kdf_production_test.dart",
-      "sha256": "6291a8c75aee2546a93f9e1b50e9dada91ed21038e0aeb7d2db08f11bc4c2f76",
+      "sha256": "c5f7877d1eb9146859fa2deb55df8d21fbf4352effa78c8a1fba8f803338b245",
       "tags": [
         "kdf"
       ],
@@ -494,11 +501,11 @@
       "tests": 2
     },
     {
-      "lines": 327,
+      "lines": 361,
       "path": "test/send_intent_test.dart",
-      "sha256": "b55d7da026d4eec2d804bab31f62d5b2488c369de98908befd8dd4baddd58122",
+      "sha256": "df306e44beac52d1cc62264d572509377f828ec9b09df551e6501c7900f416fb",
       "tags": [],
-      "tests": 19
+      "tests": 20
     },
     {
       "lines": 71,
@@ -564,11 +571,11 @@
       "tests": 10
     },
     {
-      "lines": 488,
+      "lines": 494,
       "path": "test/swap_test.dart",
-      "sha256": "50e8fcf91d4b0833cc19a4da2527e0c21ff67d1013f7ec823b972d8f0e8eb3e2",
+      "sha256": "b9b857b8bcc14d3883cce37abcb3864df05a5118f6dcb896b9e54b4dfc048311",
       "tags": [],
-      "tests": 18
+      "tests": 19
     },
     {
       "lines": 258,
@@ -729,13 +736,13 @@
       "tests": 1
     },
     {
-      "lines": 259,
+      "lines": 336,
       "path": "test/vault_test.dart",
-      "sha256": "d1066041da97e2b0ea70dc4c038580bd374df6599e20b42af6a51d5203437216",
+      "sha256": "6d1a378bd5fb55f63491cc11ce556c47410e0f483c8d6c45885428f8670d52c9",
       "tags": [
         "kdf"
       ],
-      "tests": 9
+      "tests": 10
     },
     {
       "lines": 193,
@@ -757,6 +764,13 @@
       "sha256": "8237df3158ed87aee94fe4d4bebe427f97730078fd25556a935a3da93f250efb",
       "tags": [],
       "tests": 7
+    },
+    {
+      "lines": 36,
+      "path": "test/wipe_opt_in_test.dart",
+      "sha256": "7b5a7006f98d1e3690f7897ff03d693bb3fa41dae36b809910d4bdf4ebd71476",
+      "tags": [],
+      "tests": 2
     },
     {
       "lines": 79,
@@ -784,5 +798,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 723
+  "testCount": 730
 }

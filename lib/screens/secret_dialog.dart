@@ -14,6 +14,14 @@ Future<void> showPrivateKeyDialog(
   BuildContext context,
   AppState appState,
 ) async {
+  if (appState.highValueMode) {
+    showError(
+      context,
+      'High-value mode disables private-key and recovery-phrase reveal on '
+      'this device. Restore the signer from its independent offline backup.',
+    );
+    return;
+  }
   if (appState.watchOnly || appState.privateKey == null) {
     showError(
       context,

@@ -533,6 +533,11 @@ class AppState extends ChangeNotifier {
   int _walletModeRequest = 0;
 
   Future<void> setWalletMode(int value) {
+    if (highValueMode && value == 0) {
+      throw StateError(
+        'Turn off high-value mode before switching to a hot software wallet.',
+      );
+    }
     _signingSessionGeneration++;
     final next = value.clamp(0, 2);
     final request = ++_walletModeRequest;
@@ -708,6 +713,7 @@ class AppState extends ChangeNotifier {
     // reads the network.
     await AppStorage.migrateUsdDefaultV2();
     await AppStorage.migrateMainnetDefaultV2();
+    await AppStorage.migrateWipeDefaultV2();
     await PriceService.instance.loadCache();
     _walletModeIndex = AppStorage.walletModeIndex;
     if (_walletModeIndex == 1) {
@@ -1918,6 +1924,12 @@ class AppState extends ChangeNotifier {
   /// key stays inside the encrypted vault record; the locator lets the next
   /// cold start reopen the same wallet after the vault is unlocked.
   Future<void> activateVaultAccount(VaultAccount account) async {
+    if (highValueMode) {
+      throw StateError(
+        'High-value mode is watch-only. Open a cold signer to authorize '
+        'transactions; this device will not load a private key.',
+      );
+    }
     await unlock(
       WalletCore.privateKeyFromHex(account.keystoreJson),
       mnemonic: account.mnemonic,
@@ -1954,12 +1966,79 @@ class AppState extends ChangeNotifier {
   Future<List<Map<String, dynamic>>?> _readVaultJson(String password) async {
     final blob = await AppStorage.readVault();
     if (blob == null) return null;
-    final json = await _runVaultDecrypt(
-      password,
-      blob,
-      await AppStorage.getOrGenerateDeviceSecret(),
-    );
+    final device = await AppStorage.getOrGenerateDeviceSecret();
+    final json = await _runVaultDecrypt(password, blob, device);
+    final file = await AppStorage.vaultFile();
+    if (VaultCipher.isLegacy(blob)) {
+      await _migrateVaultAt(file.path, blob, json, password, device);
+    } else {
+      // A crash after the v3 write can leave the temporary legacy copy behind.
+      // It is only removed after the current v3 file decrypts successfully.
+      final backup = File('${file.path}.pre-v3.bak');
+      if (await backup.exists()) {
+        final current = await AppStorage.readVaultAt(file.path);
+        if (current != null &&
+            VaultCipher.isV3(current) &&
+            await VaultCipher.decrypt(password, current, device) == json) {
+          try {
+            await AppStorage.deleteVaultAt(backup.path);
+          } catch (_) {}
+        }
+      }
+    }
     return List<Map<String, dynamic>>.from(jsonDecode(json) as List);
+  }
+
+  /// Crash-safe v1/v2 → v3 migration for one vault file.
+  ///
+  /// The original is copied to a mode-0600 `.pre-v3.bak`, the v3 file is
+  /// written atomically, then read back and decrypted. Only after the account
+  /// addresses validate and the bytes match do we shred the temporary backup.
+  /// Any failure leaves the original in place (or restores it) and throws.
+  Future<void> _migrateVaultAt(
+    String path,
+    String legacyBlob,
+    String clearJson,
+    String password,
+    String device,
+  ) async {
+    if (!VaultCipher.isLegacy(legacyBlob)) return;
+    final decoded = jsonDecode(clearJson);
+    if (decoded is! List) {
+      throw const FormatException('Vault payload is not an account list.');
+    }
+    final accounts = List<Map<String, dynamic>>.from(decoded);
+    // Validate every address and key before replacing the old envelope.
+    _accountsFromJson(accounts);
+    final file = File(path);
+    final backup = File('$path.pre-v3.bak');
+    final backupWrite = await atomicWrite(backup, legacyBlob);
+    if (!backupWrite.committed) {
+      throw StateError(
+        'Vault migration backup failed: ${backupWrite.error ?? 'not committed'}',
+      );
+    }
+    final replacement = await VaultCipher.encrypt(password, clearJson, device);
+    final write = await atomicWrite(file, replacement);
+    if (write.state != AtomicWriteState.committedVerified) {
+      throw StateError(
+        'Vault migration write was not verified: '
+        '${write.error ?? 'not committed'}',
+      );
+    }
+    final persisted = await AppStorage.readVaultAt(path);
+    if (persisted == null ||
+        await VaultCipher.decrypt(password, persisted, device) != clearJson) {
+      // Put the legacy bytes back before reporting failure.
+      await atomicWrite(file, legacyBlob);
+      throw StateError('Vault migration read-back verification failed.');
+    }
+    // The replacement is authenticated; retire the temporary legacy copy.
+    await AppStorage.deleteVaultAt(backup.path);
+    rpc.note(
+      'Vault upgraded to the v3 two-factor envelope.',
+      kind: RpcStoryKind.ok,
+    );
   }
 
   /// Told once per session, then never repeated: where the device key lives
@@ -2408,6 +2487,37 @@ class AppState extends ChangeNotifier {
 
   int get autoLockSeconds => AppStorage.autoLockSeconds;
   bool get autoLockEnabled => AppStorage.autoLockEnabled;
+  bool get highValueMode => AppStorage.highValueMode;
+
+  /// Enables the reviewable high-value coordinator mode. It requires that this
+  /// process holds no hot key, that an app lock exists, and that auto-lock is
+  /// on. It never converts a single-key balance into threshold custody.
+  Future<void> setHighValueMode(bool enabled) async {
+    if (enabled) {
+      if (!coldMode && !onlineMode && !watchOnly) {
+        throw StateError(
+          'Switch to Online companion or Cold signer first. High-value mode '
+          'must never sign from a hot software wallet on this device.',
+        );
+      }
+      if (!_usePin) {
+        throw StateError(
+          'Set an app pattern or PIN before enabling high-value mode.',
+        );
+      }
+      if (!AppStorage.autoLockEnabled) {
+        await setAutoLockEnabled(true);
+      }
+      if (_key != null) {
+        throw StateError(
+          'A private key is loaded in this process. Lock it and reopen as a '
+          'watch-only or cold session first.',
+        );
+      }
+    }
+    await AppStorage.setHighValueMode(enabled);
+    notifyListeners();
+  }
 
   Future<void> setAutoLockSeconds(int seconds) async {
     await AppStorage.setAutoLockSeconds(seconds);
@@ -3113,6 +3223,9 @@ class AppState extends ChangeNotifier {
     final accounts = _accountsFromJson(
       List<Map<String, dynamic>>.from(decoded),
     );
+    if (VaultCipher.isLegacy(blob)) {
+      await _migrateVaultAt(entry.file, blob, json, password, device);
+    }
     lock();
     await AppStorage.setActiveVaultId(id);
     _activeVaultId = id;

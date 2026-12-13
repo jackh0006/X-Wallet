@@ -485,4 +485,10 @@ void main() {
     );
     expect(hexToBytes('0x00'), Uint8List.fromList([0]));
   });
+  test('thin-pool price impact is rejected before review', () {
+    expect(SwapQuoter.priceImpactIsSafe(0), isTrue);
+    expect(SwapQuoter.priceImpactIsSafe(5000), isTrue);
+    expect(SwapQuoter.priceImpactIsSafe(5001), isFalse);
+    expect(SwapQuoter.priceImpactIsSafe(-1), isFalse);
+  });
 }
