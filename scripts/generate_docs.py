@@ -112,6 +112,7 @@ RELEASE_TOOLING_PATHS = {
     "scripts/test-suite-fast.sh",
     "scripts/package-launch-smoke.sh",
     "scripts/package-smoke-proot.sh",
+    "scripts/reproducibility-check.sh",
     "scripts/build_review_bundle.py",
 }
 
