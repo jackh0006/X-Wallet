@@ -697,11 +697,11 @@
       "tests": 14
     },
     {
-      "lines": 55,
+      "lines": 74,
       "path": "test/vault_header_validation_test.dart",
-      "sha256": "ce9638b64bb38cd1527446ceaa13645bf825dec7583ec35a33283917ec0e916a",
+      "sha256": "e54ba1f2a3951e83601525f22552c0d1928504eb4efb8393a0d19ca837a27a55",
       "tags": [],
-      "tests": 2
+      "tests": 3
     },
     {
       "lines": 553,
@@ -798,5 +798,5 @@
   ],
   "kdfFileCount": 7,
   "schemaVersion": 1,
-  "testCount": 730
+  "testCount": 731
 }
