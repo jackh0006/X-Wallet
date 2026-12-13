@@ -36,6 +36,25 @@ void main() {
     );
   });
 
+  test('v3 rejects hostile Argon2id memory before deriving a key', () async {
+    final bytes = Uint8List(160);
+    bytes.setRange(0, 8, 'BNBVL005'.codeUnits);
+    bytes[8] = 3;
+    put32(bytes, 9, 0x7fffffff);
+    put32(bytes, 13, 3);
+    put32(bytes, 17, 4);
+    await expectLater(
+      VaultCipher.decrypt('password', base64Encode(bytes), 'device-secret'),
+      throwsA(
+        isA<VaultException>().having(
+          (error) => error.message,
+          'message',
+          'Unsafe vault parameters.',
+        ),
+      ),
+    );
+  });
+
   test('truncated v1 header is a normal vault failure', () async {
     await expectLater(
       VaultCipher.decrypt(
