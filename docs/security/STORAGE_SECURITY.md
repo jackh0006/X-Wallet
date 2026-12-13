@@ -5,58 +5,58 @@
 
 ---
 
-## Vault Format (BNBVL004 — Version 2)
+## Vault Format (BNBVL005 — Version 3, candidate 2.19.2)
 
 ### Binary Layout
 
 ```
 Offset  Size  Field
-0       8     Magic: "BNBVL004" (0x42 0x4e 0x42 0x56 0x4c 0x30 0x30 0x34)
-8       1     Version: 0x02
-9       4     Argon2id memory (KiB), uint32 LE  → 65536 (64 MiB)
-13      4     Argon2id iterations, uint32 LE    → 3
-17      4     Argon2id parallelism, uint32 LE   → 4
+0       8     Magic: "BNBVL005"
+8       1     Version: 0x03
+9       4     Argon2id memory (KiB), uint32 LE  -> 65536 (64 MiB)
+13      4     Argon2id iterations, uint32 LE    -> 3
+17      4     Argon2id parallelism, uint32 LE   -> 4
 21      16    Salt (random, per vault)
-37      24    paperBox nonce (XChaCha20-Poly1305)
-61      32    paperBox ciphertext (DEK, 32 bytes)
-93      16    paperBox MAC (Poly1305)
-109     24    deviceBox nonce
-133     32    deviceBox ciphertext (same DEK)
-165     16    deviceBox MAC
-181     24    payloadBox nonce
-205     N     payloadBox ciphertext (JSON vault)
-205+N   16    payloadBox MAC
+37      24    wrapped-DEK nonce (XChaCha20-Poly1305)
+61      32    wrapped-DEK ciphertext (32-byte DEK)
+93      16    wrapped-DEK MAC
+109     24    payload nonce
+133     N     payload ciphertext (JSON vault)
+133+N   16    payload MAC
 ```
 
 ### Key Derivation
 
 ```
-KEK_pw   = Argon2id(password, salt, 64 MiB, t=3, p=4, 32-byte tag)
-KEK_dev  = HKDF-SHA256(ikm=deviceSecret, salt=0x00×32,
+pwKey    = Argon2id(password, salt, 64 MiB, t=3, p=4, 32-byte tag)
+devKey   = HKDF-SHA256(ikm=deviceSecret, salt=0x00x32,
                        info="bnb-wallet/device-kek-v2", L=32)
+KEK      = HKDF-SHA256(ikm=pwKey || devKey, salt=0x00x32,
+                       info="x-wallet/v3/kek", L=32)
 DEK      = 32 random bytes (CSPRNG)
 ```
 
-### Encryption (All Three Boxes)
-
-- **Algorithm**: XChaCha20-Poly1305 (AEAD)
-- **AAD for ALL boxes**: Bytes [0..37) — header including KDF parameters and salt
-- **Nonce**: 24 random bytes per box (never reused)
-- **DEK**: Encrypted by both `paperBox` (password KEK) and `deviceBox` (device KEK)
-- **Payload**: Encrypted by `payloadBox` (DEK)
+The DEK is wrapped **once** by `KEK`. Both the password key and the device key
+are inputs to the HKDF; neither factor alone can derive `KEK` or recover the
+DEK. The payload is encrypted with the DEK. AAD for both boxes is the entire
+37-byte header.
 
 ### Decryption
 
-1. Derive `KEK_pw` from password + salt
-2. Decrypt `paperBox` → recover `DEK_pw`
-3. Derive `KEK_dev` from device secret
-4. Decrypt `deviceBox` → recover `DEK_dev`
-5. **Constant-time compare** `DEK_pw` == `DEK_dev` (mismatch = tampering)
-6. Decrypt `payloadBox` with `DEK` → plaintext JSON vault
+1. Validate the fixed header/version/KDF policy before Argon2id.
+2. Derive `pwKey`, `devKey`, and the combined `KEK`.
+3. Decrypt the single wrapped-DEK box; reject a non-32-byte DEK.
+4. Decrypt the payload with the DEK.
+5. Any failure gives one generic error; no oracle reveals which factor failed.
 
-**Any failure** → single generic error: "Wrong password, device key unavailable, or corrupted vault" (no oracle).
+### Legacy compatibility
 
----
+`BNBVL004` (v2) and `BNBVL003` (v1) are **read-only migration inputs**. A v2
+file is decrypted with the old password+device construction, then atomically
+rewritten as v3 after account validation and read-back verification. A v2
+password wrapper alone can yield the old DEK; that is why v2 is never written
+again. The migration leaves a mode-0600 `.pre-v3.bak` only until the v3 file
+has been reopened and authenticated.
 
 ## Vault v1 Legacy Format (BNBVL003 — Read-Only Migration)
 
@@ -189,7 +189,7 @@ Old blocks, snapshots, backups and legacy directory copies may retain plaintext.
 ## Backup / Restore
 
 ### Backup (Encrypted Export)
-- **Format**: Same vault envelope (BNBVL004) — portable
+- **Format**: Portable `BNBBKP01` backup (password-only; independent of device key)
 - **Contains**: Encrypted vault only (no device secret)
 - **Restoration**: Requires password + device secret of target device
 - **Verification**: Decrypt test before confirming restore
