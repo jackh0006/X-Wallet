@@ -34,7 +34,7 @@ dependencies:
   # pattern of HttpClient.connectionFactory assignments for HTTPS).
   socks5_proxy: ^2.1.1
   flutter_secure_storage: ^11.2.0
-  local_auth: ^3.0.2
+  local_auth: ^3.0.4
   qr_flutter: ^4.1.0
   url_launcher: ^6.2.0
   shared_preferences: ^2.5.6
