@@ -7,6 +7,6 @@
     "verify": "node verify.cjs"
   },
   "dependencies": {
-    "ethers": "6.17.0"
+    "ethers": "6.18.0"
   }
 }
